@@ -18,6 +18,7 @@ import {
 } from 'antd';
 import { Suspense, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import styled from 'styled-components';
 
 import PageLoader from '@/components/page-loader';
 
@@ -88,15 +89,15 @@ function OverviewContent() {
       {/* 统计卡片网格 */}
       <Row gutter={[12, 12]} style={{ marginBottom: '1.6rem' }}>
         {statsLoading
-          ? <Col span={24} style={{ textAlign: 'center', padding: '3rem 0' }}><Spin /></Col>
+          ? <Col span={24}><LoadingCenter><Spin /></LoadingCenter></Col>
           : statCards.map(card => (
             <Col xs={12} sm={12} md={6} key={card.label}>
               <Card size="small" styles={{ body: { padding: '1.2rem 1.6rem' } }}>
-                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>{card.label}</Text>
-                <div style={{ fontSize: 22, fontWeight: 650, color: card.color || '#246dff', lineHeight: 1.2 }}>
+                <StatCardLabel>{card.label}</StatCardLabel>
+                <StatCardValue style={{ color: card.color || '#246dff' }}>
                   {card.value}
-                </div>
-                <Text type="secondary" style={{ fontSize: 11 }}>{card.sub}</Text>
+                </StatCardValue>
+                <StatCardSub>{card.sub}</StatCardSub>
               </Card>
             </Col>
           ))
@@ -110,30 +111,22 @@ function OverviewContent() {
             {dailyLoading ? (
               <Flex justify="center" style={{ height: 150, paddingTop: 60 }}><Spin /></Flex>
             ) : dailyRuns.length === 0 ? (
-              <Flex justify="center" align="center" style={{ height: 150, color: '#999' }}>暂无运行数据</Flex>
+              <FlexCenter150>暂无运行数据</FlexCenter150>
             ) : (
               <>
-                <Flex align="flex-end" gap={4} style={{ height: 150, paddingTop: 20 }}>
+                <BarFlex>
                   {dailyRuns.map(d => (
                     <Tooltip key={d.date} title={`${d.date}: ${d.count} 次`}>
-                      <div style={{
-                        flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                      }}>
-                        <div style={{
-                          width: '100%', height: `${(d.count / maxVal) * 100}%`,
-                          borderRadius: '4px 4px 0 0',
-                          background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80',
-                          minHeight: d.count > 0 ? 4 : 0,
-                          transition: 'height .3s',
-                        }} />
-                        <Text type="secondary" style={{ fontSize: 10 }}>{d.date.slice(5)}</Text>
-                      </div>
+                      <BarColumn>
+                        <BarInner style={{ height: `${(d.count / maxVal) * 100}%`, minHeight: d.count > 0 ? 4 : 0, background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80' }} />
+                        <BarDate>{d.date.slice(5)}</BarDate>
+                      </BarColumn>
                     </Tooltip>
                   ))}
-                </Flex>
+                </BarFlex>
                 <Flex justify="space-between" style={{ marginTop: 8 }}>
-                  <Text type="secondary" style={{ fontSize: 10 }}>{dailyRuns[0]?.date ?? ''}</Text>
-                  <Text type="secondary" style={{ fontSize: 10 }}>{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</Text>
+                  <BarDate>{dailyRuns[0]?.date ?? ''}</BarDate>
+                  <BarDate>{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</BarDate>
                 </Flex>
               </>
             )}
@@ -143,13 +136,13 @@ function OverviewContent() {
         <Col xs={24} md={12}>
           <Card size="small" title="运行状态分布">
             {statusData.length === 0 ? (
-              <Flex justify="center" align="center" style={{ height: 150, color: '#999' }}>暂无运行数据</Flex>
+              <FlexCenter150>暂无运行数据</FlexCenter150>
             ) : (
               <div style={{ marginTop: 8 }}>
                 {statusData.map(s => (
-                  <div key={s.label} style={{ marginBottom: 12 }}>
-                    <Flex align="center" gap={8} style={{ marginBottom: 4 }}>
-                      <span style={{ width: 48, fontSize: 13, color: '#666' }}>{s.label}</span>
+                  <StatusDistBlock key={s.label}>
+                    <StatusFlexRow>
+                      <StatusLabel>{s.label}</StatusLabel>
                       <Progress
                         percent={s.pct}
                         showInfo={false}
@@ -157,10 +150,10 @@ function OverviewContent() {
                         size="small"
                         style={{ flex: 1, margin: 0 }}
                       />
-                      <Text strong style={{ width: 32, textAlign: 'right', fontSize: 13 }}>{s.value}</Text>
-                      <Text type="secondary" style={{ width: 48, textAlign: 'right', fontSize: 12 }}>{s.pct}%</Text>
-                    </Flex>
-                  </div>
+                      <StatusValue>{s.value}</StatusValue>
+                      <StatusPct>{s.pct}%</StatusPct>
+                    </StatusFlexRow>
+                  </StatusDistBlock>
                 ))}
               </div>
             )}
@@ -222,3 +215,20 @@ export default function InsightsPage() {
     </Card>
   );
 }
+
+// ── Styled components ──
+const StatCardLabel = styled.div`font-size:12px;display:block;margin-bottom:4px;color:#999;`;
+const StatCardValue = styled.div`font-size:22px;font-weight:650;line-height:1.2;`;
+const StatCardSub = styled.div`font-size:11px;color:#999;`;
+const LoadingCenter = styled.div`text-align:center;padding:3rem 0;`;
+const FlexCenter150 = styled.div`display:flex;justify-content:center;align-items:center;height:150px;`;
+const StatusLabel = styled.span`width:48px;font-size:13px;color:#666;display:inline-block;`;
+const StatusValue = styled.span`font-weight:600;width:32px;text-align:right;font-size:13px;display:inline-block;`;
+const StatusPct = styled.span`width:48px;text-align:right;font-size:12px;color:#999;display:inline-block;`;
+const FlexSpacer = styled.div`flex:1;`;
+const BarFlex = styled.div`display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:20px;`;
+const BarColumn = styled.div`flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;`;
+const BarInner = styled.div`width:100%;border-radius:4px 4px 0 0;transition:height .3s;`;
+const BarDate = styled.span`font-size:10px;color:#999;`;
+const StatusDistBlock = styled.div`margin-bottom:12px;`;
+const StatusFlexRow = styled.div`display:flex;align-items:center;gap:8px;margin-bottom:4px;`;

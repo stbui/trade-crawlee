@@ -1,16 +1,15 @@
 /**
  * 永州市医保局 — 通知公告采集器
  *
- * 基于 Crawlee CheerioCrawler
+ * 基于 ActorKit SDK
  * 采集 https://ybj.yzcity.gov.cn/ybj/0201/zwgk_right.shtml
  * 自动遍历列表分页 + 详情页全文
  */
-import { CheerioCrawler, Dataset } from 'crawlee';
+import { ActorKit } from '../sdk/actor-kit.mjs';
+import * as cheerio from 'cheerio';
 
 const BASE = 'https://ybj.yzcity.gov.cn';
 const LIST_PATH = '/ybj/0201/zwgk_right';
-
-let totalPushed = 0;
 
 /** 从 info 表格提取字段 */
 function extractMeta($, label) {
@@ -19,78 +18,101 @@ function extractMeta($, label) {
   return th.parent().find('td').eq(0).text().trim();
 }
 
-/** 提取分页总数。页面含: createPageHTML('page_div',7,1,'zwgk_right','shtml',103)  → 返回 7 */
+/** 提取分页总数 */
 function parsePageCount(html) {
   const m = html.match(/createPageHTML\s*\([^,]+,\s*(\d+)/);
   return m ? parseInt(m[1], 10) : 1;
 }
 
+/** 获取页面 HTML */
+async function fetchHtml(url) {
+  const resp = await fetch(url);
+  // 直接用 text() — 服务器返回 charset=utf-8
+  return await resp.text();
+}
+
 // ----------------------------------------------------------------
-// Crawler
+// 主入口
 // ----------------------------------------------------------------
-const crawler = new CheerioCrawler({
-  maxRequestsPerCrawl: 300,
-  maxConcurrency: 5,
+await ActorKit.main(async () => {
+  let totalPushed = 0;
+  const input = ActorKit.getInput();
+  const startPage = input?.startPage || 1;
+  const endPage = input?.endPage || 3;
+  const maxItems = input?.maxItems || 50;
 
-  async requestHandler({ $, request, enqueueLinks, log }) {
-    const { label } = request;
+  ActorKit.log.info('采集配置: startPage=%d, endPage=%d, maxItems=%d', startPage, endPage, maxItems);
 
-    // ============================================================
-    // 列表页
-    // ============================================================
-    if (label === 'list') {
-      log.info(`列表页: ${request.url}`);
-
-      // 将本页文章链接入队 → detail
-      const links = await enqueueLinks({
-        selector: 'ul.xbnewlists li a',
-        label: 'detail',
-        baseUrl: BASE,
-      });
-      log.info(`  入队 ${links.processedRequests?.length ?? 0} 条详情链接`);
-
-      return;
+  // ============================================================
+  // 遍历列表分页
+  // ============================================================
+  for (let page = startPage; page <= endPage; page++) {
+    if (totalPushed >= maxItems) {
+      ActorKit.log.info('已达最大采集数 %d，停止', maxItems);
+      break;
     }
 
+    const listUrl = page === 1
+      ? `${BASE}${LIST_PATH}.shtml`
+      : `${BASE}${LIST_PATH}_${page}.shtml`;
+
+    ActorKit.log.info('列表页: %s', listUrl);
+    const listHtml = await fetchHtml(listUrl);
+    const $list = cheerio.load(listHtml);
+
     // ============================================================
-    // 详情页
+    // 提取本页文章链接
     // ============================================================
-    if (label === 'detail') {
-      log.info(`详情页: ${request.url}`);
+    const links = [];
+    $list('ul.xbnewlists li a').each((_, el) => {
+      const href = $list(el).attr('href');
+      if (href) links.push(href.startsWith('http') ? href : `${BASE}${href}`);
+    });
 
-      const title = $('meta[name="ArticleTitle"]').attr('content') || $('.title_cen').text().trim() || '';
-      const pubDate = $('meta[name="PubDate"]').attr('content') || '';
-      const source = $('meta[name="ContentSource"]').attr('content') || '';
+    ActorKit.log.info('  发现 %d 条链接', links.length);
 
-      const organ = extractMeta($, '发文机关');
-      const indexNo = extractMeta($, '索引号');
-      const docNo = extractMeta($, '文号');
+    // ============================================================
+    // 抓取详情页
+    // ============================================================
+    for (const url of links) {
+      if (totalPushed >= maxItems) break;
 
-      let body = '';
-      const $content = $('UCAPCONTENT');
-      if ($content.length) {
-        body = $content
-          .clone()
-          .find('style, script')
-          .remove()
-          .end()
-          .html()
-          .trim();
+      try {
+        const detailHtml = await fetchHtml(url);
+        const $ = cheerio.load(detailHtml);
+
+        const title = $('meta[name="ArticleTitle"]').attr('content') || $('.title_cen').text().trim() || '';
+        const pubDate = $('meta[name="PubDate"]').attr('content') || '';
+        const source = $('meta[name="ContentSource"]').attr('content') || '';
+        const organ = extractMeta($, '发文机关');
+        const indexNo = extractMeta($, '索引号');
+        const docNo = extractMeta($, '文号');
+
+        let body = '';
+        const $content = $('UCAPCONTENT');
+        if ($content.length) {
+          body = $content.clone().find('style, script').remove().end().html()?.trim() || '';
+        }
+
+        await ActorKit.pushData({
+          url,
+          title,
+          pubDate,
+          source,
+          organ,
+          indexNo,
+          docNo,
+          body,
+          crawledAt: new Date().toISOString(),
+        });
+
+        totalPushed++;
+        ActorKit.log.info('  已采集 [%d] %s', totalPushed, title.slice(0, 30));
+      } catch (err) {
+        ActorKit.log.warn('  采集失败: %s - %s', url, err?.message || String(err));
       }
-
-      await Dataset.pushData({
-        url: request.url,
-        title,
-        pubDate,
-        source,
-        organ,
-        indexNo,
-        docNo,
-        body,
-        crawledAt: new Date().toISOString(),
-      });
-
-      totalPushed++;
     }
-  },
+  }
+
+  ActorKit.log.info('采集完成，共推送 %d 条', totalPushed);
 });

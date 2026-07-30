@@ -8,6 +8,7 @@ import {
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
+import styled from 'styled-components';
 
 import { useInvalidate } from '@refinedev/core';
 import PageLoader from '@/components/page-loader';
@@ -146,19 +147,19 @@ export default function DatasetDetailPage() {
       key: '_rowNum',
       width: 48,
       render: (_: unknown, __: unknown, idx: number) => (
-        <Text style={{ color: '#919191' }}>{(page - 1) * PAGE_SIZE + idx + 1}</Text>
+        <RowNumText>{(page - 1) * PAGE_SIZE + idx + 1}</RowNumText>
       ),
     },
     ...visibleFields.map(f => ({
       title: (
         <>
-          <Text strong style={{ fontSize: '1.4rem', color: 'rgb(31,33,35)' }}>
+          <ColHeaderText>
             {fieldLabels[f] || f.split('.').pop() || f}
-          </Text>
+          </ColHeaderText>
           <br />
-          <Text type="secondary" style={{ fontSize: '1.1rem', lineHeight: 1 }}>
+          <ColSubText>
             {f}
-          </Text>
+          </ColSubText>
         </>
       ),
       dataIndex: f,
@@ -298,9 +299,9 @@ export default function DatasetDetailPage() {
         <Text type="secondary">
           所有者 <Text strong style={{ color: '#171717' }}>{meta?.username || '当前用户'}</Text>
         </Text>
-        <Button type="link" size="small" onClick={() => setShowDetails(v => !v)} style={{ padding: 0, height: 'auto' }}>
+        <DetailButton type="link" size="small" onClick={() => setShowDetails(v => !v)}>
           详情<DownOutlined style={{ transform: showDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 4, fontSize: 10 }} />
-        </Button>
+        </DetailButton>
       </Space>
 
       {/* ===== 详情面板 ===== */}
@@ -365,9 +366,9 @@ export default function DatasetDetailPage() {
       {/* ===== 内容区 ===== */}
       {format === 'json' ? (
         <Card size="small" styles={{ body: { background: '#fafafa' } }}>
-          <pre style={{ overflow: 'auto' }}>
+          <JsonPre>
             {JSON.stringify(paged.map(it => it.data), null, 2)}
-          </pre>
+          </JsonPre>
         </Card>
       ) : paged.length === 0 ? (
         <Empty description="暂无数据" />
@@ -395,3 +396,10 @@ export default function DatasetDetailPage() {
     </Card>
   );
 }
+
+// ── Styled components ──
+const RowNumText = styled.span`color:#919191;`;
+const ColHeaderText = styled.span`font-size:1.4rem;font-weight:600;color:rgb(31,33,35);`;
+const ColSubText = styled.span`font-size:1.1rem;line-height:1;color:#999;`;
+const DetailButton = styled(Button)`&& { padding: 0; height: auto; }`;
+const JsonPre = styled.pre`overflow:auto;margin:0;`;

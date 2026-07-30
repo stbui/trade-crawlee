@@ -1,0 +1,8 @@
+{
+  "name": "6c685ab6-8247-4494-a2af-32678e610ff9",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  }
+}

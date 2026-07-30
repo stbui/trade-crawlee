@@ -45,6 +45,15 @@ export const TokenName = styled.div`font-size: 1.4rem; font-weight: 600; color: 
 export const TokenStatus = styled.div`font-size: 1.2rem; color: ${THEME.textMuted}; margin-top: 2px;`;
 export const Tag = styled.span<{ $bg: string; $color: string }>`display: inline-flex; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 1.1rem; font-weight: 500; background: ${p => p.$bg}; color: ${p => p.$color};`;
 
+// ── Inline-style extracted components ──
+export const MaxWidthWrap = styled.div`max-width:600px;`;
+export const LoadingCentered = styled.div`text-align:center;padding:6rem 0;`;
+export const SmallLoading = styled.div`text-align:center;padding:2rem;`;
+export const FlexRow8 = styled.div`padding:8px 0;`;
+export const FlexRow8Border = styled.div`padding:8px 0;border-bottom:1px solid #f0f0f0;`;
+export const TokenBox = styled.div`background:#f0f0f0;border-radius:6px;padding:4px 8px;font-family:monospace;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;`;
+export const CreatedTokenBox = styled.div`background:#f5f5f5;border-radius:6px;padding:12px 16px;font-family:monospace;font-size:13px;word-break:break-all;`;
+
 export const TABS = [
   { p: '', label: '账户', icon: <StrokeIcon d={ICONS.user} /> },
   { p: 'security', label: '安全', icon: <StrokeIcon d={ICONS.lock} /> },

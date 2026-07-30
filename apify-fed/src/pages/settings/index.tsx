@@ -20,6 +20,8 @@ import {
 import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { MaxWidthWrap, LoadingCentered, TokenBox, CreatedTokenBox, SmallLoading } from './styled';
+
 const { Text, Title, Paragraph } = Typography;
 
 // ─── 账户 Tab ───
@@ -46,10 +48,10 @@ function AccountTab() {
     }
   };
 
-  if (loading) return <div style={{ textAlign: 'center', padding: '6rem 0' }}><Spin /></div>;
+  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
 
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>账户设置</Title>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Form
@@ -93,7 +95,7 @@ function AccountTab() {
           })}>删除</Button>
         </Flex>
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -154,7 +156,7 @@ function SecurityTab() {
   };
 
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>安全</Title>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Flex justify="space-between" align="center" style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
@@ -184,7 +186,7 @@ function SecurityTab() {
         </div>
 
         {tokenLoading ? (
-          <div style={{ textAlign: 'center', padding: '2rem' }}><Spin /></div>
+          <SmallLoading><Spin /></SmallLoading>
         ) : tokens.length === 0 ? (
           <Empty description="暂无 Token" />
         ) : (
@@ -198,12 +200,9 @@ function SecurityTab() {
                   <Tag color="green" style={{ fontSize: 10 }}>启用</Tag>
                   <Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>ID: {t.id}</Text>
                 </div>
-                <div style={{
-                  background: '#f0f0f0', borderRadius: 6, padding: '4px 8px',
-                  fontFamily: 'monospace', fontSize: 12, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis',
-                }}>
+                <TokenBox>
                   {t.token ?? 'apify_api_••••••'}
-                </div>
+                </TokenBox>
                 <Space size="small">
                   <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(t.id)} />
                 </Space>
@@ -230,14 +229,11 @@ function SecurityTab() {
         ]}
       >
         <Paragraph type="secondary">请立即复制该 Token，关闭后将无法再次查看完整内容。</Paragraph>
-        <div style={{
-          background: '#f5f5f5', borderRadius: 6, padding: '12px 16px',
-          fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all',
-        }}>
+        <CreatedTokenBox>
           {createdToken}
-        </div>
+        </CreatedTokenBox>
       </Modal>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -245,12 +241,12 @@ function SecurityTab() {
 
 function IntegrationsTab() {
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>已连接集成</Title>
       <Card size="small">
         <Empty description="暂无集成配置" />
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -260,7 +256,7 @@ function OrganizationsTab() {
   const { query: pq } = useCustom({ url: 'auth/me', method: 'get' });
   const profile = (pq?.data?.data ?? {}) as any;
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>组织</Title>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Flex justify="space-between" align="center">
@@ -276,7 +272,7 @@ function OrganizationsTab() {
         <br /><Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>组织功能开发中</Text>
         <Button icon={<TeamOutlined />} disabled>创建组织</Button>
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -306,10 +302,10 @@ function NotificationsTab() {
     }
   };
 
-  if (loading) return <div style={{ textAlign: 'center', padding: '6rem 0' }}><Spin /></div>;
+  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
 
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>通知偏好</Title>
       <Card size="small">
         {NOTIF_ITEMS.map((item, i, arr) => (
@@ -330,7 +326,7 @@ function NotificationsTab() {
           </Flex>
         ))}
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -339,12 +335,12 @@ function NotificationsTab() {
 function ReferralsTab() {
   const { message } = App.useApp();
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>推荐计划</Title>
       <Card size="small">
         <Empty description="自托管版暂不支持推荐计划" />
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 
@@ -377,10 +373,10 @@ function SystemTab() {
     form.setFieldsValue({ workspaceDir: '', sdkPath: '' });
   };
 
-  if (loading) return <div style={{ textAlign: 'center', padding: '6rem 0' }}><Spin /></div>;
+  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
 
   return (
-    <div style={{ maxWidth: 600 }}>
+    <MaxWidthWrap>
       <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>Actor 工作区</Title>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 16 }}>
@@ -414,7 +410,7 @@ function SystemTab() {
           </Space>
         </Form>
       </Card>
-    </div>
+    </MaxWidthWrap>
   );
 }
 

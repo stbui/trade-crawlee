@@ -55,6 +55,28 @@ export const JsonTextarea = styled.textarea`width:100%;min-height:300px;font-fam
 export const PreviewPane = styled.div`padding:1rem;border:1px solid ${T.border};border-radius:6px;background:${T.bgMuted};margin-top:1rem;`;
 export const PreviewTitle = styled.div`font-size:1.1rem;font-weight:600;color:${T.textMuted};margin-bottom:0.8rem;display:flex;align-items:center;gap:0.4rem;`;
 
+// ── Inline-style extracted components ──
+export const FieldListHeader = styled.div`display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;`;
+export const FieldListTitle = styled.span`font-size:1.2rem;font-weight:600;color:${T.text};`;
+export const FieldListEmpty = styled.div`padding:3rem 0;text-align:center;color:${T.textMuted};font-size:1.3rem;`;
+export const PropPanelTitle = styled.div`font-size:1.2rem;font-weight:600;color:${T.text};margin-bottom:1rem;`;
+export const EmptyPropState = styled.div`padding:4rem 0;text-align:center;color:${T.textMuted};font-size:1.3rem;`;
+export const NestedObjectBox = styled.div`padding:0.8rem;border:1px solid ${T.border};border-radius:6px;`;
+export const ChildFieldWrap = styled.div`margin-bottom:0.6rem;`;
+export const ChildLabel = styled.span`font-size:1.2rem;color:${T.text};`;
+export const EnumWrap = styled.div`display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;`;
+export const Grid2Col = styled.div`display:grid;grid-template-columns:1fr 1fr;gap:0.8rem;`;
+export const RequiredHint = styled.span`font-size:1.1rem;color:${T.dangerText};margin-left:8px;`;
+export const RequiredStar = styled.span`color:${T.dangerText};font-size:1rem;`;
+export const RequiredAsterisk = styled.span`color:${T.dangerText};`;
+export const PreviewFieldRow = styled.div`margin-bottom:10px;`;
+export const PreviewFieldLabel = styled.div`font-size:1.2rem;font-weight:500;margin-bottom:2px;display:flex;align-items:center;gap:4px;`;
+export const CardEmptyState = styled.div`color:${T.textMuted};text-align:center;padding:3rem;`;
+export const RunParamInfo = styled.span`font-size:1.1rem;color:${T.textMuted};`;
+export const JsonNote = styled.div`margin-top:0.8rem;font-size:1.1rem;color:${T.textMuted};`;
+export const CardSubtitle = styled.span`font-size:1rem;color:${T.textMuted};`;
+export const SchemaInfo = styled.div`margin-top:0.6rem;font-size:1rem;color:${T.textMuted};`;
+
 /* ── Schema 类型（Draft 7 增强） ── */
 export const ALL_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object'] as const;
 

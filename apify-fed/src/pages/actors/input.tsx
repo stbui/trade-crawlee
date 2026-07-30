@@ -27,6 +27,13 @@ import { THEME, StrokeIcon, ICONS } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
+import {
+  FieldListHeader, FieldListTitle, FieldListEmpty, PropPanelTitle, EmptyPropState,
+  NestedObjectBox, ChildFieldWrap, ChildLabel, EnumWrap, Grid2Col, RequiredHint,
+  RequiredStar, RequiredAsterisk, PreviewFieldRow, PreviewFieldLabel, CardEmptyState, RunParamInfo,
+  JsonNote, CardSubtitle, SchemaInfo,
+} from './input/styled';
+
 
 const T = THEME;
 
@@ -332,14 +339,14 @@ export default function ActorInputPage() {
           }} />;
       case 'object':
         return f.children && f.children.length > 0 ? (
-          <div style={{ padding: '0.8rem', border: `1px solid ${T.border}`, borderRadius: 6 }}>
+          <NestedObjectBox>
             {f.children.map(child => (
-              <div key={child.key} style={{ marginBottom: '0.6rem' }}>
-                <span style={{ fontSize: '1.2rem', color: T.text }}>{child.title}</span>
+              <ChildFieldWrap key={child.key}>
+                <ChildLabel>{child.title}</ChildLabel>
                 {renderFormField(child, fullKey)}
-              </div>
+              </ChildFieldWrap>
             ))}
-          </div>
+          </NestedObjectBox>
         ) : <Input value={String(val)} onChange={e => setFormValues(p => ({ ...p, [fullKey]: e.target.value }))} />;
       default:
         // 日期格式字段自动渲染为 DatePicker
@@ -392,21 +399,21 @@ export default function ActorInputPage() {
         {mode === 'edit' && (
           <EditorLayout>
             <FieldList>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
-                <span style={{ fontSize: '1.2rem', fontWeight: 600, color: T.text }}>字段列表</span>
+              <FieldListHeader>
+                <FieldListTitle>字段列表</FieldListTitle>
                 <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addField}>添加</Button>
-              </div>
+              </FieldListHeader>
               {fields.length === 0 ? (
-                <div style={{ padding: '3rem 0', textAlign: 'center', color: T.textMuted, fontSize: '1.3rem' }}>
+                <FieldListEmpty>
                   暂无字段 — 点击"添加"创建第一个参数
-                </div>
+                </FieldListEmpty>
               ) : (
                 fields.map((f, i) => (
                   <FieldRow key={`${f.key}-${i}`} $selected={i === selectedIdx} onClick={() => setSelectedIdx(i)}>
                     <FieldIcon>{TYPE_ICONS[f.type] || '?'}</FieldIcon>
                     <FieldName>{f.title || f.key}</FieldName>
                     <FieldTypeTag>{f.type}</FieldTypeTag>
-                    {f.required && <span style={{ color: T.dangerText, fontSize: '1rem' }}>*</span>}
+                    {f.required && <RequiredStar>*</RequiredStar>}
                   </FieldRow>
                 ))
               )}
@@ -414,9 +421,9 @@ export default function ActorInputPage() {
 
             {selected ? (
               <PropPanel>
-                <div style={{ fontSize: '1.2rem', fontWeight: 600, color: T.text, marginBottom: '1rem' }}>
+                <PropPanelTitle>
                   属性：{selected.title || selected.key}
-                </div>
+                </PropPanelTitle>
 
                 <PropGroup>
                   <PropLabel>字段名（key）</PropLabel>
@@ -449,14 +456,14 @@ export default function ActorInputPage() {
                   <>
                     <PropGroup>
                       <PropLabel>枚举值</PropLabel>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
+                      <EnumWrap>
                         {(selected.enum || []).map(v => (
                           <Tag key={v} closable color="blue"
                             onClose={() => updateField(selectedIdx, { enum: (selected.enum || []).filter(e => e !== v) })}>
                             {v}
                           </Tag>
                         ))}
-                      </div>
+                      </EnumWrap>
                       <Input.Search size="small" placeholder="输入后回车添加" value={enumInput}
                         onChange={e => setEnumInput(e.target.value)} onSearch={handleAddEnum} enterButton="添加" />
                     </PropGroup>
@@ -480,7 +487,7 @@ export default function ActorInputPage() {
 
                 {/* 数值：范围校验 */}
                 {(selected.type === 'number' || selected.type === 'integer') && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
+                  <Grid2Col>
                     <PropGroup>
                       <PropLabel>最小值</PropLabel>
                       <InputNumber size="small" style={{ width: '100%' }}
@@ -491,12 +498,12 @@ export default function ActorInputPage() {
                       <InputNumber size="small" style={{ width: '100%' }}
                         value={selected.maximum} onChange={v => updateField(selectedIdx, { maximum: v ?? undefined })} />
                     </PropGroup>
-                  </div>
+                  </Grid2Col>
                 )}
 
                 {/* 数组：长度校验 */}
                 {selected.type === 'array' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
+                  <Grid2Col>
                     <PropGroup>
                       <PropLabel>最少项数</PropLabel>
                       <InputNumber size="small" style={{ width: '100%' }} min={0}
@@ -507,7 +514,7 @@ export default function ActorInputPage() {
                       <InputNumber size="small" style={{ width: '100%' }} min={0}
                         value={selected.maxItems} onChange={v => updateField(selectedIdx, { maxItems: v ?? undefined })} />
                     </PropGroup>
-                  </div>
+                  </Grid2Col>
                 )}
 
                 {/* 默认值 + 必填 */}
@@ -528,7 +535,7 @@ export default function ActorInputPage() {
                   <PropLabel>必填</PropLabel>
                   <Switch size="small" checked={selected.required}
                     onChange={v => updateField(selectedIdx, { required: v })} />
-                  {selected.required && <span style={{ fontSize: '1.1rem', color: T.dangerText, marginLeft: 8 }}>运行时必须提供</span>}
+                  {selected.required && <RequiredHint>运行时必须提供</RequiredHint>}
                 </PropGroup>
 
                 <Toolbar>
@@ -547,22 +554,22 @@ export default function ActorInputPage() {
                   <PreviewPane>
                     <PreviewTitle><EyeOutlined /> 实时预览 — 运行时将按此表单展示</PreviewTitle>
                     {fields.map(f => (
-                      <div key={f.key} style={{ marginBottom: 10 }}>
-                        <div style={{ fontSize: '1.2rem', fontWeight: 500, marginBottom: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                          {f.title}{f.required && <span style={{ color: T.dangerText }}>*</span>}
+                      <PreviewFieldRow key={f.key}>
+                        <PreviewFieldLabel>
+                          {f.title}{f.required && <RequiredAsterisk>*</RequiredAsterisk>}
                           {f.description && <Tooltip title={f.description}><span style={{ color: T.textMuted, fontSize: '1.1rem', cursor: 'help' }}>ⓘ</span></Tooltip>}
-                        </div>
+                        </PreviewFieldLabel>
                         {renderFormField(f)}
-                      </div>
+                      </PreviewFieldRow>
                     ))}
                   </PreviewPane>
                 )}
               </PropPanel>
             ) : (
               <PropPanel>
-                <div style={{ padding: '4rem 0', textAlign: 'center', color: T.textMuted, fontSize: '1.3rem' }}>
+                <EmptyPropState>
                   选择左侧字段查看属性
-                </div>
+                </EmptyPropState>
               </PropPanel>
             )}
           </EditorLayout>
@@ -577,9 +584,9 @@ export default function ActorInputPage() {
                 {actor.inputSchema && Object.keys(actor.inputSchema).length > 0 ? (
                   <JsonPre>{JSON.stringify(actor.inputSchema, null, 2)}</JsonPre>
                 ) : (
-                  <div style={{ color: T.textMuted, textAlign: 'center', padding: '3rem' }}>
+                  <CardEmptyState>
                     未定义输入 Schema — 在"编辑 Schema"页通过可视化编辑器创建
-                  </div>
+                  </CardEmptyState>
                 )}
               </CardBody>
             </Card>
@@ -587,9 +594,9 @@ export default function ActorInputPage() {
             <Card>
               <CardHeader>
                 <span>运行参数</span>
-                <span style={{ fontSize: '1.1rem', color: T.textMuted }}>
+                <RunParamInfo>
                   基于 Input Schema 自动生成 — 共 {runFields.length} 个参数
-                </span>
+                </RunParamInfo>
               </CardHeader>
               <CardBody>
                 {runFields.map(f => (
@@ -597,7 +604,7 @@ export default function ActorInputPage() {
                     {f.type !== 'boolean' && (
                       <FieldLabel>
                         {f.title}
-                        {f.required && <span style={{ color: T.dangerText }}> *</span>}
+                        {f.required && <RequiredAsterisk> *</RequiredAsterisk>}
                         {f.description && <FieldDesc>({f.description})</FieldDesc>}
                       </FieldLabel>
                     )}
@@ -618,9 +625,9 @@ export default function ActorInputPage() {
             </CardHeader>
             <CardBody>
               <JsonTextarea value={jsonText} onChange={e => setJsonText(e.target.value)} />
-              <div style={{ marginTop: '0.8rem', fontSize: '1.1rem', color: T.textMuted }}>
+              <JsonNote>
                 从可视化编辑器切换到此处将保留最新保存的 Schema。如要同步最新可视化编辑结果，请先在可视化模式保存。
-              </div>
+              </JsonNote>
             </CardBody>
           </Card>
         )}
@@ -641,16 +648,16 @@ export default function ActorInputPage() {
           <Card style={{ marginTop: '1.6rem' }}>
             <CardHeader>
               <span>JSON Schema 预览</span>
-              <span style={{ fontSize: '1rem', color: T.textMuted }}>Draft 7</span>
+              <CardSubtitle>Draft 7</CardSubtitle>
             </CardHeader>
             <CardBody>
               <JsonPre style={{ maxHeight: 240, fontSize: '1.05rem', lineHeight: 1.5 }}>
                 {fields.length === 0 ? '{}' : JSON.stringify(fieldsToSchema(fields), null, 2)}
               </JsonPre>
-              <div style={{ marginTop: '0.6rem', fontSize: '1rem', color: T.textMuted }}>
+              <SchemaInfo>
                 $schema: http://json-schema.org/draft-07/schema#<br />
                 文件: apify_actor.input_schema → 运行时自动渲染
-              </div>
+              </SchemaInfo>
             </CardBody>
           </Card>
         )}

@@ -17,6 +17,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
+import styled from 'styled-components';
 
 import PageLoader from '@/components/page-loader';
 
@@ -164,7 +165,7 @@ export default function RequestQueueDetailPage() {
   if (error) {
     return (
       <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} style={{ marginBottom: '1.6rem' }} />
+        <BackButton icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} />
         <Result
           status="error"
           title="加载失败"
@@ -213,33 +214,33 @@ export default function RequestQueueDetailPage() {
       <Row gutter={[12, 12]} style={{ marginBottom: '2.4rem' }}>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>总计</Text>
-            <div style={{ fontSize: 24, fontWeight: 600 }}>{stats.total}</div>
+            <StatLabel>总计</StatLabel>
+            <StatValue>{stats.total}</StatValue>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>等待中</Text>
-            <div style={{ fontSize: 24, fontWeight: 600, color: '#d48806' }}>{stats.pending}</div>
+            <StatLabel>等待中</StatLabel>
+            <StatValue style={{ color: '#d48806' }}>{stats.pending}</StatValue>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>已处理</Text>
-            <div style={{ fontSize: 24, fontWeight: 600, color: '#22b455' }}>{stats.handled}</div>
+            <StatLabel>已处理</StatLabel>
+            <StatValue style={{ color: '#22b455' }}>{stats.handled}</StatValue>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>失败</Text>
-            <div style={{ fontSize: 24, fontWeight: 600, color: '#e03c31' }}>{stats.failed}</div>
+            <StatLabel>失败</StatLabel>
+            <StatValue style={{ color: '#e03c31' }}>{stats.failed}</StatValue>
           </Card>
         </Col>
       </Row>
 
       {/* 柱状图 */}
       {chartData.length > 0 && (
-        <div style={{ marginBottom: '2.4rem' }}>
+        <ChartBlock>
           <Title level={5} style={{ marginBottom: 12 }}>请求状态分布</Title>
           <Card size="small" styles={{ body: { padding: 16 } }}>
             <Bar
@@ -260,7 +261,7 @@ export default function RequestQueueDetailPage() {
               legend={false}
             />
           </Card>
-        </div>
+        </ChartBlock>
       )}
 
       {/* 请求列表 */}
@@ -293,3 +294,9 @@ export default function RequestQueueDetailPage() {
     </Card>
   );
 }
+
+// ── Styled components ──
+const StatValue = styled.div`font-size:24px;font-weight:600;`;
+const StatLabel = styled.span`font-size:12px;color:#999;`;
+const ChartBlock = styled.div`margin-bottom:2.4rem;`;
+const BackButton = styled(Button)`margin-bottom:1.6rem;`;

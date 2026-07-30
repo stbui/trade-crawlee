@@ -24,6 +24,7 @@ import {
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
+import styled from 'styled-components';
 
 import PageLoader from '@/components/page-loader';
 import type { Schedule, Run, ScheduleAction } from '@/types';
@@ -72,7 +73,7 @@ function StatCard({ label, value, sub, color }: { label: string; value: string |
   return (
     <Card size="small">
       <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
-      <div style={{ fontSize: 24, fontWeight: 600, color }}>{value}</div>
+      <StatValue style={{ color }}>{value}</StatValue>
       <Text type="secondary" style={{ fontSize: 12 }}>{sub}</Text>
     </Card>
   );
@@ -159,14 +160,9 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
             <Text code>{action.actorId || action.actorTaskId}</Text>
           </Space>
         }>
-          <pre style={{
-            background: '#f5f5f5', border: '1px solid #e6e8ea',
-            borderRadius: 8, padding: 16,
-            fontFamily: 'IBM Plex Mono, monospace', fontSize: 12,
-            overflow: 'auto', margin: 0,
-          }}>
+          <InputParamPre>
             {JSON.stringify(action.input, null, 2)}
-          </pre>
+          </InputParamPre>
         </Card>
       ))}
     </>
@@ -343,6 +339,8 @@ export default function ScheduleDetailPage() {
   const handleExport = () => {
     if (!schedule) return;
     const blob = new Blob([JSON.stringify(schedule, null, 2)], { type: 'application/json' });
+
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `${schedule.name || schedule.id}.json`; a.click();
@@ -354,17 +352,17 @@ export default function ScheduleDetailPage() {
 
   if (notFound || !schedule) {
     return (
-      <div style={{ padding: 24 }}>
+      <PageWrap>
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <Alert type="warning" message="定时任务不存在或已被删除" style={{ marginTop: 16 }} />
-      </div>
+        <AlertMargin type="warning" message="定时任务不存在或已被删除" />
+      </PageWrap>
     );
   }
 
   return (
-    <div style={{ padding: 24 }}>
+    <PageWrap>
       <DetailToolbar
         schedule={schedule}
         onToggle={handleToggle}
@@ -382,7 +380,7 @@ export default function ScheduleDetailPage() {
           <Tag color={schedule.isEnabled ? 'green' : 'red'}>{schedule.isEnabled ? 'Active' : 'Paused'}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Cron">
-          <Tag icon={<ClockCircleOutlined />} style={{ fontFamily: 'monospace' }}>{schedule.cronExpression || '—'}</Tag>
+          <CronTag icon={<ClockCircleOutlined />}>{schedule.cronExpression || '—'}</CronTag>
           <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>{explainCron(schedule.cronExpression)}</Text>
         </Descriptions.Item>
         <Descriptions.Item label="时区">{schedule.timezone || '—'}</Descriptions.Item>
@@ -429,6 +427,18 @@ export default function ScheduleDetailPage() {
 
       {/* 输入参数 */}
       <InputParamsSection actions={schedule.actions} />
-    </div>
+    </PageWrap>
   );
 }
+
+// ── Styled components ──
+const PageWrap = styled.div`padding:24px;`;
+const StatValue = styled.div`font-size:24px;font-weight:600;`;
+const InputParamPre = styled.pre`
+  background:#f5f5f5;border:1px solid #e6e8ea;
+  border-radius:8px;padding:16px;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;
+  overflow:auto;margin:0;
+`;
+const CronTag = styled(Tag)`font-family:monospace;`;
+const AlertMargin = styled(Alert)`margin-top:16px;`;

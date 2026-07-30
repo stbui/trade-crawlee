@@ -9,7 +9,7 @@ import type { DatasetItem } from '@/types';
 
 import { renderCell } from './cell';
 import {
-  JsonBlock,
+  JsonBlock, FlexFill, FlexColumnFill, DetailObjectPre,
 } from './styles';
 import { isImageUrl, isLinkUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
 
@@ -99,12 +99,9 @@ function renderDetailValue(value: unknown) {
 
   if (typeof value === 'object') {
     return (
-      <pre style={{
-        margin: 0, fontSize: 12, lineHeight: 1.5,
-        maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      }}>
+      <DetailObjectPre>
         {JSON.stringify(value, null, 2)}
-      </pre>
+      </DetailObjectPre>
     );
   }
 
@@ -307,9 +304,9 @@ export function Output(props: OutputTabProps) {
   // 表格 body 内容缓存 — 避免父组件轮询时不必要的 Virtual DOM diff
   const bodyContent = useMemo(() => {
     const fill = (node: React.ReactNode) => (
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <FlexFill>
         {node}
-      </div>
+      </FlexFill>
     );
 
     if (!datasetId) {
@@ -333,7 +330,7 @@ export function Output(props: OutputTabProps) {
     }
 
     return (
-      <div ref={tableWrapRef} style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <FlexFill ref={tableWrapRef}>
         <Table<DatasetItem>
           rowKey={it => it.id || `row-${it.index}`}
           bordered
@@ -356,12 +353,12 @@ export function Output(props: OutputTabProps) {
           size="small"
           scroll={{ x: 'max-content', y: scrollY }}
         />
-      </div>
+      </FlexFill>
     );
   }, [datasetId, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+    <FlexColumnFill>
       <Flex align="center" gap="1rem" wrap="wrap" >
         {viewButtons.length > 1 && (
           <Segmented
@@ -441,6 +438,6 @@ export function Output(props: OutputTabProps) {
       >
         {selectedItem && <ItemDetail item={selectedItem} />}
       </Drawer>
-    </div>
+    </FlexColumnFill>
   );
 }

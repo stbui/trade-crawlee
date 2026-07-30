@@ -12,8 +12,19 @@ import {
   Button, Card, Row, Col, Typography, Table, Tag, Progress, Spin, Empty, Statistic, Flex,
 } from 'antd';
 import { useMemo } from 'react';
+import styled from 'styled-components';
 
 const { Text, Title, Paragraph } = Typography;
+
+// ── Styled components ──
+const PageWrap = styled.div`background:#fff;min-height:100%;`;
+const PageHeader = styled.div`padding:2.4rem 3.2rem 0;`;
+const ContentArea = styled.div`padding:1.6rem 3.2rem 2.4rem;max-width:1100px;`;
+const LoadingCentered = styled.div`text-align:center;padding:6rem 0;`;
+const EmptyState = styled.div`padding:2rem 0;text-align:center;color:#999;`;
+const SmallLabel = styled.span`font-size:11px;color:#999;`;
+const OverviewValue = styled.div`font-size:15px;font-weight:600;`;
+const SectionBlock = styled.div`margin-bottom:1.6rem;`;
 
 const COLORS = ['#246dff', '#22b455', '#faad14', '#999'];
 const USAGE_COLORS: Record<string, string> = {
@@ -61,9 +72,9 @@ export default function BillingPage() {
   ];
 
   return (
-    <div style={{ background: '#fff', minHeight: '100%' }}>
+    <PageWrap>
       {/* 页面头部 */}
-      <div style={{ padding: '2.4rem 3.2rem 0' }}>
+      <PageHeader>
         <Row justify="space-between" align="middle" style={{ marginBottom: 4 }}>
           <Col>
             <Title level={4} style={{ fontWeight: 650, marginBottom: 4 }}>账单</Title>
@@ -77,11 +88,11 @@ export default function BillingPage() {
             </Button>
           </Col>
         </Row>
-      </div>
+      </PageHeader>
 
-      <div style={{ padding: '1.6rem 3.2rem 2.4rem', maxWidth: 1100 }}>
+      <ContentArea>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '6rem 0' }}><Spin size="large" /></div>
+          <LoadingCentered><Spin size="large" /></LoadingCentered>
         ) : !data ? (
           <Empty description="加载账单失败" />
         ) : (
@@ -95,9 +106,9 @@ export default function BillingPage() {
                     value={usage?.runsCount ?? 0}
                     suffix={<Text type="secondary" style={{ fontSize: 12 }}>次</Text>}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>
+                  <SmallLabel>
                     {period?.start} ~ {period?.end}
-                  </Text>
+                  </SmallLabel>
                 </Card>
               </Col>
               <Col xs={12} md={6}>
@@ -107,9 +118,9 @@ export default function BillingPage() {
                     value={usage?.computeUnits ?? 0}
                     precision={3}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>
+                  <SmallLabel>
                     当月运行时累计
-                  </Text>
+                  </SmallLabel>
                 </Card>
               </Col>
               <Col xs={12} md={6}>
@@ -118,9 +129,9 @@ export default function BillingPage() {
                     title="数据存储"
                     value={fmtBytes(usage?.storageBytes ?? 0)}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>
+                  <SmallLabel>
                     数据集 + KV 存储
-                  </Text>
+                  </SmallLabel>
                 </Card>
               </Col>
               <Col xs={12} md={6}>
@@ -130,9 +141,9 @@ export default function BillingPage() {
                     value={plan?.name ?? '社区版'}
                     valueStyle={{ fontSize: 18, color: '#22b455' }}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>
+                  <SmallLabel>
                     {plan?.description ?? '自部署社区版'}
-                  </Text>
+                  </SmallLabel>
                 </Card>
               </Col>
             </Row>
@@ -142,7 +153,7 @@ export default function BillingPage() {
               <Col xs={24} md={12}>
                 <Card size="small" title="用量分类">
                   {breakdown.length === 0 || totalPct === 0 ? (
-                    <div style={{ padding: '2rem 0', textAlign: 'center', color: '#999' }}>暂无用量数据</div>
+                    <EmptyState>暂无用量数据</EmptyState>
                   ) : (
                     <>
                       {breakdown.map((b: any, i: number) => (
@@ -178,10 +189,10 @@ export default function BillingPage() {
                       { label: '累计运行', value: usage?.totalRuns ?? 0, suffix: '次' },
                     ].map(item => (
                       <Col xs={12} key={item.label}>
-                        <div style={{ fontSize: 11, color: '#999' }}>{item.label}</div>
-                        <div style={{ fontSize: 15, fontWeight: 600, color: item.color || '#333' }}>
+                        <SmallLabel>{item.label}</SmallLabel>
+                        <OverviewValue style={{ color: item.color || '#333' }}>
                           {item.value}{item.suffix}
-                        </div>
+                        </OverviewValue>
                       </Col>
                     ))}
                   </Row>
@@ -190,7 +201,7 @@ export default function BillingPage() {
             </Row>
 
             {/* 账单记录 */}
-            <div style={{ marginBottom: '1.6rem' }}>
+            <SectionBlock>
               <Title level={5} style={{ fontWeight: 600, marginBottom: '0.8rem' }}>账单记录</Title>
               <Table
                 dataSource={invoices}
@@ -200,10 +211,10 @@ export default function BillingPage() {
                 locale={{ emptyText: <Empty description="暂无账单记录" /> }}
                 scroll={{ x: 620 }}
               />
-            </div>
+            </SectionBlock>
           </>
         )}
-      </div>
-    </div>
+      </ContentArea>
+    </PageWrap>
   );
 }
