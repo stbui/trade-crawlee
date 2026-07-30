@@ -1,0 +1,253 @@
+/**
+ * Apify 平台 — 前端类型定义
+ */
+
+export interface Actor {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  category: string;
+  icon: string;
+  inputSchema: Record<string, unknown>;
+  outputSchema?: string;
+  runConfig: { timeoutSec: number; maxRetries: number; retryIntervalMs: number; maxConcurrency: number; memoryLimitMb: number };
+  sourceType: string;
+  sourceCode: string;
+  httpTemplate: Record<string, unknown>;
+  status: string;
+  version: number;
+  defaultDatasetId: string;
+  defaultKvStoreId: string;
+  defaultRequestQueueId: string;
+  isPublic: boolean;
+  totalRuns: number;
+  lastRunAt: string;
+  lastRunStatus: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  envVars?: { name: string; value: string; isSecret: boolean }[];
+  nodeVersion?: string;
+  changeNote?: string;
+}
+
+export interface Run {
+  id: string;
+  actorId: string;
+  actorName?: string;
+  actorIcon?: string;
+  runNumber: number;
+  status: string;
+  statusMessage?: string;
+  triggerType: string;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  /** 运行秒数 */
+  runTimeSecs?: number;
+  /** 内存 MB */
+  memoryMb?: number;
+  /** 关联用户 ID */
+  userId?: string;
+  error: string;
+  datasetId: string;
+  /** KV Store ID */
+  kvStoreId?: string;
+  /** Request Queue ID */
+  requestQueueId?: string;
+  itemsCount: number;
+  requestsCount: number;
+  retryCount: number;
+  configSnapshot: Record<string, unknown>;
+  createdAt: string;
+  usageUsd?: number;
+  buildNumber?: string;
+  origin?: string;
+  options?: Record<string, unknown>;
+  pricingInfo?: Record<string, unknown>;
+  chargedEventCounts?: Record<string, unknown>;
+  containerUrl?: string;
+  buildId?: string;
+  exitCode?: number;
+  userAgent?: string;
+  cpuAvgUsage?: number;
+  cpuMaxUsage?: number;
+  memAvgBytes?: number;
+  memMaxBytes?: number;
+  netRxBytes?: number;
+  netTxBytes?: number;
+  computeUnits?: number;
+  resurrectCount?: number;
+  restartCount?: number;
+  platformBillingModel?: string;
+}
+
+export interface Dataset {
+  id: string;
+  name: string;
+  actorId: string;
+  description: string;
+  itemCount: number;
+  cleanItemCount?: number;
+  cleaned: boolean;
+  createdAt: string;
+  updatedAt: string;
+  accessedAt?: string;
+  actId?: string;
+  actRunId?: string;
+  username?: string;
+  stats?: {
+    readCount: number;
+    writeCount: number;
+    storageBytes: number;
+  };
+}
+
+export interface DatasetItem {
+  id: string;
+  datasetId: string;
+  data: Record<string, unknown>;
+  index: number;
+  createdAt: string;
+}
+
+export interface KvStoreGroup {
+  storeId: string;
+  storeName: string;
+  keys: string[];
+}
+
+export interface RequestQueueItem {
+  id: string;
+  queueId: string;
+  queueName: string;
+  url: string;
+  uniqueKey: string;
+  status: string;
+  retryCount: number;
+  priority: number;
+  createdAt: string;
+}
+
+export interface Proxy {
+  id: string;
+  name: string;
+  type: string;
+  protocol: string;
+  host: string;
+  port: number;
+  username: string;
+  country: string;
+  status: string;
+  latencyMs: number;
+  successRate: number;
+  usageCount: number;
+  maxConnections: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 调度执行动作（对齐 Apify API） */
+export interface ScheduleAction {
+  type: 'RUN_ACTOR' | 'RUN_ACTOR_TASK';
+  actorId?: string;
+  actorTaskId?: string;
+  input?: Record<string, unknown>;
+  options?: {
+    build?: string;
+    timeoutSecs?: number;
+    memoryMbytes?: number;
+  };
+}
+
+export interface Schedule {
+  id: string;
+  name: string;
+  description: string;
+  cronExpression: string;
+  timezone: string;
+  isEnabled: boolean;
+  isExclusive: boolean;
+  actions: ScheduleAction[];
+  actorId?: string;
+  lastRunAt: string;
+  nextRunAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Webhook {
+  id: string;
+  name: string;
+  actorId: string;
+  eventType: string;
+  requestUrl: string;
+  requestMethod: string;
+  requestHeaders?: Record<string, string>;
+  requestBody?: string;
+  isEnabled: boolean;
+  lastCalledAt: string;
+  callCount: number;
+  lastStatus: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  // 兼容旧字段
+  url?: string;
+  event?: string;
+  method?: string;
+  enabled?: boolean;
+}
+
+export interface Task {
+  id: string;
+  actorId: string;
+  name: string;
+  description: string;
+  input: Record<string, unknown>;
+  scheduleId: string;
+  isPublic: boolean;
+  createdBy: string;
+  totalRuns: number;
+  lastRunAt: string;
+  lastRunStatus: string;
+  actorName?: string;
+  actorIcon?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Build {
+  id: string; actorId: string; version: number; buildTag: string;
+  status: string; sourceType: string; error?: string;
+  startedAt: string; finishedAt: string; createdAt: string;
+}
+
+export interface ApifyStats {
+  totalActors: number; activeActors: number; pausedActors: number;
+  totalRuns: number; todayRuns: number; succeededRuns: number;
+  failedRuns: number; runningRuns: number;
+  successRate: number; avgDurationMs: number;
+  totalDatasets: number; totalDatasetItems: number;
+  totalKvStores: number; totalRequestQueues: number; pendingRequests: number;
+  totalProxies: number; activeProxies: number;
+  totalSchedules: number; activeSchedules: number;
+  totalWebhooks: number; schedulerRunning: boolean;
+}
+
+export interface Issue {
+  id: string; actorId: string; title: string;
+  status: 'open' | 'resolved' | 'closed';
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  reporter: string; description: string;
+  createdAt: string; updatedAt: string;
+}
+
+export interface Review {
+  id: string; actorId: string; author: string;
+  rating: number; text: string; helpfulCount: number;
+  createdAt: string; updatedAt: string;
+}

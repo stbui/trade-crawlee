@@ -1,0 +1,139 @@
+/**
+ * 请求队列领域服务
+ *
+ * 职责：Request Queue CRUD 及条目管理
+ */
+
+import { Injectable, Logger } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { eq, and, desc, asc, sql, count } from 'drizzle-orm';
+import {
+  apifyRequestQueueTable, apifyRequestQueueItemTable,
+} from '../database/schema';
+import { uid, now, safeJson } from '../common/utils';
+
+export interface RequestQueueItemResult {
+  id: string; queueId: string; queueName: string; actorId: string;
+  url: string; uniqueKey: string; method: string;
+  headers: Record<string, unknown>; payload: string;
+  status: string; retryCount: number; maxRetries: number;
+  priority: number; error: string;
+  handledAt: string; createdAt: string; updatedAt: string;
+}
+
+@Injectable()
+export class RequestQueueService {
+  private readonly logger = new Logger(RequestQueueService.name);
+
+  constructor(private readonly db: DatabaseService) {}
+
+  async getStats(opts?: { offset?: number; limit?: number }): Promise<any[]> {
+    const drizzle = await this.db.getDb();
+    let query = drizzle.select({
+      id: apifyRequestQueueTable.id, name: apifyRequestQueueTable.name,
+      total: sql<number>`COUNT(${apifyRequestQueueItemTable.id})`,
+      pending: sql<number>`SUM(CASE WHEN ${apifyRequestQueueItemTable.status} = 'pending' THEN 1 ELSE 0 END)`,
+      handled: sql<number>`SUM(CASE WHEN ${apifyRequestQueueItemTable.status} = 'handled' THEN 1 ELSE 0 END)`,
+      failed: sql<number>`SUM(CASE WHEN ${apifyRequestQueueItemTable.status} = 'failed' THEN 1 ELSE 0 END)`,
+      storageBytes: sql<number>`SUM(LENGTH(COALESCE(${apifyRequestQueueItemTable.url},'') || COALESCE(${apifyRequestQueueItemTable.payload},'')))`,
+      createdAt: apifyRequestQueueTable.created_at,
+      updatedAt: apifyRequestQueueTable.updated_at,
+    }).from(apifyRequestQueueTable)
+      .leftJoin(apifyRequestQueueItemTable, eq(apifyRequestQueueTable.id, apifyRequestQueueItemTable.queue_id))
+      .groupBy(apifyRequestQueueTable.id).$dynamic();
+    query = query.orderBy(desc(apifyRequestQueueTable.updated_at));
+    if (opts?.limit) query = query.limit(opts.limit).offset(opts?.offset ?? 0);
+    const rows = await query.execute();
+    return rows.map((r) => ({
+      id: r.id, name: r.name ?? '',
+      total: Number(r.total), pending: Number(r.pending), handled: Number(r.handled), failed: Number(r.failed),
+      storageBytes: Number(r.storageBytes), createdAt: r.createdAt ?? '', updatedAt: r.updatedAt ?? '',
+    }));
+  }
+
+  async getQueueCount(): Promise<number> {
+    const drizzle = await this.db.getDb();
+    const result = await drizzle
+      .select({ count: count() })
+      .from(apifyRequestQueueTable)
+      .execute();
+    return result[0]?.count ?? 0;
+  }
+
+  async getItems(id: string, opts?: { status?: string; offset?: number; limit?: number }): Promise<RequestQueueItemResult[]> {
+    const drizzle = await this.db.getDb();
+    const queue = await drizzle.select().from(apifyRequestQueueTable)
+      .where(eq(apifyRequestQueueTable.id, id)).limit(1).execute();
+    const queueName = queue[0]?.name ?? '';
+    let query = drizzle.select().from(apifyRequestQueueItemTable)
+      .where(eq(apifyRequestQueueItemTable.queue_id, id)).$dynamic();
+    if (opts?.status) query = query.where(eq(apifyRequestQueueItemTable.status, opts.status));
+    query = query.orderBy(desc(apifyRequestQueueItemTable.priority), asc(apifyRequestQueueItemTable.created_at));
+    if (opts?.limit) query = query.limit(opts.limit).offset(opts?.offset ?? 0);
+    const rows = await query.execute();
+    return rows.map((r) => ({
+      id: r.id, queueId: id, queueName, actorId: '',
+      url: r.url ?? '', uniqueKey: r.unique_key ?? '', method: r.method ?? 'GET',
+      headers: safeJson(r.headers, {}), payload: r.payload ?? '',
+      status: r.status ?? 'pending', retryCount: r.retry_count ?? 0, maxRetries: r.max_retries ?? 3,
+      priority: r.priority ?? 0, error: r.error ?? '', handledAt: r.handled_at ?? '',
+      createdAt: r.created_at ?? '', updatedAt: r.updated_at ?? '',
+    }));
+  }
+
+  async getCount(id: string, status: string): Promise<number> {
+    const drizzle = await this.db.getDb();
+    const conditions = [eq(apifyRequestQueueItemTable.queue_id, id)];
+    if (status) conditions.push(eq(apifyRequestQueueItemTable.status, status));
+    const result = await drizzle.select({ count: count() })
+      .from(apifyRequestQueueItemTable).where(and(...conditions)).execute();
+    return result[0]?.count ?? 0;
+  }
+
+  async addRequest(queueId: string, data: { url: string; uniqueKey: string; method?: string; headers?: any; payload?: string; priority?: number; maxRetries?: number }): Promise<boolean> {
+    const drizzle = await this.db.getDb();
+    const ts = now();
+    const itemId = uid();
+    try {
+      const existing = await drizzle.select({ id: apifyRequestQueueItemTable.id })
+        .from(apifyRequestQueueItemTable)
+        .where(and(eq(apifyRequestQueueItemTable.queue_id, queueId), eq(apifyRequestQueueItemTable.unique_key, data.uniqueKey)))
+        .limit(1).execute();
+      if (existing[0]) return false;
+
+      await drizzle.insert(apifyRequestQueueItemTable).values({
+        id: itemId, queue_id: queueId, url: data.url, unique_key: data.uniqueKey,
+        method: data.method ?? 'GET', headers: JSON.stringify(data.headers ?? {}),
+        payload: data.payload ?? '', priority: data.priority ?? 0,
+        status: 'pending', retry_count: 0, max_retries: data.maxRetries ?? 3,
+        error: '', handled_at: '', created_at: ts, updated_at: ts,
+      }).execute();
+
+      await drizzle.update(apifyRequestQueueTable).set({
+        total_request_count: sql`total_request_count + 1`,
+        pending_request_count: sql`pending_request_count + 1`, updated_at: ts,
+      }).where(eq(apifyRequestQueueTable.id, queueId)).execute();
+      return true;
+    } catch { return false; }
+  }
+
+  async deleteQueue(id: string): Promise<boolean> {
+    const drizzle = await this.db.getDb();
+    await drizzle.delete(apifyRequestQueueItemTable).where(eq(apifyRequestQueueItemTable.queue_id, id)).execute();
+    await drizzle.delete(apifyRequestQueueTable).where(eq(apifyRequestQueueTable.id, id)).execute();
+    this.logger.log(`请求队列 ${id} 已删除`);
+    return true;
+  }
+
+  async batchDelete(ids: string[]): Promise<number> {
+    const drizzle = await this.db.getDb();
+    for (const id of ids) {
+      await drizzle.delete(apifyRequestQueueItemTable).where(eq(apifyRequestQueueItemTable.queue_id, id)).execute();
+    }
+    for (const id of ids) {
+      await drizzle.delete(apifyRequestQueueTable).where(eq(apifyRequestQueueTable.id, id)).execute();
+    }
+    this.logger.log(`已批量删除 ${ids.length} 个请求队列`);
+    return ids.length;
+  }
+}

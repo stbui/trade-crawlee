@@ -1,0 +1,83 @@
+/**
+ * 请求队列控制器
+ *
+ * 前缀: api/request-queues
+ */
+import {
+  Controller, Get, Post, Delete, Param, Body, Query,
+  UseGuards, Logger, DefaultValuePipe, ParseIntPipe,
+} from '@nestjs/common';
+import { RequestQueueService } from './request-queues.service';
+import { AddRequestDto } from './dto/add-request.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../common/guards/permissions.guard';
+import { Permissions } from '../common/guards/permissions.decorator';
+
+@Controller('request-queues')
+export class RequestQueuesController {
+  private readonly logger = new Logger(RequestQueuesController.name);
+
+  constructor(private readonly svc: RequestQueueService) {}
+
+  /** GET /api/request-queues — 请求队列列表 */
+  @Get()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:read')
+  async list(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
+    @Query('pageSize', new DefaultValuePipe(50), ParseIntPipe) pageSize?: number,
+  ) {
+    const offset = (page! - 1) * pageSize!;
+    const [items, total] = await Promise.all([
+      this.svc.getStats({ offset, limit: pageSize }),
+      this.svc.getQueueCount(),
+    ]);
+    return { items, total, page, pageSize };
+  }
+
+  /** POST /api/request-queues/batch-delete — 批量删除请求队列（必须在 :id 之前定义，避免被路由吞掉） */
+  @Post('batch-delete')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async batchDelete(@Body() body: { ids: string[] }) {
+    const count = await this.svc.batchDelete(body.ids || []);
+    return { deleted: count };
+  }
+
+  /** GET /api/request-queues/:id — 请求队列详情 */
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:read')
+  async getById(@Param('id') id: string, @Query('status') status?: string, @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number, @Query('pageSize', new DefaultValuePipe(50), ParseIntPipe) pageSize?: number) {
+    const offset = (page! - 1) * pageSize!;
+    const [items, pending, handled, failed] = await Promise.all([
+      this.svc.getItems(id, { status, offset, limit: pageSize }),
+      this.svc.getCount(id, 'pending'),
+      this.svc.getCount(id, 'handled'),
+      this.svc.getCount(id, 'failed'),
+    ]);
+    return { items, total: pending + handled + failed, pending, handled, failed, page, pageSize };
+  }
+
+  /** POST /api/request-queues/:id — 添加请求到队列 */
+  @Post(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async addRequest(@Param('id') id: string, @Body() body: AddRequestDto) {
+    await this.svc.addRequest(id, {
+      url: body.url, uniqueKey: body.uniqueKey || body.url,
+      method: body.method || 'GET', headers: body.headers || {},
+      payload: body.payload || '', priority: body.priority || 0,
+    });
+    return null;
+  }
+
+  /** DELETE /api/request-queues/:id — 删除单个请求队列 */
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async delete(@Param('id') id: string) {
+    await this.svc.deleteQueue(id);
+    return null;
+  }
+}

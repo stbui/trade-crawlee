@@ -1,0 +1,9 @@
+{
+	"id": "xe9pUnWCOOZLFGd",
+	"json": "{\"id\":\"xe9pUnWCOOZLFGd\",\"url\":\"https://ybj.yzcity.gov.cn/ybj/0201/202012/84858e6968454a79a3915dea0c7f8334.shtml\",\"loadedUrl\":\"https://ybj.yzcity.gov.cn/ybj/0201/202012/84858e6968454a79a3915dea0c7f8334.shtml\",\"uniqueKey\":\"https://ybj.yzcity.gov.cn/ybj/0201/202012/84858e6968454a79a3915dea0c7f8334.shtml\",\"method\":\"GET\",\"noRetry\":false,\"retryCount\":0,\"errorMessages\":[],\"headers\":{},\"userData\":{\"label\":\"detail\",\"__crawlee\":{\"crawlDepth\":1,\"enqueueStrategy\":\"same-hostname\",\"state\":4}},\"handledAt\":\"2026-07-29T15:16:02.136Z\"}",
+	"method": "GET",
+	"orderNo": null,
+	"retryCount": 0,
+	"uniqueKey": "https://ybj.yzcity.gov.cn/ybj/0201/202012/84858e6968454a79a3915dea0c7f8334.shtml",
+	"url": "https://ybj.yzcity.gov.cn/ybj/0201/202012/84858e6968454a79a3915dea0c7f8334.shtml"
+}
