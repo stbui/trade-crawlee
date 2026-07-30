@@ -20,6 +20,18 @@ interface ApiResponse<T = unknown> {
   msg?: string
 }
 
+/** /api/auth/me 响应缓存 — check/getIdentity/getPermissions 共享一次请求 */
+let authMeCache: { data: ApiResponse; expiresAt: number } | null = null;
+const AUTH_CACHE_TTL = 5000; // 5 秒
+
+async function getAuthMe(): Promise<ApiResponse> {
+  if (authMeCache && Date.now() < authMeCache.expiresAt) return authMeCache.data;
+  const res = await fetch('/api/auth/me', { credentials: 'include' });
+  const json: ApiResponse = await res.json();
+  authMeCache = { data: json, expiresAt: Date.now() + AUTH_CACHE_TTL };
+  return json;
+}
+
 async function post(url: string, body: Record<string, unknown>): Promise<ApiResponse> {
   const res = await fetch(url, {
     method: 'POST',
@@ -27,11 +39,6 @@ async function post(url: string, body: Record<string, unknown>): Promise<ApiResp
     body: JSON.stringify(body),
     credentials: 'include',
   });
-  return res.json();
-}
-
-async function get(url: string): Promise<ApiResponse> {
-  const res = await fetch(url, { credentials: 'include' });
   return res.json();
 }
 
@@ -70,15 +77,11 @@ export const authProvider: AuthProvider = {
   /** 检查认证状态 GET /api/auth/me */
   check: async () => {
     try {
-      const json = await get('/api/auth/me');
+      const json = await getAuthMe();
       if (json.error_code === 0 && json.data) {
         return { authenticated: true };
       }
-      return {
-        authenticated: false,
-        redirectTo: '/login',
-        logout: true,
-      };
+      return { authenticated: false, redirectTo: '/login', logout: true };
     } catch {
       return { authenticated: false, redirectTo: '/login', logout: true };
     }
@@ -119,10 +122,8 @@ export const authProvider: AuthProvider = {
   /** 获取用户身份 */
   getIdentity: async () => {
     try {
-      const json = await get('/api/auth/me');
-      if (json.error_code === 0 && json.data) {
-        return json.data;
-      }
+      const json = await getAuthMe();
+      if (json.error_code === 0 && json.data) return json.data;
       return null;
     } catch {
       return null;
@@ -132,7 +133,7 @@ export const authProvider: AuthProvider = {
   /** 获取用户权限 */
   getPermissions: async () => {
     try {
-      const json = await get('/api/auth/me');
+      const json = await getAuthMe();
       if (json.error_code === 0 && json.data) {
         return (json.data as Record<string, unknown>).role || null;
       }

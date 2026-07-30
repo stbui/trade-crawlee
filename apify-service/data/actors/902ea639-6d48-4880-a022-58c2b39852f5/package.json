@@ -1,0 +1,8 @@
+{
+  "name": "yz-gov-scraper",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "crawlee": "^3.12.0"
+  }
+}

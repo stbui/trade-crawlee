@@ -167,40 +167,34 @@ export const dataProvider: DataProvider = {
     return { data };
   },
 
-  /** 批量创建 POST /api/{resource} — 逐个创建，容错 */
+  /** 批量创建 POST /api/{resource} — 并行创建，容错 */
   async createMany<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: CreateManyParams<TVariables>,
   ): Promise<CreateManyResponse<TData>> {
     const { resource, variables } = params;
-    const results: TData[] = [];
-    for (const item of variables) {
-      try {
-        const data = await apiFetch<TData>(`${BASE}/${resource}`, {
-          method: 'POST',
-          body: JSON.stringify(item),
-        });
-        results.push(data);
-      } catch { /* 忽略单条失败 */ }
-    }
-    return { data: results };
+    const settled = await Promise.allSettled(
+      variables.map((item) =>
+        apiFetch<TData>(`${BASE}/${resource}`, {
+          method: 'POST', body: JSON.stringify(item),
+        }),
+      ),
+    );
+    return { data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value) };
   },
 
-  /** 批量更新 PUT /api/{resource}/{id} — 逐个更新，容错 */
+  /** 批量更新 PUT /api/{resource}/{id} — 并行更新，容错 */
   async updateMany<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: UpdateManyParams<TVariables>,
   ): Promise<UpdateManyResponse<TData>> {
     const { resource, ids, variables } = params;
-    const results: TData[] = [];
-    for (const id of ids) {
-      try {
-        const data = await apiFetch<TData>(`${BASE}/${resource}/${id}`, {
-          method: 'PUT',
-          body: JSON.stringify(variables),
-        });
-        results.push(data);
-      } catch { /* 忽略单条失败 */ }
-    }
-    return { data: results };
+    const settled = await Promise.allSettled(
+      ids.map((id) =>
+        apiFetch<TData>(`${BASE}/${resource}/${id}`, {
+          method: 'PUT', body: JSON.stringify(variables),
+        }),
+      ),
+    );
+    return { data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value) };
   },
 
   /** 批量删除 — 优先尝试批量端点 DELETE /api/{resource}，否则逐个删除容错 */

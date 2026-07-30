@@ -105,12 +105,14 @@ trade-crawlee/
 │   │   ├── auth/                     # 认证模块（login/register/logout/me）
 │   │   ├── database/
 │   │   │   ├── schema.ts             # Drizzle ORM 表定义（18 张表）
-│   │   │   └── database.service.ts   # 数据库服务（SQLite/Turso）
+│   │   │   ├── database.module.ts     # 数据库模块
+│   │   │   └── database.service.ts    # 数据库服务（SQLite/Turso）
 │   │   ├── actor/                    # Actor 领域（CRUD/版本/构建/issues/reviews）
 │   │   ├── run/                      # 运行管理（执行/日志/控制）
 │   │   │   ├── dto/                  #   请求 DTO
 │   │   │   └── entities/             #   实体
 │   │   ├── scraper/                  # 采集引擎（HTTP/HTML/Browser/List-Detail）
+│   │   ├── settings/                # 用户设置
 │   │   ├── ai/                       # AI 代码生成（DeepSeek API）
 │   │   ├── datasets/                 # 数据集（CRUD/导出/追加）
 │   │   │   └── dto/                  #   请求 DTO
@@ -141,9 +143,7 @@ trade-crawlee/
 │   ├── seed/actors/                  # 预置 Actor 种子数据
 │   └── data/                         # 运行时数据（数据库/actor 工作区）
 │
-└── backend/                 # 测试/备用后端入口
-    └── data/
-        └── app.db                    # 数据库副本
+├── start.sh                  # 一键启动脚本（前后端同时启动）
 ```
 
 ## 技术栈
@@ -186,10 +186,13 @@ trade-crawlee/
 ## 启动命令
 
 ```bash
-# 前端
+# 一键启动（前后端同时启动）
+./start.sh
+
+# 前端（单独）
 cd apify-fed && npm run dev
 
-# 后端
+# 后端（单独）
 cd apify-service && npm run start:dev
 
 # 数据库迁移
@@ -327,6 +330,7 @@ main.tsx
 | `FilterBar` | 筛选栏 |
 | `RowActions` | 表格行操作（编辑/删除/运行） |
 | `BulkActionBar` | 批量操作栏 |
+| `Checkbox` | 复选框组件（styled-components） |
 | `CardlessTabs` | 无边框标签页 |
 | `KVEditor` | KV 编辑（键值对动态增删） |
 | `CreateActorForm` | 创建 Actor 引导表单 |

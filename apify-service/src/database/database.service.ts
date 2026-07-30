@@ -27,7 +27,7 @@ export class DatabaseService implements OnModuleDestroy {
     // 数据库路径：环境变量 > 默认路径
     const dbPath =
       process.env.APIFY_DB_PATH ||
-      path.resolve(process.cwd(), '..', 'backend', 'data', 'app.db');
+      path.resolve(process.cwd(), 'data', 'app.db');
     const isTurso = !!process.env.TURSO_DATABASE_URL;
 
     this.client = isTurso
@@ -119,7 +119,7 @@ export class DatabaseService implements OnModuleDestroy {
 
         `CREATE TABLE IF NOT EXISTS apify_dataset_item (id TEXT PRIMARY KEY, dataset_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', "index" INTEGER NOT NULL DEFAULT 0, hash TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
 
-        `CREATE TABLE IF NOT EXISTS apify_kv_store (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, actor_id TEXT DEFAULT '', key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', content_type TEXT DEFAULT 'json', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_kv_store (id TEXT NOT NULL, name TEXT NOT NULL, actor_id TEXT DEFAULT '', key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', content_type TEXT DEFAULT 'json', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (id, key))`,
 
         `CREATE TABLE IF NOT EXISTS apify_task (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT DEFAULT '', input TEXT DEFAULT '{}', schedule_id TEXT DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 

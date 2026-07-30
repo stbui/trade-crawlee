@@ -64,12 +64,59 @@ export class RequestQueuesController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('request-queues:write')
   async addRequest(@Param('id') id: string, @Body() body: AddRequestDto) {
-    await this.svc.addRequest(id, {
+    return this.svc.addRequest(id, {
       url: body.url, uniqueKey: body.uniqueKey || body.url,
       method: body.method || 'GET', headers: body.headers || {},
       payload: body.payload || '', priority: body.priority || 0,
     });
-    return null;
+  }
+
+  /** POST /api/request-queues — 创建/打开请求队列（幂等） */
+  @Post()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async createQueue(@Body() body: { name: string; queueId: string }) {
+    return this.svc.createQueue(body.name, body.queueId);
+  }
+
+  /** POST /api/request-queues/:id/fetch-next — 获取并认领下一个待处理请求 */
+  @Post(':id/fetch-next')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async fetchNext(@Param('id') id: string) {
+    return this.svc.fetchNext(id);
+  }
+
+  /** POST /api/request-queues/:id/items/:itemId/mark-handled — 标记请求为已处理 */
+  @Post(':id/items/:itemId/mark-handled')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async markHandled(@Param('id') id: string, @Param('itemId') itemId: string) {
+    return this.svc.markHandled(id, itemId);
+  }
+
+  /** POST /api/request-queues/:id/items/:itemId/reclaim — 回收请求用于重试 */
+  @Post(':id/items/:itemId/reclaim')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async reclaimItem(@Param('id') id: string, @Param('itemId') itemId: string) {
+    return this.svc.reclaimItem(id, itemId);
+  }
+
+  /** GET /api/request-queues/:id/head — 获取队列头部 */
+  @Get(':id/head')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:read')
+  async getHead(@Param('id') id: string) {
+    return this.svc.getHead(id);
+  }
+
+  /** GET /api/request-queues/:id/info — 获取队列统计信息 */
+  @Get(':id/info')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:read')
+  async getQueueInfo(@Param('id') id: string) {
+    return this.svc.getQueueInfo(id);
   }
 
   /** DELETE /api/request-queues/:id — 删除单个请求队列 */

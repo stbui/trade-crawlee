@@ -22,7 +22,7 @@ export { Pagination, PaginationFooter } from './Pagination';
 export type { PaginationProps } from './Pagination';
 
 // ── 状态徽章 ──
-export { StatusBadgeIcon, STATUS_MAP, getStatusConf, getStatusLabel } from './StatusBadge';
+export { StatusBadgeIcon, STATUS_MAP, STATUS_DISPLAY, getStatusConf, getStatusLabel, getStatusDisplay } from './StatusBadge';
 
 // ── 批量操作栏 ──
 export { BulkActionBar, BulkLabel, BulkDivider, BulkActions } from './BulkActionBar';

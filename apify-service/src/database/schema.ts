@@ -5,6 +5,7 @@ import {
   real,
   index,
   uniqueIndex,
+  primaryKey,
 } from 'drizzle-orm/sqlite-core';
 
 // ==================== 用户 ====================
@@ -262,7 +263,7 @@ export const apifyDatasetItemTable = sqliteTable(
 export const apifyKvStoreTable = sqliteTable(
   'apify_kv_store',
   {
-    id: text('id').primaryKey(),
+    id: text('id').notNull(),
     name: text('name').notNull(),
     actor_id: text('actor_id').default(''),
     key: text('key').notNull(),
@@ -272,7 +273,7 @@ export const apifyKvStoreTable = sqliteTable(
     updated_at: text('updated_at').notNull(),
   },
   (table) => [
-    uniqueIndex('uq_apify_kv_key').on(table.id, table.key),
+    primaryKey({ columns: [table.id, table.key] }),
     index('idx_apify_kv_actor').on(table.actor_id),
   ],
 );

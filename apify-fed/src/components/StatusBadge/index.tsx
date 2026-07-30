@@ -19,10 +19,38 @@ const STATUS_MAP: Record<string, StatusConf> = {
   pending: { status: 'warning', label: '等待中' },
   aborted: { status: 'default', label: '已中止' },
   timeout: { status: 'error',   label: '超时' },
+  ready: { status: 'default', label: '就绪' },
+  building: { status: 'processing', label: '构建中' },
 };
 
 export function getStatusConf(status: string): StatusConf {
   return STATUS_MAP[status.toLowerCase()] ?? { status: 'default', label: status };
+}
+
+/** 状态展示配置（含背景/前景色） */
+export interface StatusDisplayConf {
+  label: string
+  bg: string
+  fg: string
+}
+
+export const STATUS_DISPLAY: Record<string, StatusDisplayConf> = {
+  succeeded: { label: '成功', bg: '#e6f7e6', fg: '#1a7d1a' },
+  failed:    { label: '失败', bg: '#ffe6e6', fg: '#c41e1e' },
+  running:   { label: '运行中', bg: '#e6f0ff', fg: '#1a5cc4' },
+  pending:   { label: '等待中', bg: '#f0f0f0', fg: '#666' },
+  aborted:   { label: '已中止', bg: '#fff3e6', fg: '#c47a1a' },
+  timeout:   { label: '超时', bg: '#fff3e6', fg: '#c47a1a' },
+  ready:     { label: '就绪', bg: '#f0f0f0', fg: '#666' },
+  building:  { label: '构建中', bg: '#e6f0ff', fg: '#1a5cc4' },
+  draft:     { label: '草稿', bg: '#f5f5f5', fg: '#999' },
+  active:    { label: '启用', bg: '#e6f7e6', fg: '#1a7d1a' },
+  paused:    { label: '停用', bg: '#fffbe6', fg: '#d48806' },
+  deprecated: { label: '弃用', bg: '#fff0f0', fg: '#e03e3e' },
+};
+
+export function getStatusDisplay(status: string): StatusDisplayConf {
+  return STATUS_DISPLAY[status.toLowerCase()] ?? { label: status, bg: '#f5f5f5', fg: '#999' };
 }
 
 /** 获取语意化后的 Badge 文本 */

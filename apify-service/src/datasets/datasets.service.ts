@@ -9,7 +9,7 @@ import { DatabaseService } from '../database/database.service';
 import { eq, and, desc, asc, sql, count } from 'drizzle-orm';
 import * as crypto from 'crypto';
 import {
-  apifyDatasetTable, apifyDatasetItemTable,
+  apifyDatasetTable, apifyDatasetItemTable, apifyRunTable,
 } from '../database/schema';
 import { uid, now, safeJson, sortObjectKeys } from '../common/utils';
 
@@ -165,6 +165,15 @@ export class DatasetService {
     }).execute();
     await drizzle.update(apifyDatasetTable).set({ item_count: sql`item_count + 1` })
       .where(eq(apifyDatasetTable.id, id)).execute();
+    // 同步更新对应 run 的 items_count
+    const dsRow = await drizzle.select({ runId: apifyDatasetTable.run_id })
+      .from(apifyDatasetTable).where(eq(apifyDatasetTable.id, id)).limit(1).execute();
+    if (dsRow[0]?.runId) {
+      await drizzle.update(apifyRunTable)
+        .set({ items_count: sql`items_count + 1` })
+        .where(eq(apifyRunTable.id, dsRow[0].runId))
+        .execute();
+    }
     return { id: itemId, datasetId: id, data, index, createdAt: ts };
   }
 }

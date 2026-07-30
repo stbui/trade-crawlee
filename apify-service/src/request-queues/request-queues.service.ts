@@ -90,7 +90,7 @@ export class RequestQueueService {
     return result[0]?.count ?? 0;
   }
 
-  async addRequest(queueId: string, data: { url: string; uniqueKey: string; method?: string; headers?: any; payload?: string; priority?: number; maxRetries?: number }): Promise<boolean> {
+  async addRequest(queueId: string, data: { url: string; uniqueKey: string; method?: string; headers?: any; payload?: string; priority?: number; maxRetries?: number }): Promise<{ id: string; url: string; uniqueKey: string } | null> {
     const drizzle = await this.db.getDb();
     const ts = now();
     const itemId = uid();
@@ -99,7 +99,7 @@ export class RequestQueueService {
         .from(apifyRequestQueueItemTable)
         .where(and(eq(apifyRequestQueueItemTable.queue_id, queueId), eq(apifyRequestQueueItemTable.unique_key, data.uniqueKey)))
         .limit(1).execute();
-      if (existing[0]) return false;
+      if (existing[0]) return null;
 
       await drizzle.insert(apifyRequestQueueItemTable).values({
         id: itemId, queue_id: queueId, url: data.url, unique_key: data.uniqueKey,
@@ -113,8 +113,99 @@ export class RequestQueueService {
         total_request_count: sql`total_request_count + 1`,
         pending_request_count: sql`pending_request_count + 1`, updated_at: ts,
       }).where(eq(apifyRequestQueueTable.id, queueId)).execute();
-      return true;
-    } catch { return false; }
+      return { id: itemId, url: data.url, uniqueKey: data.uniqueKey };
+    } catch { return null; }
+  }
+
+  /** 创建或打开请求队列（幂等） */
+  async createQueue(name: string, queueId: string): Promise<{ id: string; name: string }> {
+    const drizzle = await this.db.getDb();
+    const existing = await drizzle.select()
+      .from(apifyRequestQueueTable)
+      .where(eq(apifyRequestQueueTable.id, queueId))
+      .limit(1).execute();
+    if (!existing[0]) {
+      const tsNow = now();
+      await drizzle.insert(apifyRequestQueueTable).values({
+        id: queueId, name, actor_id: '',
+        total_request_count: 0, handled_request_count: 0, pending_request_count: 0,
+        created_at: tsNow, updated_at: tsNow,
+      }).execute();
+    }
+    return { id: queueId, name };
+  }
+
+  /** 获取下一个待处理请求并原子性地标记为 processing */
+  async fetchNext(queueId: string): Promise<Record<string, unknown> | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select()
+      .from(apifyRequestQueueItemTable)
+      .where(and(eq(apifyRequestQueueItemTable.queue_id, queueId), eq(apifyRequestQueueItemTable.status, 'pending')))
+      .orderBy(asc(apifyRequestQueueItemTable.priority), asc(apifyRequestQueueItemTable.created_at))
+      .limit(1).execute();
+    if (!rows[0]) return null;
+    const item = rows[0];
+    await drizzle.update(apifyRequestQueueItemTable)
+      .set({ status: 'processing', updated_at: now() })
+      .where(eq(apifyRequestQueueItemTable.id, item.id))
+      .execute();
+    return {
+      id: item.id, url: item.url, uniqueKey: item.unique_key,
+      method: item.method, headers: item.headers, payload: item.payload,
+      retryCount: item.retry_count, maxRetries: item.max_retries,
+    };
+  }
+
+  /** 标记请求为已处理 */
+  async markHandled(queueId: string, itemId: string): Promise<boolean> {
+    const drizzle = await this.db.getDb();
+    await drizzle.update(apifyRequestQueueItemTable)
+      .set({ status: 'handled', handled_at: now(), updated_at: now() })
+      .where(eq(apifyRequestQueueItemTable.id, itemId))
+      .execute();
+    await drizzle.update(apifyRequestQueueTable)
+      .set({ handled_request_count: sql`handled_request_count + 1`, updated_at: now() })
+      .where(eq(apifyRequestQueueTable.id, queueId))
+      .execute();
+    return true;
+  }
+
+  /** 回收请求（标记为 pending，用于重试） */
+  async reclaimItem(queueId: string, itemId: string): Promise<boolean> {
+    const drizzle = await this.db.getDb();
+    await drizzle.update(apifyRequestQueueItemTable)
+      .set({ status: 'pending', retry_count: sql`retry_count + 1`, updated_at: now() })
+      .where(eq(apifyRequestQueueItemTable.id, itemId))
+      .execute();
+    return true;
+  }
+
+  /** 获取队列头部（第一个 pending 项，不改变状态） */
+  async getHead(queueId: string): Promise<Record<string, unknown> | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select()
+      .from(apifyRequestQueueItemTable)
+      .where(and(eq(apifyRequestQueueItemTable.queue_id, queueId), eq(apifyRequestQueueItemTable.status, 'pending')))
+      .orderBy(asc(apifyRequestQueueItemTable.priority), asc(apifyRequestQueueItemTable.created_at))
+      .limit(1).execute();
+    if (!rows[0]) return null;
+    return { id: rows[0].id, url: rows[0].url };
+  }
+
+  /** 获取队列统计信息 */
+  async getQueueInfo(queueId: string): Promise<{ id: string; name: string; total: number; handled: number; pending: number } | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select()
+      .from(apifyRequestQueueTable)
+      .where(eq(apifyRequestQueueTable.id, queueId))
+      .limit(1).execute();
+    if (!rows[0]) return null;
+    return {
+      id: rows[0].id, name: rows[0].name ?? '',
+      total: rows[0].total_request_count ?? 0,
+      handled: rows[0].handled_request_count ?? 0,
+      pending: rows[0].pending_request_count ?? 0,
+    };
   }
 
   async deleteQueue(id: string): Promise<boolean> {

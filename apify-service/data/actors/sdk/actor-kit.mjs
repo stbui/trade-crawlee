@@ -1,6 +1,6 @@
 /**
  * ActorKit — 自托管 Actor 运行时 SDK
- * stdout/stdin 行协议与宿主进程通信
+ * HTTP API 方式与宿主进程通信
  *
  * 对标 Apify JS SDK，覆盖：
  *   - 生命周期: init / exit / fail / main
@@ -11,12 +11,7 @@
 
 let _initialized = false;
 let _exited = false;
-let _pendingRequests = new Map();
-let _requestSeq = 0;
 let _eventHandlers = {};
-let _stdinInitialized = false;
-
-/** fetch 包装配置 */
 let _fetchConfig = {
   headers: {},
   baseHeaders: {},
@@ -31,19 +26,13 @@ const _ctx = {
   requestQueueId: typeof process !== 'undefined' ? process.env?.ACTOR_DEFAULT_REQUEST_QUEUE_ID || '' : '',
 };
 
+/** HTTP 客户端配置 */
+const _httpBaseUrl = (typeof process !== 'undefined' ? process.env?.ACTOR_API_BASE_URL : null) || 'http://127.0.0.1:3002';
+const _httpToken = typeof process !== 'undefined' ? process.env?.ACTOR_API_TOKEN || '' : '';
+const _httpTimeout = 30000;
+
 /** useState 缓存 */
 let _stateCache = {};
-
-/** 内部：更新持久化状态 */
-async function _updateState(name, value) {
-  _stateCache[name] = value;
-  const storeId = resolveStoreId();
-  if (!storeId) return;
-  await sendRequest('setValue', {
-    storeId, key: `state:${name}`,
-    value: JSON.stringify(value), contentType: 'json',
-  });
-}
 
 function readInput() {
   try {
@@ -55,61 +44,6 @@ function readInput() {
 }
 
 const _input = readInput();
-
-function nextReqId() {
-  return 'r' + (++_requestSeq) + '_' + Date.now().toString(36);
-}
-
-function sendRequest(method, params) {
-  return new Promise((resolve, reject) => {
-    const id = nextReqId();
-    _pendingRequests.set(id, { resolve, reject });
-    const req = JSON.stringify({ id, method, params });
-    console.log('__REQ__' + req);
-    const timer = setTimeout(() => {
-      if (_pendingRequests.has(id)) {
-        _pendingRequests.delete(id);
-        resolve(null);
-      }
-    }, 30000);
-    _pendingRequests.get(id).timer = timer;
-  });
-}
-
-function ensureStdinListener() {
-  if (_stdinInitialized) return;
-  _stdinInitialized = true;
-  if (typeof process === 'undefined' || !process.stdin) return;
-  process.stdin.setEncoding('utf-8');
-  let buffer = '';
-  process.stdin.on('data', (chunk) => {
-    buffer += chunk;
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const msg = JSON.parse(trimmed);
-        if (msg.type === 'response' && msg.id && _pendingRequests.has(msg.id)) {
-          const entry = _pendingRequests.get(msg.id);
-          _pendingRequests.delete(msg.id);
-          clearTimeout(entry.timer);
-          if (msg.error) entry.reject(new Error(String(msg.error)));
-          else entry.resolve(msg.result !== undefined ? msg.result : null);
-        } else if (msg.type === 'event' && msg.event) {
-          const handlers = _eventHandlers[msg.event] || [];
-          for (const handler of handlers) {
-            try { handler(msg.data || {}); } catch (e) {
-              console.log('[error]', '[ActorKit] 事件异常:', String(e));
-            }
-          }
-        }
-      } catch {}
-    }
-  });
-  process.stdin.on('end', () => {});
-}
 
 /** 拼接 storeId */
 function resolveStoreId(storeId) {
@@ -126,6 +60,69 @@ function sleep(ms) {
 }
 
 // ================================================================
+// HTTP API 客户端
+// ================================================================
+
+/**
+ * 内部 HTTP 请求辅助函数
+ * 自动注入 Authorization header，解包 { error_code, data } 响应格式
+ * 永不抛异常，失败时返回 null
+ */
+async function _apiCall(method, path, body = null) {
+  const base = _httpBaseUrl.replace(/\/+$/, '');
+  const url = `${base}${path}`;
+  const headers = { 'Content-Type': 'application/json' };
+  if (_httpToken) headers['Authorization'] = `Bearer ${_httpToken}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), _httpTimeout);
+
+  try {
+    const opts = { method, headers, signal: controller.signal };
+    if (body !== null) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    clearTimeout(timer);
+
+    const text = await res.text();
+    if (!text) return null;
+
+    const json = JSON.parse(text);
+    // 解包全局 ResponseInterceptor 的 { error_code: 0, data: T } 格式
+    if (json && typeof json === 'object' && 'error_code' in json) {
+      if (json.error_code !== 0) {
+        console.log('[error]', '[ActorKit] API 错误:', json.msg || '未知错误');
+        return null;
+      }
+      return json.data !== undefined ? json.data : null;
+    }
+    return json;
+  } catch (err) {
+    if (err && typeof err === 'object' && err.name === 'AbortError') {
+      console.log('[error]', '[ActorKit] 请求超时:', method, path);
+    } else {
+      console.log('[error]', '[ActorKit] 请求失败:', err?.message || String(err));
+    }
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 内部：更新持久化状态 */
+async function _updateState(name, value) {
+  _stateCache[name] = value;
+  const storeId = resolveStoreId();
+  if (!storeId) return;
+  await _apiCall('POST', '/api/kv-stores', {
+    storeId,
+    storeName: 'kv',
+    key: `state:${name}`,
+    value: JSON.stringify(value),
+    contentType: 'json',
+  });
+}
+
+// ================================================================
 // RequestQueue 类
 // ================================================================
 
@@ -139,8 +136,7 @@ class RequestQueue {
   get name() { return this._name; }
 
   async addRequest(spec) {
-    return sendRequest('addRequest', {
-      queueId: this._queueId,
+    return _apiCall('POST', `/api/request-queues/${this._queueId}`, {
       url: spec.url,
       uniqueKey: spec.uniqueKey || spec.url,
       method: spec.method || 'GET',
@@ -158,31 +154,27 @@ class RequestQueue {
   }
 
   async fetchNextRequest() {
-    return sendRequest('fetchNextRequest', { queueId: this._queueId });
+    return _apiCall('POST', `/api/request-queues/${this._queueId}/fetch-next`);
   }
 
   async markRequestHandled(request) {
     if (!request || !request.id) return false;
-    return sendRequest('markRequestHandled', {
-      queueId: this._queueId,
-      itemId: request.id,
-    });
+    await _apiCall('POST', `/api/request-queues/${this._queueId}/items/${request.id}/mark-handled`);
+    return true;
   }
 
   async reclaimRequest(request) {
     if (!request || !request.id) return false;
-    return sendRequest('reclaimRequest', {
-      queueId: this._queueId,
-      itemId: request.id,
-    });
+    await _apiCall('POST', `/api/request-queues/${this._queueId}/items/${request.id}/reclaim`);
+    return true;
   }
 
   async getHead() {
-    return sendRequest('getQueueHead', { queueId: this._queueId });
+    return _apiCall('GET', `/api/request-queues/${this._queueId}/head`);
   }
 
   async getInfo() {
-    return sendRequest('getQueueInfo', { queueId: this._queueId });
+    return _apiCall('GET', `/api/request-queues/${this._queueId}/info`);
   }
 }
 
@@ -278,7 +270,6 @@ export const ActorKit = {
   init: async () => {
     if (_initialized) return;
     _initialized = true;
-    ensureStdinListener();
     console.log('[log]', '[ActorKit] 初始化完成');
   },
 
@@ -315,23 +306,33 @@ export const ActorKit = {
 
   pushData: async (data) => {
     if (data == null) return;
+    const datasetId = _ctx.datasetId;
+    if (!datasetId) {
+      console.log('[error]', '[ActorKit] ACTOR_DATASET_ID 未设置，数据无法推送');
+      return;
+    }
     const payload = typeof data === 'object' ? data : { value: data };
-    console.log('__DATA__' + JSON.stringify(payload));
+    await _apiCall('POST', `/api/datasets/${datasetId}/items`, { data: payload });
   },
 
   getValue: async (key, options = {}) => {
     const storeId = resolveStoreId(options.storeId);
     if (!storeId) return null;
-    return sendRequest('getValue', { storeId, key });
+    const result = await _apiCall('GET', `/api/kv-stores/${storeId}?key=${encodeURIComponent(key)}`);
+    return result ? result.value : null;
   },
 
   setValue: async (key, value, options = {}) => {
     const storeId = resolveStoreId(options.storeId);
     if (!storeId) return false;
-    return sendRequest('setValue', {
-      storeId, key, value,
+    await _apiCall('POST', '/api/kv-stores', {
+      storeId,
+      storeName: 'kv',
+      key,
+      value: String(value ?? ''),
       contentType: options.contentType || 'json',
     });
+    return true;
   },
 
   /**
@@ -415,9 +416,7 @@ export const ActorKit = {
    */
   openRequestQueue: async (name = 'default', options = {}) => {
     const queueId = options.queueId || `run_${_ctx.runId}_${name}`;
-    await sendRequest('openRequestQueue', {
-      queueId, name, actorId: _ctx.runId,
-    });
+    await _apiCall('POST', '/api/request-queues', { name, queueId });
     return new RequestQueue(queueId, name);
   },
 

@@ -23,6 +23,7 @@ import { Output } from './output';
 import { Storage } from './storage';
 import { LiveViewTab, IntegrationsTab } from './tabs';
 import type { TabDef } from './utils';
+import type { Run, Actor } from '../../types';
 
 export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: string; onBack?: () => void } = {}) {
   const { runId: paramRunId } = useParams<{ runId: string }>();
@@ -35,7 +36,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const { query: runQ, result: runResult } = useOne({ resource: 'runs', id: runId ?? '', queryOptions: { enabled: !!runId } });
   const { mutateAsync: abortMutation } = useCustomMutation();
   const { mutateAsync: retryMutation } = useCustomMutation();
-  const run = runResult as any;
+  const run = runResult as Run | null;
   const loading = runQ?.isLoading ?? false;
   const refetchRun = runQ?.refetch ?? (() => {});
 
@@ -50,9 +51,10 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const dsLoading = dsQuery?.isLoading ?? false;
 
   // 邻居 runs — 获取最近 runs 列表定位 prev/next
+  // TODO: 替换为轻量 API 端点只返回 prev/next ID
   const { result: neighborResult } = useList({
     resource: 'runs',
-    pagination: { pageSize: 100, currentPage: 1 },
+    pagination: { pageSize: 20, currentPage: 1 },
     queryOptions: { enabled: !!runId },
   });
   const neighborItems = (neighborResult?.data ?? []) as any[];
@@ -90,7 +92,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const { allFields, viewGroups, visibleFields } = useDatasetFields(datasetItems || [], viewKey);
 
   const { result: schemaActor } = useOne({ resource: 'actors', id: run?.actorId ?? '', queryOptions: { enabled: !!run?.actorId } });
-  const outputSchema = (schemaActor as any)?.outputSchema as Record<string, unknown> | undefined;
+  const outputSchema = (schemaActor as Actor | undefined)?.outputSchema as Record<string, unknown> | undefined;
 
   if (loading) return (
     <Card variant="borderless" styles={{ body: { padding: token.paddingLG } }}>

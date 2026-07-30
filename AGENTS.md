@@ -22,18 +22,18 @@
 Actor 源码存储在 `data/actors/<id>/` 目录。数据库 `apify_actor.source_code` 字段不再使用。修改源码需通过 `WorkspaceService` 的 `readFile`/`writeFile` 方法。
 
 ### 2. 前端缓存策略
-`apify-fed/src/page/api/request.ts` 实现了内存缓存。新增 API hook 时：
-- 列表类数据用 `CacheTTL.NORMAL`（30s）
-- 详情类数据用 `CacheTTL.SHORT`（10s）或 `CacheTTL.NORMAL`
-- 实时数据用 `CacheTTL.REALTIME`（不缓存）
-- 静默刷新用 `refetch`（不触发 loading），首次加载用 `fetch` + loading state
+前端通过 Refine DataProvider + TanStack React Query 5 管理缓存：
+- **列表类数据**：queryKey-based，默认 staleTime 30s，通过 `useTable`/`useList` 自动管理
+- **详情类数据**：通过 `useOne` 获取，默认 staleTime 10s
+- **实时数据**：通过 `refetchInterval` 或手动 `refetch` 控制轮询
+- **静默刷新**：`useTable`/`useList` 等 hook 返回的 `refetch` 方法默认不触发 loading 状态
 
 ### 3. API 响应格式
 所有后端接口统一返回：
 ```typescript
 { error_code: 0, data: T, msg?: string }
 ```
-前端 `handleApiError` / `ResponseInterceptor` 会统一处理。
+前端 `data-provider.ts` 的 `handleResponse` 函数统一解析错误，后端 `ResponseInterceptor` 全局拦截并包装成功响应。
 
 ### 4. 四种采集模式
 | mode | 说明 | 提取方式 |
@@ -71,18 +71,18 @@ Actor 源码存储在 `data/actors/<id>/` 目录。数据库 `apify_actor.source
 1. 在后端对应 module 的 `.controller.ts` 添加路由
 2. 在 `.service.ts` 添加业务逻辑
 3. 如果涉及 DTO，创建或更新 `dto/` 下文件
-4. 在前端 `api/` 下对应文件添加 hook（遵循 `{ data, loading, refresh }` 模式）
-5. 在前端 `types.ts` 更新类型定义（如需要）
+4. 在前端 `providers/data-provider.ts` 添加方法（遵循 Refine DataProvider 模式），或在页面组件中直接 `fetch`
+5. 在前端 `types/index.ts` 更新类型定义（如需要）
 
 ### 新增一个页面
-1. 在 `apify-fed/src/page/pages/` 下创建组件（用 `React.lazy`）
-2. 在 `apify-fed/src/page/router.tsx` 添加路由
-3. 如果页面需要 Refine CRUD，使用 `useTable` + `refine/data-provider.ts`
+1. 在 `apify-fed/src/pages/` 下创建组件（用 `React.lazy` 引入）
+2. 在 `apify-fed/src/routes/index.tsx` 添加路由
+3. 如果页面需要 Refine CRUD，使用 `useTable` + `providers/data-provider.ts`
 
 ### 新增数据库表
 1. 在 `apify-service/src/database/schema.ts` 中定义 Drizzle 表
 2. 在 `database.service.ts` 的 `TABLE_SQLS` 和 `MIGRATION_SQLS` 中添加对应 SQL
-3. 在前端 `types.ts` 添加对应 TypeScript 类型
+3. 在前端 `types/index.ts` 添加对应 TypeScript 类型
 
 ### 调试
 - 前端: Vite dev server on `localhost:5173`
@@ -94,6 +94,6 @@ Actor 源码存储在 `data/actors/<id>/` 目录。数据库 `apify_actor.source
 
 1. **不要直接在 `apify-service/database.service.ts` 的 `TABLE_SQLS` 中删除已有表 SQL**——那会导致新环境建表失败
 2. **不要修改 `apify_actor.source_code` 字段**——源码已迁移到文件系统
-3. **不要在前端使用 `useActorList`/`useConfigList` 等旧 hooks 创建新页面**——优先使用 Refine 的 `useTable`/`useList`
+3. **不要在前端使用手写 fetch 替代 Refine hooks**——优先使用 `useTable`/`useList`/`useOne`/`useCreate`/`useUpdate`/`useDelete`
 4. **不要添加新的 npm 包除非绝对必要**——优先利用已有技术栈能力
 5. **不要修改 `vite.config.ts` 的 proxy 配置**——除非后端端口或路径变更

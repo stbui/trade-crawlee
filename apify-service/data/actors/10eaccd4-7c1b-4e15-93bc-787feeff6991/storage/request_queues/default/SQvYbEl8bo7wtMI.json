@@ -1,9 +1,0 @@
-{
-	"id": "SQvYbEl8bo7wtMI",
-	"json": "{\"id\":\"SQvYbEl8bo7wtMI\",\"url\":\"https://ybj.yzcity.gov.cn/ybj/0201/202207/8e6ad44ec2424cf4b59e3f4e1e52e2c4.shtml\",\"loadedUrl\":\"https://ybj.yzcity.gov.cn/ybj/0201/202207/8e6ad44ec2424cf4b59e3f4e1e52e2c4.shtml\",\"uniqueKey\":\"https://ybj.yzcity.gov.cn/ybj/0201/202207/8e6ad44ec2424cf4b59e3f4e1e52e2c4.shtml\",\"method\":\"GET\",\"noRetry\":false,\"retryCount\":0,\"errorMessages\":[],\"headers\":{},\"userData\":{\"label\":\"detail\",\"__crawlee\":{\"crawlDepth\":1,\"enqueueStrategy\":\"same-hostname\",\"state\":4}},\"handledAt\":\"2026-07-29T15:16:01.901Z\"}",
-	"method": "GET",
-	"orderNo": null,
-	"retryCount": 0,
-	"uniqueKey": "https://ybj.yzcity.gov.cn/ybj/0201/202207/8e6ad44ec2424cf4b59e3f4e1e52e2c4.shtml",
-	"url": "https://ybj.yzcity.gov.cn/ybj/0201/202207/8e6ad44ec2424cf4b59e3f4e1e52e2c4.shtml"
-}

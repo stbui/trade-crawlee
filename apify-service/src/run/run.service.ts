@@ -466,6 +466,7 @@ export class RunService {
           id: datasetId,
           name: `results-${actorJson.name || id}`,
           actor_id: actorId,
+          run_id: id,
           item_count: 0,
           cleaned: 0,
           created_at: ts,
@@ -773,6 +774,18 @@ export class RunService {
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+
+        // __DATA__ → 已迁移到 HTTP API（actor-kit.mjs 改用 POST /api/datasets/:id/items）
+        if (trimmed.startsWith('__DATA__')) {
+          continue;
+        }
+
+        // __ERROR__ → 致命错误
+        if (trimmed.startsWith('__ERROR__')) {
+          const errMsg = trimmed.slice(9);
+          this.appendRunLogInternal(runId, 'error', errMsg);
+          continue;
+        }
 
         const level = trimmed.startsWith('[warn]')
           ? 'warn'

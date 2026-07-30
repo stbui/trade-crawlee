@@ -36,6 +36,12 @@ export const THEME = {
   success: '#22b455',
 } as const;
 
+/** 表格统一配置 */
+export const TABLE_DEFAULTS = {
+  size: 'middle' as const,
+  scroll: { x: 'max-content' as const },
+} as const;
+
 export const PAGE_SIZES = [10, 20, 50, 100] as const;
 
 export function pageRange(current: number, total: number): number[] {

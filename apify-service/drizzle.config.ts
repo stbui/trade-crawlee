@@ -5,6 +5,6 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'sqlite',
   dbCredentials: {
-    url: process.env.APIFY_DB_PATH || '../backend/data/app.db',
+    url: process.env.APIFY_DB_PATH || './data/app.db',
   },
 });
