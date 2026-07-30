@@ -950,7 +950,7 @@ export class RunService {
           await this.appendRunLogInternal(runId, level, message, detail);
         },
         onData: async (item) => {
-          await this.datasetService.appendDatasetItem(datasetId, item);
+          await this.datasetService.appendDatasetItem(datasetId, item, runId);
         },
       });
 

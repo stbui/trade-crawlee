@@ -10,7 +10,7 @@ function getPollInterval(elapsedSec: number): number {
   return 10_000;
 }
 
-export function useRunPolling(runId: string | undefined, runStatus: string | undefined, refetchRun: () => void) {
+export function useRunPolling(runId: string | undefined, runStatus: string | undefined, refetchRun: () => void, refetchDataset?: () => void) {
   const startTimeRef = useRef<number>(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -24,6 +24,7 @@ export function useRunPolling(runId: string | undefined, runStatus: string | und
 
     function poll() {
       refetchRun();
+      refetchDataset?.();
       const elapsed = (Date.now() - startTimeRef.current) / 1000;
       timerRef.current = setTimeout(poll, getPollInterval(elapsed));
     }
@@ -33,5 +34,5 @@ export function useRunPolling(runId: string | undefined, runStatus: string | und
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [runId, runStatus, refetchRun]);
+  }, [runId, runStatus, refetchRun, refetchDataset]);
 }

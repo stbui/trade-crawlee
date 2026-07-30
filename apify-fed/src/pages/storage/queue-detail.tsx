@@ -10,6 +10,7 @@ import { Bar } from '@ant-design/charts';
 import {
   ArrowLeftOutlined, DeleteOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import {
   App, Card, Typography, Button, Space, Flex, Tag, Row, Col,
   Table, Empty, Result,
@@ -26,7 +27,7 @@ const { Text, Title } = Typography;
 /** 格式化时间 */
 function fmtTime(t: string): string {
   if (!t) return '—';
-  return new Date(t).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16);
+  return dayjs(t).format('YYYY-MM-DD HH:mm');
 }
 
 interface QueueRequest {

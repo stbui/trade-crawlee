@@ -142,7 +142,7 @@ export class DatasetService {
     return result[0]?.count ?? 0;
   }
 
-  async appendDatasetItem(id: string, data: any): Promise<any> {
+  async appendDatasetItem(id: string, data: any, runId?: string): Promise<any> {
     const drizzle = await this.db.getDb();
     const raw = JSON.stringify(data);
     const sorted = JSON.stringify(sortObjectKeys(data));
@@ -165,13 +165,11 @@ export class DatasetService {
     }).execute();
     await drizzle.update(apifyDatasetTable).set({ item_count: sql`item_count + 1` })
       .where(eq(apifyDatasetTable.id, id)).execute();
-    // 同步更新对应 run 的 items_count
-    const dsRow = await drizzle.select({ runId: apifyDatasetTable.run_id })
-      .from(apifyDatasetTable).where(eq(apifyDatasetTable.id, id)).limit(1).execute();
-    if (dsRow[0]?.runId) {
+    // 同步更新对应运行（当前推送的 run）的 items_count
+    if (runId) {
       await drizzle.update(apifyRunTable)
         .set({ items_count: sql`items_count + 1` })
-        .where(eq(apifyRunTable.id, dsRow[0].runId))
+        .where(eq(apifyRunTable.id, runId))
         .execute();
     }
     return { id: itemId, datasetId: id, data, index, createdAt: ts };

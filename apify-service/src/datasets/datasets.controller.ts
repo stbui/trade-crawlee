@@ -102,7 +102,7 @@ export class DatasetsController {
   @Post(':id/items')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('datasets:write')
-  async appendItem(@Param('id') id: string, @Body() body: { data?: Record<string, unknown>; items?: Record<string, unknown>[] }) {
+  async appendItem(@Param('id') id: string, @Body() body: { data?: Record<string, unknown>; items?: Record<string, unknown>[]; runId?: string }) {
     if (body.items && Array.isArray(body.items)) {
       const results: any[] = [];
       for (const item of body.items) {
@@ -111,7 +111,9 @@ export class DatasetsController {
       }
       return results;
     }
-    return this.svc.appendDatasetItem(id, body.data || body);
+    const itemData = body.data || body;
+    const runId = body.runId || undefined;
+    return this.svc.appendDatasetItem(id, itemData, runId);
   }
 
   /** GET /api/datasets/:id/export — 导出数据集 */

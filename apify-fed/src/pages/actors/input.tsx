@@ -1,95 +1,30 @@
 'use client';
 
 /**
- * Actor Input/Schema 页 — 零代码可视化 Schema 编辑器（全链路闭环）
+ * Actor Input/Schema 页 — 零代码可视化 Schema 编辑器 + 运行参数
  *
  * 完整闭环：
- *   可视化配置 → 生成 Draft 7 JSON Schema → 持久化入库（apify_actor.input_schema）
+ *   可视化配置 Input Schema → 持久化入库
  *   → 运行时自动解析 Schema → antd 表单渲染 → 提交运行携带 input 参数
- *   → Crawlee 执行器通过类似 Apify.getInput() 的方式读取
- *
- * 内置约束：
- *   • 全部可视化操作，零手写 JSON（也保留 JSON 源码模式作为高级入口）
- *   • 生成的 Schema 符合 JSON Schema Draft 7，兼容 Apify Actor 生态
- *   • 字段名/类型/默认值/校验规则/枚举/提示文案 全部持久化，重启不丢失
- *   • 支持嵌套 Object 子属性编辑
  */
 
-import { PlusOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, EyeOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, EyeOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useOne } from '@refinedev/core';
-import { App, Input, Select, Switch, InputNumber, Checkbox, Button, Tabs, Tag, Tooltip, DatePicker } from 'antd';
+import {
+  App, Input, Select, Switch, InputNumber, Checkbox, Button, Tabs, Tag,
+  Tooltip, DatePicker, Row, Col, Card, Typography, Space, Flex, Empty,
+  Divider, Menu, Form,
+} from 'antd';
 import dayjs from 'dayjs';
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
 
-import { THEME, StrokeIcon, ICONS } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
-import {
-  FieldListHeader, FieldListTitle, FieldListEmpty, PropPanelTitle, EmptyPropState,
-  NestedObjectBox, ChildFieldWrap, ChildLabel, EnumWrap, Grid2Col, RequiredHint,
-  RequiredStar, RequiredAsterisk, PreviewFieldRow, PreviewFieldLabel, CardEmptyState, RunParamInfo,
-  JsonNote, CardSubtitle, SchemaInfo,
-} from './input/styled';
+const { Text } = Typography;
 
-
-const T = THEME;
-
-/* ── 样式 ── */
-const Container = styled.div`display:flex;gap:2.4rem;max-width:1400px;`;
-const MainCol = styled.div`flex:1;min-width:0;`;
-const SideCol = styled.div`width:320px;flex-shrink:0;`;
-const SectionTitle = styled.h3`font-size:1.6rem;font-weight:600;color:${T.text};margin:0 0 1rem;font-family:Inter,sans-serif;`;
-
-const Card = styled.div`background:${T.bg};border:1px solid ${T.border};border-radius:8px;overflow:hidden;margin-bottom:1.6rem;`;
-const CardHeader = styled.div`display:flex;align-items:center;justify-content:space-between;padding:0.8rem 1.2rem;background:${T.bgMuted};border-bottom:1px solid ${T.border};font-size:1.2rem;font-weight:500;`;
-const CardBody = styled.div`padding:1.2rem;`;
-
-const ConfigCard = styled.div`background:${T.bg};border:1px solid ${T.border};border-radius:8px;padding:1rem;margin-bottom:0.8rem;`;
-const ConfigRow = styled.div`display:flex;justify-content:space-between;align-items:center;`;
-const ConfigLabel = styled.div`font-size:1.2rem;color:${T.textMuted};`;
-const ConfigValue = styled.div`font-size:1.4rem;font-weight:500;color:${T.text};`;
-const RunBtn = styled.button`display:flex;align-items:center;justify-content:center;gap:0.4rem;width:100%;height:36px;border:none;border-radius:6px;background:${T.primary};color:#fff;font-size:1.4rem;font-weight:500;font-family:Inter,sans-serif;cursor:pointer;margin-top:0.8rem;&:hover{background:#1a5ae0;}&:disabled{opacity:0.6;}`;
-
-const EditorLayout = styled.div`display:grid;grid-template-columns:240px 1fr;gap:1.6rem;min-height:420px;`;
-const FieldList = styled.div`border-right:1px solid ${T.border};padding-right:1.6rem;min-height:350px;`;
-const FieldRow = styled.div<{ $selected: boolean }>`
-  display:flex;align-items:center;gap:0.6rem;padding:0.6rem 0.8rem;border-radius:6px;
-  cursor:pointer;margin-bottom:0.3rem;transition:all .12s;
-  background:${p => p.$selected ? T.infoBg : 'transparent'};
-  border:1px solid ${p => p.$selected ? T.primary : 'transparent'};
-  &:hover{background:${p => p.$selected ? T.infoBg : T.hover};}
-`;
-const FieldIcon = styled.span`font-size:1.4rem;width:22px;text-align:center;flex-shrink:0;color:${T.textMuted};`;
-const FieldName = styled.span`flex:1;font-size:1.2rem;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
-const FieldTypeTag = styled.span`font-size:1.1rem;color:${T.textMuted};background:${T.chipBg};padding:0.1rem 0.5rem;border-radius:3px;flex-shrink:0;`;
-
-const PropPanel = styled.div`padding-left:1.6rem;`;
-const PropGroup = styled.div`margin-bottom:1rem;`;
-const PropLabel = styled.div`font-size:1.1rem;font-weight:500;color:${T.textMuted};margin-bottom:0.3rem;`;
-const Toolbar = styled.div`display:flex;gap:0.6rem;margin-top:1.2rem;padding-top:1.2rem;border-top:1px solid ${T.border};`;
-
-const TabsW = styled.div`display:flex;gap:0;margin-bottom:1.2rem;border-bottom:1px solid ${T.border};`;
-const TabBtn = styled.button<{ $active: boolean }>`
-  padding:0.6rem 1.2rem;font-size:1.3rem;font-weight:${p => p.$active ? 600 : 400};
-  border:none;background:none;cursor:pointer;
-  color:${p => p.$active ? T.text : T.textMuted};border-bottom:2px solid ${p => p.$active ? T.primary : 'transparent'};
-  margin-bottom:-1px;transition:all .12s;&:hover{color:${T.text};}
-`;
-
-const FormField = styled.div`margin-bottom:1rem;`;
-const FieldLabel = styled.label`display:block;font-size:1.2rem;font-weight:500;color:${T.text};margin-bottom:0.3rem;`;
-const FieldDesc = styled.span`font-size:1.1rem;color:${T.textMuted};`;
-
-const JsonPre = styled.pre`font-family:'IBM Plex Mono',monospace;font-size:1.2rem;line-height:1.7;color:${T.text};margin:0;white-space:pre-wrap;word-break:break-word;`;
-const JsonTextarea = styled.textarea`width:100%;min-height:300px;font-family:'IBM Plex Mono',monospace;font-size:1.2rem;line-height:1.7;padding:1rem;border:1px solid ${T.border};border-radius:6px;resize:vertical;color:${T.text};background:${T.bgMuted};&:focus{border-color:${T.primary};outline:none;}`;
-
-const PreviewPane = styled.div`padding:1rem;border:1px solid ${T.border};border-radius:6px;background:${T.bgMuted};margin-top:1rem;`;
-const PreviewTitle = styled.div`font-size:1.1rem;font-weight:600;color:${T.textMuted};margin-bottom:0.8rem;display:flex;align-items:center;gap:0.4rem;`;
-
-/* ── Schema 类型（Draft 7 增强） ── */
+/* ── Schema 类型 ── */
 const ALL_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object'] as const;
 
 interface SchemaField {
@@ -100,7 +35,6 @@ interface SchemaField {
   default: unknown
   enum?: string[]
   required: boolean
-  // Draft 7 校验扩展
   minLength?: number
   maxLength?: number
   pattern?: string
@@ -108,8 +42,14 @@ interface SchemaField {
   maximum?: number
   minItems?: number
   maxItems?: number
-  // 嵌套对象子属性
   children?: SchemaField[]
+}
+
+interface OutputField {
+  key: string
+  title: string
+  description: string
+  template: string
 }
 
 const TYPE_ICONS: Record<string, string> = { string: 'Aa', number: '#', integer: 'ℤ', boolean: '☑', array: '[]', object: '{}' };
@@ -160,7 +100,6 @@ function fieldsToSchema(fields: SchemaField[]): Record<string, unknown> {
     if (f.default !== undefined && f.default !== '') prop.default = f.default;
     if (f.enum && f.enum.length > 0) prop.enum = f.enum;
     if (f.required) required.push(f.key);
-    // Draft 7 校验
     if (f.minLength !== undefined) prop.minLength = f.minLength;
     if (f.maxLength !== undefined) prop.maxLength = f.maxLength;
     if (f.pattern) prop.pattern = f.pattern;
@@ -168,7 +107,6 @@ function fieldsToSchema(fields: SchemaField[]): Record<string, unknown> {
     if (f.maximum !== undefined) prop.maximum = f.maximum;
     if (f.minItems !== undefined) prop.minItems = f.minItems;
     if (f.maxItems !== undefined) prop.maxItems = f.maxItems;
-    // 嵌套对象
     if (f.type === 'object' && f.children && f.children.length > 0) {
       const child = fieldsToSchema(f.children);
       if (child.properties) prop.properties = child.properties;
@@ -192,9 +130,24 @@ export default function ActorInputPage() {
 
   const STORAGE_KEY = `actor_input_${actorId}`;
 
-  const [mode, setMode] = useState<'edit' | 'run' | 'json'>('edit');
+  /* ── Input Schema 编辑 ── */
   const [fields, setFields] = useState<SchemaField[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [enumInput, setEnumInput] = useState('');
+  const [schemaTab, setSchemaTab] = useState<'input' | 'output'>('input');
+
+  /* ── Output Schema 编辑 ── */
+  const [outputSchemaText, setOutputSchemaText] = useState('');
+  const [savingOutput, setSavingOutput] = useState(false);
+  const [outputInitialized, setOutputInitialized] = useState(false);
+  const [outputFields, setOutputFields] = useState<OutputField[]>([]);
+  const [outputSelectedIdx, setOutputSelectedIdx] = useState(0);
+  const [syncing, setSyncing] = useState(false); // prevent circular update
+
+  /* ── 运行参数 ── */
   const [running, setRunning] = useState(false);
   const [formValues, setFormValues] = useState<Record<string, unknown>>(() => {
     try {
@@ -202,36 +155,101 @@ export default function ActorInputPage() {
       return saved ? JSON.parse(saved) : {};
     } catch { return {}; }
   });
-  const [jsonText, setJsonText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [initialized, setInitialized] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
-  const [enumInput, setEnumInput] = useState('');
 
-  // 运行参数变化时保存到 localStorage，刷新不丢失
   useEffect(() => {
     if (!actorId) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(formValues));
   }, [formValues, actorId]);
 
+  /* ── 初始化 Input Schema ── */
   useEffect(() => {
     if (initialized || !actor) return;
     const parsed = schemaToFields(actor.inputSchema);
-    if (parsed.length > 0) { setFields(parsed); setMode('edit'); }
+    if (parsed.length > 0) { setFields(parsed); }
     else {
-      // 首次无 Schema：自动生成示例字段引导
       setFields([
         { key: 'url', title: 'URL', description: '要爬取的目标网址', type: 'string', default: 'https://example.com', required: true },
         { key: 'maxItems', title: '最大采集数', description: '限制采集条目数量', type: 'integer', default: 100, required: false },
       ]);
     }
-    setJsonText(JSON.stringify(actor.inputSchema || {}, null, 2));
     setInitialized(true);
   }, [actor, initialized]);
 
+  /* ── 初始化 Output Schema ── */
+  useEffect(() => {
+    if (outputInitialized || !actor) return;
+    try {
+      const raw = actor.outputSchema;
+      let text = '{\n  "actorOutputSchemaVersion": 1,\n  "title": "Output schema",\n  "properties": {}\n}';
+      if (raw && typeof raw === 'string') {
+        const parsed = JSON.parse(raw);
+        text = JSON.stringify(parsed, null, 2);
+        setOutputFields(parseOutputJson(text));
+      } else if (raw && typeof raw === 'object') {
+        text = JSON.stringify(raw, null, 2);
+        setOutputFields(parseOutputJson(text));
+      }
+      setOutputSchemaText(text);
+    } catch {
+      setOutputSchemaText('{\n  "actorOutputSchemaVersion": 1,\n  "title": "Output schema",\n  "properties": {}\n}');
+    }
+    setOutputInitialized(true);
+  }, [actor, outputInitialized]);
+
+  /* ── 同步 Output Fields ↔ JSON ── */
+  const syncOutputFieldsToJson = (outFields: OutputField[]) => {
+    if (syncing) return;
+    setSyncing(true);
+    let base: Record<string, unknown> = {
+      actorOutputSchemaVersion: 1,
+      title: 'Output schema',
+    };
+    try {
+      const current = JSON.parse(outputSchemaText);
+      for (const k of Object.keys(current)) {
+        if (k !== 'properties') base[k] = current[k];
+      }
+    } catch { }
+    const properties: Record<string, unknown> = {};
+    for (const f of outFields) {
+      const prop: Record<string, unknown> = { type: 'string', title: f.title, template: f.template };
+      if (f.description) prop.description = f.description;
+      properties[f.key] = prop;
+    }
+    base.properties = properties;
+    setOutputSchemaText(JSON.stringify(base, null, 2));
+    setTimeout(() => setSyncing(false), 0);
+  };
+
+  const parseOutputJson = (text: string): OutputField[] => {
+    try {
+      const parsed = JSON.parse(text);
+      const props = parsed.properties;
+      if (!props || typeof props !== 'object') return [];
+      return Object.entries(props as Record<string, Record<string, unknown>>).map(([key, def]) => ({
+        key,
+        title: (def.title as string) || key,
+        description: (def.description as string) || '',
+        template: (def.template as string) || '',
+      }));
+    } catch {
+      return [];
+    }
+  };
+
+  const handleOutputJsonChange = (text: string) => {
+    if (syncing) return;
+    setOutputSchemaText(text);
+    const parsedFields = parseOutputJson(text);
+    setOutputFields(parsedFields);
+    if (parsedFields.length > 0 && outputSelectedIdx >= parsedFields.length) {
+      setOutputSelectedIdx(0);
+    }
+  };
+
   const selected = fields[selectedIdx];
 
-  /* ── 字段操作 ── */
+  /* ── Input Schema 字段操作 ── */
   const addField = () => {
     const key = `param_${fields.length + 1}`;
     setFields([...fields, { key, title: key, description: '', type: 'string', default: '', required: false }]);
@@ -246,7 +264,7 @@ export default function ActorInputPage() {
   const moveField = (idx: number, dir: number) => {
     const target = idx + dir;
     if (target < 0 || target >= fields.length) return;
-    const next = [...fields]; [next[idx], next[target]] = [next[target], next[idx]];
+    const next = [...fields];[next[idx], next[target]] = [next[target], next[idx]];
     setFields(next); setSelectedIdx(target);
   };
 
@@ -254,7 +272,6 @@ export default function ActorInputPage() {
     setFields(fields.map((f, i) => {
       if (i !== idx) return f;
       const merged = { ...f, ...patch };
-      // 类型切换时清理不相关的校验规则
       if (patch.type && patch.type !== f.type) {
         if (patch.type !== 'string') { merged.minLength = undefined; merged.maxLength = undefined; merged.pattern = undefined; merged.enum = undefined; }
         if (patch.type !== 'number' && patch.type !== 'integer') { merged.minimum = undefined; merged.maximum = undefined; }
@@ -266,7 +283,37 @@ export default function ActorInputPage() {
     }));
   };
 
-  /* ── 保存 Schema ── */
+  /* ── Output Schema 字段操作 ── */
+  const addOutputField = () => {
+    const key = `field_${outputFields.length + 1}`;
+    const newFields: OutputField[] = [...outputFields, { key, title: key, description: '', template: '' }];
+    setOutputFields(newFields);
+    setOutputSelectedIdx(outputFields.length);
+    syncOutputFieldsToJson(newFields);
+  };
+
+  const removeOutputField = (idx: number) => {
+    const newFields = outputFields.filter((_, i) => i !== idx);
+    setOutputFields(newFields);
+    setOutputSelectedIdx(Math.max(0, Math.min(outputSelectedIdx, newFields.length - 1)));
+    syncOutputFieldsToJson(newFields);
+  };
+
+  const moveOutputField = (idx: number, dir: number) => {
+    const target = idx + dir;
+    if (target < 0 || target >= outputFields.length) return;
+    const next = [...outputFields];[next[idx], next[target]] = [next[target], next[idx]];
+    setOutputFields(next); setOutputSelectedIdx(target);
+    syncOutputFieldsToJson(next);
+  };
+
+  const updateOutputField = (idx: number, patch: Partial<OutputField>) => {
+    const newFields = outputFields.map((f, i) => (i !== idx ? f : { ...f, ...patch }));
+    setOutputFields(newFields);
+    syncOutputFieldsToJson(newFields);
+  };
+
+  /* ── 保存 Input Schema ── */
   const handleSaveSchema = async () => {
     if (!actorId) return;
     const invalid = fields.some(f => !f.key || !/^[a-zA-Z_]\w*$/.test(f.key));
@@ -279,25 +326,39 @@ export default function ActorInputPage() {
         body: JSON.stringify({ inputSchema: schema }),
       });
       const j = await r.json();
-      if (j.error_code === 0) message.success(`Schema 已保存（${fields.length} 个字段）`);
+      if (j.error_code === 0) message.success(`Input Schema 已保存（${fields.length} 个字段）`);
       else message.error(j.msg || '保存失败');
     } catch { message.error('请求失败'); }
     setSaving(false);
   };
 
-  /* ── JSON 模式 ── */
-  const handleJsonSave = async () => {
+  /* ── 保存 Output Schema ── */
+  const handleSaveOutputSchema = async () => {
     if (!actorId) return;
+    setSavingOutput(true);
     try {
-      JSON.parse(jsonText); // validate
+      JSON.parse(outputSchemaText); // validate
       const r = await fetch(`/api/actors/${actorId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inputSchema: JSON.parse(jsonText) }),
+        body: JSON.stringify({ outputSchema: outputSchemaText }),
       });
       const j = await r.json();
-      if (j.error_code === 0) { message.success('Schema 已保存'); setInitialized(false); }
+      if (j.error_code === 0) message.success('Output Schema 已保存');
       else message.error(j.msg || '保存失败');
-    } catch { message.error('JSON 格式错误'); }
+    } catch {
+      message.error('JSON 格式错误，请检查后重试');
+    }
+    setSavingOutput(false);
+  };
+
+  /* ── 格式化 Output Schema ── */
+  const handleFormatOutput = () => {
+    try {
+      setOutputSchemaText(JSON.stringify(JSON.parse(outputSchemaText), null, 2));
+      message.success('已格式化');
+    } catch {
+      message.error('JSON 格式错误');
+    }
   };
 
   /* ── 运行 ── */
@@ -314,7 +375,7 @@ export default function ActorInputPage() {
     } catch { setRunning(false); message.error('请求失败'); }
   };
 
-  /* ── 表单渲染（运行时 & 预览共用） ── */
+  /* ── 表单渲染 ── */
   const renderFormField = (f: SchemaField, parentKey = ''): React.ReactNode => {
     const fullKey = parentKey ? `${parentKey}.${f.key}` : f.key;
     const val = formValues[fullKey] ?? f.default ?? '';
@@ -326,7 +387,7 @@ export default function ActorInputPage() {
         </Checkbox>;
       case 'number':
       case 'integer':
-        return <InputNumber style={{ width: '100%' }} min={f.minimum} max={f.maximum}
+        return <InputNumber min={f.minimum} max={f.maximum}
           value={Number(val) || 0} onChange={v => setFormValues(p => ({ ...p, [fullKey]: v }))} />;
       case 'array':
         return <Input.TextArea rows={2} placeholder="逗号分隔"
@@ -339,40 +400,33 @@ export default function ActorInputPage() {
           }} />;
       case 'object':
         return f.children && f.children.length > 0 ? (
-          <NestedObjectBox>
+          <Card size="small" variant="outlined" styles={{ body: { padding: 8 } }}>
             {f.children.map(child => (
-              <ChildFieldWrap key={child.key}>
-                <ChildLabel>{child.title}</ChildLabel>
+              <div key={child.key}>
+                <Text>{child.title}</Text>
                 {renderFormField(child, fullKey)}
-              </ChildFieldWrap>
+              </div>
             ))}
-          </NestedObjectBox>
+          </Card>
         ) : <Input value={String(val)} onChange={e => setFormValues(p => ({ ...p, [fullKey]: e.target.value }))} />;
       default:
-        // 日期格式字段自动渲染为 DatePicker
         if (f.pattern === '^\\d{4}-\\d{2}-\\d{2}$' || f.pattern === '^\\\\d{4}-\\\\d{2}-\\\\d{2}$') {
           const dateVal = val && typeof val === 'string' && val.length === 10 ? dayjs(val) : null;
           return (
-            <DatePicker
-              style={{ width: '100%' }}
-              value={dateVal}
+            <DatePicker value={dateVal}
               onChange={(d) => setFormValues(p => ({ ...p, [fullKey]: d ? d.format('YYYY-MM-DD') : '' }))}
-              placeholder={f.description || '选择日期'}
-              format="YYYY-MM-DD"
-            />
+              placeholder={f.description || '选择日期'} format="YYYY-MM-DD" />
           );
         }
         if (f.enum && f.enum.length > 0) {
-          return <Select style={{ width: '100%' }} value={String(val)} onChange={v => setFormValues(p => ({ ...p, [fullKey]: v }))}>
-            {f.enum.map(v => <Select.Option key={v} value={v}>{v}</Select.Option>)}
-          </Select>;
+          return <Select value={String(val)} onChange={v => setFormValues(p => ({ ...p, [fullKey]: v }))}
+            options={f.enum.map(v => ({ label: v, value: v }))} />;
         }
         return <Input value={String(val)} onChange={e => setFormValues(p => ({ ...p, [fullKey]: e.target.value }))}
           placeholder={f.description} maxLength={f.maxLength || undefined} />;
     }
   };
 
-  /* ── 枚举值编辑器 ── */
   const handleAddEnum = () => {
     if (!enumInput.trim()) return;
     const current = selected?.enum || [];
@@ -381,287 +435,351 @@ export default function ActorInputPage() {
     setEnumInput('');
   };
 
-  // useMemo MUST be before any conditional return (React hooks rule)
   const runFields = useMemo(() => schemaToFields(actor?.inputSchema), [actor]);
 
   if (loading || !actor) return <PageLoader />;
 
+  const outputSelected = outputFields[outputSelectedIdx];
+
+  const outputFieldListMenuItems = outputFields.map((f, i) => ({
+    key: String(i),
+    icon: <Text>◈</Text>,
+    label: (
+      <Flex align="center" gap="small">
+        <Text ellipsis>{f.title || f.key}</Text>
+      </Flex>
+    ),
+  }));
+
+  const fieldListMenuItems = fields.map((f, i) => ({
+    key: String(i),
+    icon: <Text>{TYPE_ICONS[f.type] || '?'}</Text>,
+    label: f.title || f.key,
+  }));
+
   return (
-    <Container>
-      <MainCol>
-        <TabsW>
-          <TabBtn $active={mode === 'edit'} onClick={() => setMode('edit')}>编辑 Schema</TabBtn>
-          <TabBtn $active={mode === 'run'} onClick={() => setMode('run')}>运行参数</TabBtn>
-          <TabBtn $active={mode === 'json'} onClick={() => setMode('json')}>JSON 源码</TabBtn>
-        </TabsW>
+    <Tabs
+      activeKey={schemaTab}
+      onChange={k => setSchemaTab(k as 'input' | 'output')}
+      items={[
+        {
+          key: 'input',
+          label: 'Input Schema',
+          children: (
+            <Row gutter={16}>
+              <Col flex="1" style={{ minWidth: 0 }}>
+                {/* ════════════ Input Schema 编辑 ════════════ */}
+                <Card
+                  size="small"
+                  title={<Text strong>Input Schema</Text>}
+                  extra={
+                    <Flex gap="small">
+                      <Button size="small" onClick={() => setShowPreview(!showPreview)} icon={<EyeOutlined />}>
+                        {showPreview ? '收起预览' : '预览表单'}
+                      </Button>
+                      <Button size="small" type="primary" loading={saving} onClick={handleSaveSchema}>保存</Button>
+                    </Flex>
+                  }
+                >
+                  <Row gutter={16}>
+                    <Col span={4}>
+                      <Flex justify="space-between" align="center">
+                        <Text strong style={{ fontSize: 13 }}>字段列表</Text>
+                        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addField}>添加</Button>
+                      </Flex>
+                      {fields.length === 0 ? (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无字段" />
+                      ) : (
+                        <Menu
+                          mode="inline"
+                          selectedKeys={[String(selectedIdx)]}
+                          onClick={({ key }) => setSelectedIdx(Number(key))}
+                          items={fieldListMenuItems}
+                          style={{ border: 'none' }}
+                        />
+                      )}
+                    </Col>
 
-        {/* ════════ 编辑 Schema ════════ */}
-        {mode === 'edit' && (
-          <EditorLayout>
-            <FieldList>
-              <FieldListHeader>
-                <FieldListTitle>字段列表</FieldListTitle>
-                <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addField}>添加</Button>
-              </FieldListHeader>
-              {fields.length === 0 ? (
-                <FieldListEmpty>
-                  暂无字段 — 点击"添加"创建第一个参数
-                </FieldListEmpty>
-              ) : (
-                fields.map((f, i) => (
-                  <FieldRow key={`${f.key}-${i}`} $selected={i === selectedIdx} onClick={() => setSelectedIdx(i)}>
-                    <FieldIcon>{TYPE_ICONS[f.type] || '?'}</FieldIcon>
-                    <FieldName>{f.title || f.key}</FieldName>
-                    <FieldTypeTag>{f.type}</FieldTypeTag>
-                    {f.required && <RequiredStar>*</RequiredStar>}
-                  </FieldRow>
-                ))
-              )}
-            </FieldList>
+                    <Col span={16}>
+                      {selected ? (
+                        <Form layout="vertical" size="small">
+                          <Form.Item label="字段名（key）">
+                            <Input size="small" value={selected.key}
+                              onChange={e => updateField(selectedIdx, { key: e.target.value.replace(/\s/g, '_'), title: e.target.value })} />
+                          </Form.Item>
+                          <Form.Item label="显示名称（title）">
+                            <Input size="small" value={selected.title}
+                              onChange={e => updateField(selectedIdx, { title: e.target.value })} />
+                          </Form.Item>
+                          <Form.Item label="类型">
+                            <Select size="small" value={selected.type}
+                              onChange={v => updateField(selectedIdx, { type: v as SchemaField['type'] })}
+                              options={TYPE_OPTIONS} />
+                          </Form.Item>
+                          <Form.Item label="描述（description / tooltip）">
+                            <Input.TextArea size="small" rows={2} value={selected.description}
+                              onChange={e => updateField(selectedIdx, { description: e.target.value })} />
+                          </Form.Item>
 
-            {selected ? (
-              <PropPanel>
-                <PropPanelTitle>
-                  属性：{selected.title || selected.key}
-                </PropPanelTitle>
+                          {selected.type === 'string' && (
+                            <>
+                              <Form.Item label="枚举值">
+                                <Flex wrap="wrap" gap={4}>
+                                  {(selected.enum || []).map(v => (
+                                    <Tag key={v} closable color="blue"
+                                      onClose={() => updateField(selectedIdx, { enum: (selected.enum || []).filter(e => e !== v) })}>
+                                      {v}
+                                    </Tag>
+                                  ))}
+                                </Flex>
+                                <Input.Search size="small" placeholder="输入后回车添加" value={enumInput}
+                                  onChange={e => setEnumInput(e.target.value)} onSearch={handleAddEnum} enterButton="添加" />
+                              </Form.Item>
+                              <Row gutter={8}>
+                                <Col span={12}>
+                                  <Form.Item label="最短长度">
+                                    <InputNumber size="small" min={0}
+                                      value={selected.minLength} onChange={v => updateField(selectedIdx, { minLength: v ?? undefined })} />
+                                  </Form.Item>
+                                </Col>
+                                <Col span={12}>
+                                  <Form.Item label="最长长度">
+                                    <InputNumber size="small" min={0}
+                                      value={selected.maxLength} onChange={v => updateField(selectedIdx, { maxLength: v ?? undefined })} />
+                                  </Form.Item>
+                                </Col>
+                              </Row>
+                              <Form.Item label="正则校验（pattern）">
+                                <Input size="small" placeholder="如: ^https?://" value={selected.pattern || ''}
+                                  onChange={e => updateField(selectedIdx, { pattern: e.target.value || undefined })} />
+                              </Form.Item>
+                            </>
+                          )}
 
-                <PropGroup>
-                  <PropLabel>字段名（key）</PropLabel>
-                  <Input size="small" value={selected.key}
-                    onChange={e => updateField(selectedIdx, { key: e.target.value.replace(/\s/g, '_'), title: e.target.value })} />
-                </PropGroup>
+                          {(selected.type === 'number' || selected.type === 'integer') && (
+                            <Row gutter={8}>
+                              <Col span={12}>
+                                <Form.Item label="最小值">
+                                  <InputNumber size="small"
+                                    value={selected.minimum} onChange={v => updateField(selectedIdx, { minimum: v ?? undefined })} />
+                                </Form.Item>
+                              </Col>
+                              <Col span={12}>
+                                <Form.Item label="最大值">
+                                  <InputNumber size="small"
+                                    value={selected.maximum} onChange={v => updateField(selectedIdx, { maximum: v ?? undefined })} />
+                                </Form.Item>
+                              </Col>
+                            </Row>
+                          )}
 
-                <PropGroup>
-                  <PropLabel>显示名称（title）</PropLabel>
-                  <Input size="small" value={selected.title}
-                    onChange={e => updateField(selectedIdx, { title: e.target.value })} />
-                </PropGroup>
+                          {selected.type === 'array' && (
+                            <Row gutter={8}>
+                              <Col span={12}>
+                                <Form.Item label="最少项数">
+                                  <InputNumber size="small" min={0}
+                                    value={selected.minItems} onChange={v => updateField(selectedIdx, { minItems: v ?? undefined })} />
+                                </Form.Item>
+                              </Col>
+                              <Col span={12}>
+                                <Form.Item label="最多项数">
+                                  <InputNumber size="small" min={0}
+                                    value={selected.maxItems} onChange={v => updateField(selectedIdx, { maxItems: v ?? undefined })} />
+                                </Form.Item>
+                              </Col>
+                            </Row>
+                          )}
 
-                <PropGroup>
-                  <PropLabel>类型</PropLabel>
-                  <Select size="small" style={{ width: '100%' }} value={selected.type}
-                    onChange={v => updateField(selectedIdx, { type: v as SchemaField['type'] })}>
-                    {TYPE_OPTIONS.map(o => <Select.Option key={o.value} value={o.value}>{o.label}</Select.Option>)}
-                  </Select>
-                </PropGroup>
+                          {selected.type !== 'boolean' && selected.type !== 'object' && (
+                            <Form.Item label="默认值">
+                              {(selected.type === 'number' || selected.type === 'integer') ? (
+                                <InputNumber size="small" value={Number(selected.default) || 0}
+                                  onChange={v => updateField(selectedIdx, { default: v })} />
+                              ) : (
+                                <Input size="small" value={String(selected.default || '')}
+                                  onChange={e => updateField(selectedIdx, { default: e.target.value })} />
+                              )}
+                            </Form.Item>
+                          )}
 
-                <PropGroup>
-                  <PropLabel>描述（description / tooltip）</PropLabel>
-                  <Input.TextArea size="small" rows={2} value={selected.description}
-                    onChange={e => updateField(selectedIdx, { description: e.target.value })} />
-                </PropGroup>
+                          <Form.Item label="必填">
+                            <Flex align="center" gap="small">
+                              <Switch size="small" checked={selected.required}
+                                onChange={v => updateField(selectedIdx, { required: v })} />
+                              {selected.required && <Text type="danger">运行时必须提供</Text>}
+                            </Flex>
+                          </Form.Item>
+                        </Form>
+                      ) : (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="选择左侧字段查看属性" />
+                      )}
 
-                {/* 字符串：枚举 + 长度校验 + 正则 */}
-                {selected.type === 'string' && (
-                  <>
-                    <PropGroup>
-                      <PropLabel>枚举值</PropLabel>
-                      <EnumWrap>
-                        {(selected.enum || []).map(v => (
-                          <Tag key={v} closable color="blue"
-                            onClose={() => updateField(selectedIdx, { enum: (selected.enum || []).filter(e => e !== v) })}>
-                            {v}
-                          </Tag>
-                        ))}
-                      </EnumWrap>
-                      <Input.Search size="small" placeholder="输入后回车添加" value={enumInput}
-                        onChange={e => setEnumInput(e.target.value)} onSearch={handleAddEnum} enterButton="添加" />
-                    </PropGroup>
-                    <PropGroup>
-                      <PropLabel>最短长度</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }} min={0}
-                        value={selected.minLength} onChange={v => updateField(selectedIdx, { minLength: v ?? undefined })} />
-                    </PropGroup>
-                    <PropGroup>
-                      <PropLabel>最长长度</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }} min={0}
-                        value={selected.maxLength} onChange={v => updateField(selectedIdx, { maxLength: v ?? undefined })} />
-                    </PropGroup>
-                    <PropGroup>
-                      <PropLabel>正则校验（pattern）</PropLabel>
-                      <Input size="small" placeholder="如: ^https?://" value={selected.pattern || ''}
-                        onChange={e => updateField(selectedIdx, { pattern: e.target.value || undefined })} />
-                    </PropGroup>
-                  </>
-                )}
+                      {selected && (
+                        <Flex gap="small" justify="space-between">
+                          <Space>
+                            <Button size="small" icon={<ArrowUpOutlined />} disabled={selectedIdx === 0} onClick={() => moveField(selectedIdx, -1)} />
+                            <Button size="small" icon={<ArrowDownOutlined />} disabled={selectedIdx === fields.length - 1} onClick={() => moveField(selectedIdx, 1)} />
+                            <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeField(selectedIdx)} />
+                          </Space>
+                        </Flex>
+                      )}
 
-                {/* 数值：范围校验 */}
-                {(selected.type === 'number' || selected.type === 'integer') && (
-                  <Grid2Col>
-                    <PropGroup>
-                      <PropLabel>最小值</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }}
-                        value={selected.minimum} onChange={v => updateField(selectedIdx, { minimum: v ?? undefined })} />
-                    </PropGroup>
-                    <PropGroup>
-                      <PropLabel>最大值</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }}
-                        value={selected.maximum} onChange={v => updateField(selectedIdx, { maximum: v ?? undefined })} />
-                    </PropGroup>
-                  </Grid2Col>
-                )}
+                      {showPreview && (
+                        <>
+                          <Divider />
+                          <Card size="small" variant="outlined">
+                            <Text type="secondary"><EyeOutlined /> 实时预览 — 运行时将按此表单展示</Text>
+                            {fields.map(f => (
+                              <div key={f.key}>
+                                <Flex align="center" gap={4}>
+                                  {f.title}{f.required && <Text type="danger">*</Text>}
+                                  {f.description && <Tooltip title={f.description}><Text type="secondary"> ⓘ</Text></Tooltip>}
+                                </Flex>
+                                {renderFormField(f)}
+                              </div>
+                            ))}
+                          </Card>
+                        </>
+                      )}
+                    </Col>
+                  </Row>
+                </Card>
+              </Col>
 
-                {/* 数组：长度校验 */}
-                {selected.type === 'array' && (
-                  <Grid2Col>
-                    <PropGroup>
-                      <PropLabel>最少项数</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }} min={0}
-                        value={selected.minItems} onChange={v => updateField(selectedIdx, { minItems: v ?? undefined })} />
-                    </PropGroup>
-                    <PropGroup>
-                      <PropLabel>最多项数</PropLabel>
-                      <InputNumber size="small" style={{ width: '100%' }} min={0}
-                        value={selected.maxItems} onChange={v => updateField(selectedIdx, { maxItems: v ?? undefined })} />
-                    </PropGroup>
-                  </Grid2Col>
-                )}
-
-                {/* 默认值 + 必填 */}
-                {selected.type !== 'boolean' && selected.type !== 'object' && (
-                  <PropGroup>
-                    <PropLabel>默认值</PropLabel>
-                    {(selected.type === 'number' || selected.type === 'integer') ? (
-                      <InputNumber size="small" style={{ width: '100%' }} value={Number(selected.default) || 0}
-                        onChange={v => updateField(selectedIdx, { default: v })} />
+              <Col flex="0 0 480px">
+                {/* ════════════ 运行参数 ════════════ */}
+                <Card size="small" title="运行参数">
+                  {runFields.length === 0 ? (
+                    actor.inputSchema && Object.keys(actor.inputSchema).length > 0 ? (
+                      <pre>
+                        {JSON.stringify(actor.inputSchema, null, 2)}
+                      </pre>
                     ) : (
-                      <Input size="small" value={String(selected.default || '')}
-                        onChange={e => updateField(selectedIdx, { default: e.target.value })} />
-                    )}
-                  </PropGroup>
-                )}
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未定义 Input Schema" />
+                    )
+                  ) : (
+                    <>
+                      {runFields.map(f => (
+                        <div key={f.key}>
+                          {f.type !== 'boolean' && (
+                            <div>
+                              {f.title}
+                              {f.required && <Text type="danger"> *</Text>}
+                              {f.description && <Text type="secondary"> ({f.description})</Text>}
+                            </div>
+                          )}
+                          {renderFormField(f)}
+                        </div>
+                      ))}
+                    </>
+                  )}
 
-                <PropGroup>
-                  <PropLabel>必填</PropLabel>
-                  <Switch size="small" checked={selected.required}
-                    onChange={v => updateField(selectedIdx, { required: v })} />
-                  {selected.required && <RequiredHint>运行时必须提供</RequiredHint>}
-                </PropGroup>
+                  {runFields.length > 0 && (
+                    <>
+                      <Divider />
+                      <Button type="primary" block size="large" icon={<PlayCircleOutlined />} onClick={handleStart} disabled={running} loading={running}>
+                        启动运行
+                      </Button>
+                    </>
+                  )}
+                </Card>
+              </Col>
+            </Row>
+          ),
+        },
+        {
+          key: 'output',
+          label: 'Output Schema',
+          children: (
+            <Row gutter={16}>
+              <Col flex="1" style={{ minWidth: 0 }}>
+                <Card
+                  size="small"
+                  title={<Text strong>Output Schema</Text>}
+                  extra={
+                    <Flex gap="small">
+                      <Button size="small" type="primary" loading={savingOutput} onClick={handleSaveOutputSchema}>保存</Button>
+                    </Flex>
+                  }
+                >
+                  <Row gutter={16}>
+                    <Col xs={24} md={7} lg={6}>
+                      <Flex justify="space-between" align="center">
+                        <Text strong style={{ fontSize: 13 }}>字段列表</Text>
+                        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addOutputField}>添加</Button>
+                      </Flex>
+                      {outputFields.length === 0 ? (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无字段" />
+                      ) : (
+                        <Menu
+                          mode="inline"
+                          selectedKeys={[String(outputSelectedIdx)]}
+                          onClick={({ key }) => setOutputSelectedIdx(Number(key))}
+                          items={outputFieldListMenuItems}
+                          style={{ border: 'none' }}
+                        />
+                      )}
+                    </Col>
 
-                <Toolbar>
-                  <Button size="small" icon={<ArrowUpOutlined />} disabled={selectedIdx === 0} onClick={() => moveField(selectedIdx, -1)} />
-                  <Button size="small" icon={<ArrowDownOutlined />} disabled={selectedIdx === fields.length - 1} onClick={() => moveField(selectedIdx, 1)} />
-                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeField(selectedIdx)} />
-                  <div style={{ flex: 1 }} />
-                  <Button size="small" onClick={() => setShowPreview(!showPreview)} icon={<EyeOutlined />}>
-                    {showPreview ? '收起预览' : '预览表单'}
-                  </Button>
-                  <Button size="small" type="primary" loading={saving} onClick={handleSaveSchema}>保存 Schema</Button>
-                </Toolbar>
+                    <Col xs={24} md={17} lg={18}>
+                      {outputSelected ? (
+                        <Form layout="vertical" size="small">
+                          <Form.Item label="字段名（key）">
+                            <Input size="small" value={outputSelected.key}
+                              onChange={e => updateOutputField(outputSelectedIdx, { key: e.target.value.replace(/\s/g, '_'), title: e.target.value })} />
+                          </Form.Item>
+                          <Form.Item label="显示名称（title）">
+                            <Input size="small" value={outputSelected.title}
+                              onChange={e => updateOutputField(outputSelectedIdx, { title: e.target.value })} />
+                          </Form.Item>
+                          <Form.Item label="描述（description）">
+                            <Input.TextArea size="small" rows={2} value={outputSelected.description}
+                              onChange={e => updateOutputField(outputSelectedIdx, { description: e.target.value })} />
+                          </Form.Item>
+                          <Form.Item label="模板（template）" extra="使用 {{variable}} 语法生成输出链接，如 {{links.apiDefaultDatasetUrl}}/items">
+                            <Input.TextArea size="small" rows={3} value={outputSelected.template}
+                              onChange={e => updateOutputField(outputSelectedIdx, { template: e.target.value })} />
+                          </Form.Item>
+                        </Form>
+                      ) : (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="选择左侧字段查看属性" />
+                      )}
 
-                {/* 实时表单预览 */}
-                {showPreview && (
-                  <PreviewPane>
-                    <PreviewTitle><EyeOutlined /> 实时预览 — 运行时将按此表单展示</PreviewTitle>
-                    {fields.map(f => (
-                      <PreviewFieldRow key={f.key}>
-                        <PreviewFieldLabel>
-                          {f.title}{f.required && <RequiredAsterisk>*</RequiredAsterisk>}
-                          {f.description && <Tooltip title={f.description}><span style={{ color: T.textMuted, fontSize: '1.1rem', cursor: 'help' }}>ⓘ</span></Tooltip>}
-                        </PreviewFieldLabel>
-                        {renderFormField(f)}
-                      </PreviewFieldRow>
-                    ))}
-                  </PreviewPane>
-                )}
-              </PropPanel>
-            ) : (
-              <PropPanel>
-                <EmptyPropState>
-                  选择左侧字段查看属性
-                </EmptyPropState>
-              </PropPanel>
-            )}
-          </EditorLayout>
-        )}
+                      {outputSelected && (
+                        <Flex gap="small" justify="space-between">
+                          <Space>
+                            <Button size="small" icon={<ArrowUpOutlined />} disabled={outputSelectedIdx === 0} onClick={() => moveOutputField(outputSelectedIdx, -1)} />
+                            <Button size="small" icon={<ArrowDownOutlined />} disabled={outputSelectedIdx === outputFields.length - 1} onClick={() => moveOutputField(outputSelectedIdx, 1)} />
+                            <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeOutputField(outputSelectedIdx)} />
+                          </Space>
+                        </Flex>
+                      )}
+                    </Col>
+                  </Row>
+                </Card>
+              </Col>
 
-        {/* ════════ 运行参数 ════════ */}
-        {mode === 'run' && (
-          runFields.length === 0 ? (
-            <Card>
-              <CardHeader>输入 Schema</CardHeader>
-              <CardBody>
-                {actor.inputSchema && Object.keys(actor.inputSchema).length > 0 ? (
-                  <JsonPre>{JSON.stringify(actor.inputSchema, null, 2)}</JsonPre>
-                ) : (
-                  <CardEmptyState>
-                    未定义输入 Schema — 在"编辑 Schema"页通过可视化编辑器创建
-                  </CardEmptyState>
-                )}
-              </CardBody>
-            </Card>
-          ) : (
-            <Card>
-              <CardHeader>
-                <span>运行参数</span>
-                <RunParamInfo>
-                  基于 Input Schema 自动生成 — 共 {runFields.length} 个参数
-                </RunParamInfo>
-              </CardHeader>
-              <CardBody>
-                {runFields.map(f => (
-                  <FormField key={f.key}>
-                    {f.type !== 'boolean' && (
-                      <FieldLabel>
-                        {f.title}
-                        {f.required && <RequiredAsterisk> *</RequiredAsterisk>}
-                        {f.description && <FieldDesc>({f.description})</FieldDesc>}
-                      </FieldLabel>
-                    )}
-                    {renderFormField(f)}
-                  </FormField>
-                ))}
-              </CardBody>
-            </Card>
-          )
-        )}
-
-        {/* ════════ JSON 源码 ════════ */}
-        {mode === 'json' && (
-          <Card>
-            <CardHeader>
-              <span>JSON Schema 源码（Draft 7）</span>
-              <Button size="small" type="primary" onClick={handleJsonSave}>保存</Button>
-            </CardHeader>
-            <CardBody>
-              <JsonTextarea value={jsonText} onChange={e => setJsonText(e.target.value)} />
-              <JsonNote>
-                从可视化编辑器切换到此处将保留最新保存的 Schema。如要同步最新可视化编辑结果，请先在可视化模式保存。
-              </JsonNote>
-            </CardBody>
-          </Card>
-        )}
-      </MainCol>
-
-      {/* ════════ 侧栏 ════════ */}
-      <SideCol>
-        <SectionTitle>运行</SectionTitle>
-        <ConfigCard><ConfigRow><ConfigLabel>超时</ConfigLabel><ConfigValue>{actor.runConfig?.timeoutSec || 300} 秒</ConfigValue></ConfigRow></ConfigCard>
-        <ConfigCard><ConfigRow><ConfigLabel>最大并发</ConfigLabel><ConfigValue>{actor.runConfig?.maxConcurrency || 1}</ConfigValue></ConfigRow></ConfigCard>
-        <ConfigCard><ConfigRow><ConfigLabel>内存限制</ConfigLabel><ConfigValue>{actor.runConfig?.memoryLimitMb || 512} MB</ConfigValue></ConfigRow></ConfigCard>
-        <ConfigCard><ConfigRow><ConfigLabel>版本</ConfigLabel><ConfigValue>{actor.version ? `v${actor.version}` : 'latest'}</ConfigValue></ConfigRow></ConfigCard>
-        <RunBtn onClick={handleStart} disabled={running}>
-          {running ? '⏳ 启动中…' : <><StrokeIcon d={ICONS.play} /> 启动运行</>}
-        </RunBtn>
-
-        {mode === 'edit' && (
-          <Card style={{ marginTop: '1.6rem' }}>
-            <CardHeader>
-              <span>JSON Schema 预览</span>
-              <CardSubtitle>Draft 7</CardSubtitle>
-            </CardHeader>
-            <CardBody>
-              <JsonPre style={{ maxHeight: 240, fontSize: '1.05rem', lineHeight: 1.5 }}>
-                {fields.length === 0 ? '{}' : JSON.stringify(fieldsToSchema(fields), null, 2)}
-              </JsonPre>
-              <SchemaInfo>
-                $schema: http://json-schema.org/draft-07/schema#<br />
-                文件: apify_actor.input_schema → 运行时自动渲染
-              </SchemaInfo>
-            </CardBody>
-          </Card>
-        )}
-      </SideCol>
-    </Container>
+              <Col flex="0 0 380px">
+                <Card
+                  size="small"
+                  title={<Text strong>JSON</Text>}
+                  extra={
+                    <Button size="small" onClick={handleFormatOutput}>格式化</Button>
+                  }
+                >
+                  <Input.TextArea
+                    rows={24}
+                    value={outputSchemaText}
+                    onChange={e => handleOutputJsonChange(e.target.value)}
+                    placeholder="输入 JSON Schema"
+                    style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 13 }}
+                  />
+                </Card>
+              </Col>
+            </Row>
+          ),
+        },
+      ]}
+    />
   );
 }

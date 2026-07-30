@@ -1,30 +1,35 @@
 /**
- * RequestQueuesTab — 请求队列 Tab（容器组件）
+ * RequestQueuesTab — 请求队列 Tab
  *
- * 职责：
- *   1. 调用 useRequestQueueList() API hook 获取数据
- *   2. 使用 useListState 管理过滤/分页/选择状态
- *   3. 定义请求队列特有的列配置、行渲染、删除操作
- *   4. 渲染 ListView
+ * 使用 antd Table 直接渲染请求队列列表，支持搜索、筛选、分页、批量删除等操作。
  */
 import { useList, useDelete, useDeleteMany } from '@refinedev/core';
-import { App } from 'antd';
-import { useCallback } from 'react';
+import { App, Flex, Input, Space, Spin, Table, Typography, Button } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import dayjs from 'dayjs';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { RowActions } from '@/components';
-import PageLoader from '@/components/page-loader';
+import { BulkActionBar } from '@/components';
+import type { BulkAction } from '@/components';
 
-
-import { ListView, fmtDate, fmtBytes } from '../components/ListView';
-import type { Column } from '../components/ListView';
-import { useListState } from '../components/use-list-state';
+const { Text } = Typography;
 
 /* ================================================================
-   类型定义
+   工具函数
    ================================================================ */
 
-/** API 返回的请求队列列表项 */
+function fmtBytes(bytes: number): string {
+  if (!bytes || bytes === 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/* ================================================================
+   类型
+   ================================================================ */
+
 interface QueueItem {
   id: string
   queueName: string
@@ -38,52 +43,39 @@ interface QueueItem {
 }
 
 /* ================================================================
-   列配置
-   ================================================================ */
-
-const COLUMNS: Column[] = [
-  { key: 'total', label: '总请求数', align: 'right', bold: true },
-  { key: 'handled', label: '已处理请求', align: 'right' },
-  { key: 'storageBytes', label: '大小', align: 'right' },
-  { key: 'createdAt', label: '创建时间' },
-  { key: 'updatedAt', label: '修改时间' },
-];
-
-/* ================================================================
    组件
    ================================================================ */
 
 export default function RequestQueuesTab() {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
-  const { query: __q, result: __r } = useList({ resource: 'request-queues', pagination: { mode: 'off' } });
-  const { isLoading, refetch } = __q ?? {};
-  const data = (__r?.data ?? []) as QueueItem[];
-  const loading = isLoading;
-  const refresh = refetch;
+  const { query: { isLoading: loading, refetch: refresh = () => {} } = {}, result: { data = [] } = {} } = useList({ resource: 'request-queues', pagination: { mode: 'off' } });
+  const list = data as QueueItem[];
 
   /* ── Refine 删除 hooks ── */
 
   const { mutateAsync: deleteOne } = useDelete();
   const { mutateAsync: deleteMany } = useDeleteMany();
 
-  /* ── 列表状态（过滤/分页/选择） ── */
+  /* ── 列表状态 ── */
 
-  const { paged, filtered, setSelected, clearSelection, ...listViewProps } = useListState<QueueItem>({
-    data: (data as unknown as QueueItem[]) || [],
-    getId: d => d.id,
-    getName: d => d.queueName,
-    filterFn: (d, search, showUnnamed) => {
-      if (!showUnnamed && !d.queueName) return false;
+  const [search, setSearch] = useState('');
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+
+  /* ── 过滤 ── */
+
+  const filtered = useMemo(
+    () => list.filter(d => {
       if (search) {
         const q = search.toLowerCase();
         return d.id.toLowerCase().includes(q) || (d.queueName || '').toLowerCase().includes(q);
       }
       return true;
-    },
-  });
+    }),
+    [list, search],
+  );
 
-  /* ── 单个删除 ── */
+  /* ── 删除单个 ── */
 
   const handleDelete = useCallback((id: string, name: string) => {
     modal.confirm({
@@ -107,114 +99,155 @@ export default function RequestQueuesTab() {
   /* ── 批量删除 ── */
 
   const handleBatchDelete = useCallback(async () => {
-    const ids = Array.from(listViewProps.selected);
+    if (!selectedRowKeys.length) return;
     modal.confirm({
       title: '批量删除',
-      content: `确定删除选中的 ${ids.length} 个请求队列吗？`,
+      content: `确定删除选中的 ${selectedRowKeys.length} 个请求队列吗？`,
       okText: '删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
         try {
-          await deleteMany({ resource: 'request-queues', ids, successNotification: false });
-          message.success(`已删除 ${ids.length} 个请求队列`);
-          clearSelection();
+          await deleteMany({ resource: 'request-queues', ids: selectedRowKeys as string[], successNotification: false });
+          message.success(`已删除 ${selectedRowKeys.length} 个请求队列`);
+          setSelectedRowKeys([]);
           refresh();
         } catch {
           message.error('批量删除失败');
         }
       },
     });
-  }, [listViewProps.selected, clearSelection, modal, message, refresh, deleteMany]);
+  }, [selectedRowKeys, modal, message, refresh, deleteMany]);
 
-  /* ── 行渲染回调 ── */
+  /* ── 列定义 ── */
 
-  const renderId = useCallback(
-    (item: unknown) => {
-      const d = item as QueueItem;
-      return (
-        <a
-          style={{ color: '#246dff', textDecoration: 'none', fontFamily: 'monospace', fontSize: '1.2rem', cursor: 'pointer' }}
-          onClick={e => { e.stopPropagation(); navigate(`/apify/storage/queues/${d.id}`); }}
-        >{d.id}</a>
-      );
+  const columns: ColumnsType<QueueItem> = useMemo(() => [
+    {
+      key: 'id',
+      title: 'ID',
+      width: 320,
+      render: (_, record) => (
+        <Button type="link" size="small"
+          onClick={e => { navigate(`/apify/storage/queues/${record.id}`); }}
+        >
+          {record.id}
+        </Button>
+      ),
     },
-    [navigate],
-  );
-
-  const renderName = useCallback(
-    (item: unknown) => {
-      const d = item as QueueItem;
-      return d.queueName || <span style={{ color: '#919191' }}>未命名</span>;
+    {
+      key: 'queueName',
+      title: '名称',
+      render: (_, record) => record.queueName || <Text type="secondary">未命名</Text>,
     },
-    [],
-  );
-
-  const renderCell = useCallback(
-    (item: unknown, col: Column) => {
-      const d = item as QueueItem;
-      switch (col.key) {
-        case 'total':
-          return (d.total || 0).toLocaleString();
-        case 'handled':
-          return (d.handled || 0).toLocaleString();
-        case 'storageBytes':
-          return fmtBytes(d.storageBytes || 0);
-        case 'createdAt':
-          return fmtDate(d.createdAt || '');
-        case 'updatedAt':
-          return fmtDate(d.updatedAt || '');
-        default:
-          return '—';
-      }
+    {
+      key: 'total',
+      title: '总请求数',
+      align: 'right',
+      render: (_, record) => <Text strong>{(record.total || 0).toLocaleString()}</Text>,
     },
-    [],
-  );
-
-  const renderActions = useCallback(
-    (item: unknown) => {
-      const d = item as QueueItem;
-      return (
-        <RowActions items={[
-          { key: 'view', label: '查看详情', onClick: () => navigate(`/apify/storage/queues/${d.id}`) },
-          { key: 'delete', label: '删除', danger: true, onClick: () => handleDelete(d.id, d.queueName) },
-        ]} />
-      );
+    {
+      key: 'handled',
+      title: '已处理请求',
+      align: 'right',
+      render: (_, record) => (record.handled || 0).toLocaleString(),
     },
-    [navigate, handleDelete],
-  );
+    {
+      key: 'storageBytes',
+      title: '大小',
+      align: 'right',
+      render: (_, record) => fmtBytes(record.storageBytes || 0),
+    },
+    {
+      key: 'createdAt',
+      title: '创建时间',
+      render: (_, record) => record.createdAt ? dayjs(record.createdAt).format('YYYY-MM-DD HH:mm:ss') : '—',
+    },
+    {
+      key: 'updatedAt',
+      title: '修改时间',
+      render: (_, record) => record.updatedAt ? dayjs(record.updatedAt).format('YYYY-MM-DD HH:mm:ss') : '—',
+    },
+    {
+      key: '_actions',
+      width: 140, title: '操作',
+      render: (_, record) => (
+        <Space size={0}>
+          <Button type="link" size="small" onClick={() => navigate(`/apify/storage/queues/${record.id}`)}>查看详情</Button>
+          <Button type="link" size="small" danger onClick={() => handleDelete(record.id, record.queueName)}>删除</Button>
+        </Space>
+      ),
+    },
+  ], [navigate, handleDelete]);
+
+  /* ── 批量操作定义 ── */
+
+  const bulkActions: BulkAction[] = useMemo(() => [
+    { label: '删除', onClick: handleBatchDelete, danger: true },
+  ], [handleBatchDelete]);
+
+  /* ── 加载中 ── */
+
+  if (loading) {
+    return (
+      <Flex justify="center" align="center" style={{ minHeight: 300 }}>
+        <Spin size="large" />
+      </Flex>
+    );
+  }
+
+  /* ── 渲染 ── */
 
   return (
-    <ListView
-      loading={loading}
-      loader={<PageLoader />}
-      description={
-        <>
-          A request queue is a dynamic list of URLs for deep crawling, starting with a few URLs and recursively following links.{' '}
-          <a href="https://docs.apify.com/platform/storage/request-queue" target="_blank" style={{ color: '#246dff' }} rel="noreferrer">了解更多</a>
-        </>
-      }
-      warning={
-        <>
-          未命名的请求队列将在 7 天后自动删除。队列中的每个请求会在最后一次更新后 7 天过期。{' '}
-          <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
-        </>
-      }
-      countLabel="请求队列"
-      emptyText="暂无请求队列"
-      columns={COLUMNS}
-      renderId={renderId}
-      renderName={renderName}
-      renderCell={renderCell}
-      renderActions={renderActions}
-      items={paged}
-      total={filtered.length}
-      getId={d => (d as QueueItem).id}
-      getName={d => (d as QueueItem).queueName}
-      {...listViewProps}
-      bulkActions={[
-        { label: '删除', onClick: handleBatchDelete, danger: true },
-      ]}
-    />
+    <div>
+      {/* 描述区 */}
+      <Text style={{ display: 'block', marginBottom: 4 }}>
+        请求队列是用于深度爬取的动态 URL 列表，从少量 URL 开始，递归跟进链接。{' '}
+        <a href="https://docs.apify.com/platform/storage/request-queue" target="_blank" style={{ color: '#246dff' }} rel="noreferrer">了解更多</a>
+      </Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: '1.2rem' }}>
+        未命名的请求队列将在 7 天后自动删除。队列中的每个请求会在最后一次更新后 7 天过期。{' '}
+        <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
+      </Text>
+
+      <Text strong style={{ display: 'block', marginBottom: '1.2rem' }}>{filtered.length} 请求队列</Text>
+
+      {/* 搜索 + 批量操作 */}
+      <Flex gap="small" style={{ marginBottom: '0.8rem' }}>
+        <Input.Search
+          placeholder="搜索名称或 ID..."
+          value={search}
+          onChange={e => { setSearch(e.target.value); setSelectedRowKeys([]); }}
+          style={{ width: 300 }}
+          allowClear
+          onClear={() => { setSearch(''); setSelectedRowKeys([]); }}
+        />
+        <BulkActionBar
+          selectedCount={selectedRowKeys.length}
+          onClear={() => setSelectedRowKeys([])}
+          actions={bulkActions}
+        />
+      </Flex>
+
+      {/* 表格 */}
+      <Table<QueueItem>
+        dataSource={filtered}
+        rowKey="id"
+        rowSelection={{
+          selectedRowKeys,
+          onChange: keys => setSelectedRowKeys(keys),
+        }}
+        columns={columns}
+        pagination={{
+          showQuickJumper: true,
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50, 100],
+          defaultPageSize: 20,
+          showTotal: (total, range) => `共 ${range[0]}/${total} 条`,
+        }}
+        size="small"
+        scroll={{ x: 'max-content' }}
+        locale={{ emptyText: '暂无请求队列' }}
+      />
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { ConfigProvider, App, theme } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
 import { lazy } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
@@ -59,6 +60,7 @@ const COMPONENT_TOKENS = {
 function ThemeConfig({ children }: { children: React.ReactNode }) {
   return (
     <ConfigProvider
+      locale={zhCN}
       theme={{
         algorithm: theme.defaultAlgorithm,
         token: {

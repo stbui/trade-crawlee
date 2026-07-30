@@ -87,7 +87,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   });
 
   const { liveLogs, logStatus, logRef } = useSSELog(runId, activeTab);
-  useRunPolling(runId, run?.status, refetchRun);
+  useRunPolling(runId, run?.status, refetchRun, () => dsQuery?.refetch?.());
 
   const { allFields, viewGroups, visibleFields } = useDatasetFields(datasetItems || [], viewKey);
 
@@ -163,7 +163,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
         }))}
       />
 
-      <div style={{ display: activeTab === 'output' ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
+      <div style={{ display: activeTab === 'output' ? 'flex' : 'none', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <Output
           datasetId={datasetId}
           datasetItems={datasetItems || []}

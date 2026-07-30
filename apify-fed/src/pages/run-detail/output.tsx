@@ -16,29 +16,29 @@ import { isImageUrl, isLinkUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
 const { Text, Link } = Typography;
 
 interface ViewGroup {
-    key: string
-    label: string
-    emoji: string
-    prefix: string
+  key: string
+  label: string
+  emoji: string
+  prefix: string
 }
 
 interface OutputTabProps {
-    datasetId: string
-    datasetItems: DatasetItem[]
-    datasetTotal: number
-    dsLoading: boolean
-    page: number
-    pageSize: number
-    setPage: (p: number | ((p: number) => number)) => void
-    setPageSize: (ps: number) => void
-    viewKey: string
-    setViewKey: (k: string) => void
-    outFormat: 'table' | 'json'
-    setOutFormat: (f: 'table' | 'json') => void
-    visibleFields: string[]
-    allFields: string[]
-    viewGroups: ViewGroup[]
-    outputSchema?: Record<string, unknown>
+  datasetId: string
+  datasetItems: DatasetItem[]
+  datasetTotal: number
+  dsLoading: boolean
+  page: number
+  pageSize: number
+  setPage: (p: number | ((p: number) => number)) => void
+  setPageSize: (ps: number) => void
+  viewKey: string
+  setViewKey: (k: string) => void
+  outFormat: 'table' | 'json'
+  setOutFormat: (f: 'table' | 'json') => void
+  visibleFields: string[]
+  allFields: string[]
+  viewGroups: ViewGroup[]
+  outputSchema?: Record<string, unknown>
 }
 
 function fieldLabel(field: string): string {
@@ -261,10 +261,8 @@ export function Output(props: OutputTabProps) {
       cols.push({
         title: () => (
           <Flex align="center" gap={4} wrap="nowrap">
-            <Text strong style={{ fontSize: 12 }}>{label}</Text>
-            <Tooltip title={field}>
-              <Tag style={{ fontSize: 10, lineHeight: '16px', padding: '0 4px', margin: 0 }}>{meta.coverage}%</Tag>
-            </Tooltip>
+            <Text strong >{label}</Text>
+            <Tag style={{ fontSize: 12, }}>{meta.coverage}%</Tag>
           </Flex>
         ),
         key: field,
@@ -304,7 +302,7 @@ export function Output(props: OutputTabProps) {
   // 表格 body 内容缓存 — 避免父组件轮询时不必要的 Virtual DOM diff
   const bodyContent = useMemo(() => {
     const fill = (node: React.ReactNode) => (
-      <FlexFill>
+      <FlexFill ref={tableWrapRef}>
         {node}
       </FlexFill>
     );
@@ -376,7 +374,7 @@ export function Output(props: OutputTabProps) {
             target="_blank"
             rel="noopener noreferrer"
           >
-                        Preview in new tab
+            Preview in new tab
           </Link>
         )}
 
@@ -411,7 +409,7 @@ export function Output(props: OutputTabProps) {
             placement="bottomRight"
           >
             <Button type="text" size="small" icon={<SettingOutlined />}>
-                            列设置
+              列设置
             </Button>
           </Popover>
         )}

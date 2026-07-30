@@ -10,6 +10,7 @@ import {
   ArrowLeftOutlined, PlusOutlined, DeleteOutlined, KeyOutlined,
   CopyOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import {
   App, Card, Typography, Button, Space, Flex, Tag, Row, Col,
   Modal, Input, Select, Empty, Table, Result, Tooltip, Form,
@@ -26,7 +27,7 @@ const { TextArea } = Input;
 /** 格式化时间 */
 function fmtTime(t: string): string {
   if (!t) return '—';
-  return new Date(t).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16);
+  return dayjs(t).format('YYYY-MM-DD HH:mm');
 }
 
 interface KvEntry {

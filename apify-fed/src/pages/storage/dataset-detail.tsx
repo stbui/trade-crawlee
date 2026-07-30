@@ -1,9 +1,10 @@
 'use client';
 
 import { ArrowLeftOutlined, LeftOutlined, DownOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import {
   App, Button, Space, Flex, Typography, Segmented, Descriptions,
-  Table, Empty, Dropdown, Card, Tooltip, Result,
+  Table, Empty, Dropdown, Card, Tooltip, Result
 } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -28,11 +29,6 @@ function renderCellValue(v: unknown) {
     return <Text type="secondary" style={{ color: '#eaeaea' }}>—</Text>;
   const str = typeof v === 'object' ? JSON.stringify(v) : String(v);
   return <Tooltip title={str}><span>{str.slice(0, 150)}</span></Tooltip>;
-}
-
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return new Date(t).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16);
 }
 
 function fmtBytes(bytes: number): string {
@@ -147,20 +143,15 @@ export default function DatasetDetailPage() {
       key: '_rowNum',
       width: 48,
       render: (_: unknown, __: unknown, idx: number) => (
-        <RowNumText>{(page - 1) * PAGE_SIZE + idx + 1}</RowNumText>
+        <div>{(page - 1) * PAGE_SIZE + idx + 1}</div>
       ),
     },
     ...visibleFields.map(f => ({
       title: (
-        <>
-          <ColHeaderText>
-            {fieldLabels[f] || f.split('.').pop() || f}
-          </ColHeaderText>
-          <br />
-          <ColSubText>
-            {f}
-          </ColSubText>
-        </>
+        <div>
+          {fieldLabels[f] || f.split('.').pop() || f} <span style={{ fontSize: 12, color: '#999' }}>{f}</span>
+        </div>
+
       ),
       dataIndex: f,
       key: f,
@@ -235,7 +226,7 @@ export default function DatasetDetailPage() {
       label: f.label,
       onClick: () => handleExport(f.key),
     })),
-  [handleExport]);
+    [handleExport]);
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
   if (loading) return <PageLoader />;
@@ -265,13 +256,12 @@ export default function DatasetDetailPage() {
      渲染
      ================================================================ */
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
+    <div style={{ padding: '12px 24px' }}>
       {/* ===== Header ===== */}
-      <Flex justify="space-between" align="flex-start" style={{ marginBottom: '1.6rem' }}>
+      <Flex justify="space-between" align="flex-start" >
         <Space align="center" size="middle">
-
           <Button icon={<ArrowLeftOutlined />} type="text" onClick={() => navigate('/apify/storage')} />
-          <Typography.Title level={4} style={{ fontWeight: 650, margin: 0, color: '#171717' }}>{meta?.name || '未命名'}</Typography.Title>
+          <Typography.Title level={4} >{meta?.name || '未命名'}</Typography.Title>
         </Space>
 
         <Space>
@@ -294,14 +284,14 @@ export default function DatasetDetailPage() {
       </Flex>
 
       {/* ===== Subtitle ===== */}
-      <Space style={{ marginBottom: '1.6rem', color: '#919191' }}>
-        <Typography.Link href={`/api/datasets/${id}`} target="_blank" style={{ fontFamily: 'monospace' }}>#{id}</Typography.Link>
+      <Space>
+        <Typography.Link href={`/api/datasets/${id}`} target="_blank">#{id}</Typography.Link>
         <Text type="secondary">
           所有者 <Text strong style={{ color: '#171717' }}>{meta?.username || '当前用户'}</Text>
         </Text>
-        <DetailButton type="link" size="small" onClick={() => setShowDetails(v => !v)}>
-          详情<DownOutlined style={{ transform: showDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 4, fontSize: 10 }} />
-        </DetailButton>
+        <Button type="link" size="small" onClick={() => setShowDetails(v => !v)}>
+          详情<DownOutlined style={{ transform: showDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 4, }} />
+        </Button>
       </Space>
 
       {/* ===== 详情面板 ===== */}
@@ -316,8 +306,8 @@ export default function DatasetDetailPage() {
           <Descriptions.Item label="条目数">{(total || 0).toLocaleString()}</Descriptions.Item>
           <Descriptions.Item label="字段">{allFields.length}</Descriptions.Item>
           <Descriptions.Item label="大小">{fmtBytes((meta as any)?.stats?.storageBytes || 0)}</Descriptions.Item>
-          <Descriptions.Item label="创建时间">{fmtTime(meta?.createdAt || '')}</Descriptions.Item>
-          <Descriptions.Item label="修改时间">{fmtTime(meta?.updatedAt || '')}</Descriptions.Item>
+          <Descriptions.Item label="创建时间">{meta?.createdAt ? dayjs(meta.createdAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
+          <Descriptions.Item label="修改时间">{meta?.updatedAt ? dayjs(meta.updatedAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
           <Descriptions.Item label="数据集 ID">
             <Typography.Text code>{id}</Typography.Text>
           </Descriptions.Item>
@@ -393,13 +383,9 @@ export default function DatasetDetailPage() {
           size="small"
         />
       )}
-    </Card>
+    </div>
   );
 }
 
 // ── Styled components ──
-const RowNumText = styled.span`color:#919191;`;
-const ColHeaderText = styled.span`font-size:1.4rem;font-weight:600;color:rgb(31,33,35);`;
-const ColSubText = styled.span`font-size:1.1rem;line-height:1;color:#999;`;
-const DetailButton = styled(Button)`&& { padding: 0; height: auto; }`;
 const JsonPre = styled.pre`overflow:auto;margin:0;`;

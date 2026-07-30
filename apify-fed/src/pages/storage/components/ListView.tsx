@@ -103,7 +103,7 @@ export function ListView({
     {
       key: 'id',
       title: 'ID',
-      width: 180,
+      width: 380,
       render: (_, record) => renderId(record),
     },
     {
@@ -199,11 +199,6 @@ export function ListView({
 /* ================================================================
    工具函数
    ================================================================ */
-
-export function fmtDate(t: string): string {
-  if (!t) return '—';
-  return `${t.slice(0, 10)  } ${  t.length > 10 ? t.slice(11, 19) : ''}`;
-}
 
 export function fmtBytes(bytes: number): string {
   if (!bytes || bytes === 0) return '0 B';

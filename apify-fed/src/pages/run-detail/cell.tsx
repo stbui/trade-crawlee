@@ -1,6 +1,6 @@
 import { Typography, Image, Space, Tag } from 'antd';
 
-import { C, SvgCheck, SvgCross, SvgDots } from './icons';
+import { SvgCheck, SvgCross, SvgDots } from './icons';
 import { isImageUrl, isLinkUrl, isFileUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
 
 const { Text } = Typography;
@@ -16,8 +16,6 @@ function AttachmentList({ items }: { items: Record<string, unknown>[] }) {
           <Tag key={i} style={{ margin: 0, maxWidth: 200 }}>
             <Typography.Link
               href={url} target="_blank" rel="noopener noreferrer"
-              ellipsis={{ tooltip: name }}
-              style={{ fontSize: 12 }}
             >
               {name}
             </Typography.Link>
@@ -52,9 +50,9 @@ export function renderCell(value: unknown) {
   if (isFileUrl(value)) {
     return (
       <Typography.Link href={value as string} target="_blank" rel="noopener noreferrer"
-        style={{ wordBreak: 'break-all', fontSize: 12 }}
+        style={{ wordBreak: 'break-all', }}
       >
-        📎 {value as string}
+        {value as string}
       </Typography.Link>
     );
   }
@@ -62,23 +60,20 @@ export function renderCell(value: unknown) {
   if (isLinkUrl(value)) {
     const s = value as string;
     return (
-      <Text style={{ wordBreak: 'break-all' }}>
-        <Typography.Link href={s} target="_blank" rel="noopener noreferrer">{s}</Typography.Link>
-        <span style={{ marginLeft: 4 }}><SvgDots /></span>
-      </Text>
+      <Typography.Link href={s} target="_blank" rel="noopener noreferrer">{s}</Typography.Link>
     );
   }
 
   if (isTimestamp(value)) {
     return (
-      <Text style={{ fontVariantNumeric: 'tabular-nums' }} title={value as string}>
+      <Text title={value as string}>
         {(value as string).replace('T', ' ').replace('Z', ' UTC').slice(0, 19)}
       </Text>
     );
   }
 
   if (typeof value === 'number') {
-    return <Text style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', display: 'block' }}>{fmtNum(value)}</Text>;
+    return <Text style={{ textAlign: 'right', }}>{fmtNum(value)}</Text>;
   }
 
   if (typeof value === 'object') {
@@ -89,7 +84,7 @@ export function renderCell(value: unknown) {
         return <AttachmentList items={value as Record<string, unknown>[]} />;
       }
     }
-    return <Text type="secondary" style={{ fontSize: '1.2rem' }}>{JSON.stringify(value)}</Text>;
+    return <Text type="secondary">{JSON.stringify(value)}</Text>;
   }
 
   return <Text ellipsis={{ tooltip: value as string }}>{String(value)}</Text>;
