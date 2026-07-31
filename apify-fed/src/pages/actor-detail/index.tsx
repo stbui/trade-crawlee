@@ -382,7 +382,7 @@ function ActorTabsBar({
       </div>
 
       {/* 标签栏 */}
-      <div className="border-y border-neutral-200 bg-neutral-100 px-4">
+      <div className="border-y border-line bg-neutral-100 px-4">
         <Tabs
           activeKey={currentTab}
           onChange={(key) => onNavigate(`/apify/actors/${actorId}/${key}`)}

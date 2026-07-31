@@ -17,7 +17,7 @@ import { EmptyState, Page, StatCard , StatCardSkeleton } from '@/components';
 const { Text, Title, Paragraph } = Typography;
 
 const SmallLabel = ({ children }: { children?: React.ReactNode }) => (
-  <span className="text-xs text-neutral-500">{children}</span>
+  <span className="text-xs text-muted">{children}</span>
 );
 const OverviewValue = ({ children, style }: { children?: React.ReactNode; style?: React.CSSProperties }) => (
   <div className="text-sm font-semibold" style={style}>{children}</div>

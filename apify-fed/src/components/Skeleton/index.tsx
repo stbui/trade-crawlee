@@ -15,7 +15,7 @@ import { CARD_WRAP } from '../lib/styles';
 export function TableSkeleton({ rows = 8, columns = 5 }: { rows?: number; columns?: number }) {
   return (
     <div className={CARD_WRAP}>
-      <div className="border-b border-neutral-200 bg-neutral-100 px-6 py-4">
+      <div className="border-b border-line bg-neutral-100 px-6 py-4">
         <div className="flex gap-10">
           {Array.from({ length: columns }, (_, i) => (
             <div key={i} className="h-3 flex-1 rounded-sm bg-neutral-200" />
@@ -39,7 +39,7 @@ export function CardGridSkeleton({ cards = 4, cols = 3 }: { cards?: number; cols
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
       {Array.from({ length: cards }, (_, i) => (
-        <div key={i} className="rounded-lg border border-neutral-200 bg-white p-6">
+        <div key={i} className="rounded-lg border border-line bg-white p-6">
           <div className="mb-4 flex items-center gap-4">
             <div className="size-10 rounded-lg bg-neutral-100" />
             <div className="flex-1 space-y-2">
@@ -64,7 +64,7 @@ export function StatCardSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-5">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="rounded-lg border border-neutral-200 bg-white p-6">
+        <div key={i} className="rounded-lg border border-line bg-white p-6">
           <div className="mb-3 h-3.5 w-1/2 rounded-sm bg-neutral-100" />
           <div className="mb-2 h-7 w-1/3 rounded-sm bg-neutral-100" />
           <div className="h-3 w-2/3 rounded-sm bg-neutral-100" />
@@ -80,10 +80,10 @@ export function DetailSkeleton() {
   return (
     <div className="space-y-5">
       <Skeleton active title={{ width: 240 }} paragraph={{ rows: 1, width: '60%' }} />
-      <div className="rounded-lg border border-neutral-200 bg-white p-6">
+      <div className="rounded-lg border border-line bg-white p-6">
         <Skeleton active title={false} paragraph={{ rows: 4 }} />
       </div>
-      <div className="rounded-lg border border-neutral-200 bg-white p-6">
+      <div className="rounded-lg border border-line bg-white p-6">
         <Skeleton active title={false} paragraph={{ rows: 3 }} />
       </div>
     </div>
@@ -96,7 +96,7 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div className="space-y-3">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 rounded-lg border border-neutral-200 bg-white p-4">
+        <div key={i} className="flex items-center gap-4 rounded-lg border border-line bg-white p-4">
           <div className="size-9 rounded-full bg-neutral-100" />
           <div className="flex-1 space-y-2">
             <div className="h-3.5 w-1/3 rounded-sm bg-neutral-100" />

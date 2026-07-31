@@ -66,7 +66,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
       }
     >
       <div className="mb-5">
-        <div className="mb-1 text-xl text-neutral-500">格式</div>
+        <div className="mb-1 text-xl text-muted">格式</div>
         <Select
           value={format}
           onChange={setFormat}
@@ -82,7 +82,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         />
       </div>
       <div className="mb-5">
-        <div className="mb-1 text-xl text-neutral-500">范围</div>
+        <div className="mb-1 text-xl text-muted">范围</div>
         <Select
           value={scope}
           onChange={(v) => setScope(v)}
@@ -95,7 +95,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
       </div>
       {previewFields.length > 0 && (
         <div className="mb-5">
-          <div className="mb-1 text-xl text-neutral-500">Fields ({fields.length}/{previewFields.length} selected)</div>
+          <div className="mb-1 text-xl text-muted">Fields ({fields.length}/{previewFields.length} selected)</div>
           <div style={{ maxHeight: 200, overflowY: 'auto', border: `1px solid ${C.border}`, borderRadius: 6, padding: 8 }}>
             <Checkbox.Group value={fields} onChange={(v) => setFields(v as string[])} className="w-full">
               <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-1">
@@ -195,7 +195,7 @@ for item in dataset_items:
       footer={<Button onClick={onClose}>关闭</Button>}
     >
       <div className="mb-5">
-        <div className="mb-1 text-xl text-neutral-500">API 令牌</div>
+        <div className="mb-1 text-xl text-muted">API 令牌</div>
         <Input.Password value={token} onChange={(e) => setToken(e.target.value)} placeholder="YOUR_API_TOKEN" />
       </div>
       <div className="mb-5">
@@ -286,23 +286,23 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
         <div>
           <Alert
             type="success"
-            title={<>✓ Webhook 已创建 — ID: <code className="rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl">{savedId}</code></>}
+            title={<>✓ Webhook 已创建 — ID: <code className="inline-code">{savedId}</code></>}
             showIcon
             className="mb-3"
           />
           <Text type="secondary" className="text-sm">
-            当 Actor 运行完成时，平台会向 <code className="rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl">{url}</code> 发送 {events[0]} 事件。
+            当 Actor 运行完成时，平台会向 <code className="inline-code">{url}</code> 发送 {events[0]} 事件。
             可在 <Link onClick={() => onNavigate?.('/apify/actors/integrations')}>Integrations 列表</Link> 中查看。
           </Text>
         </div>
       ) : (
         <>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-neutral-500">URL</div>
+            <div className="mb-1 text-xl text-muted">URL</div>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-server.com/webhook" />
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-neutral-500">事件</div>
+            <div className="mb-1 text-xl text-muted">事件</div>
             <Checkbox.Group value={events} onChange={(v) => setEvents(v as string[])}>
               <Flex vertical gap={4}>
                 <Checkbox value="actor_run_succeeded">运行成功</Checkbox>
@@ -313,7 +313,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             </Checkbox.Group>
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-neutral-500">方法</div>
+            <div className="mb-1 text-xl text-muted">方法</div>
             <Select
               value={method}
               onChange={setMethod}
@@ -322,7 +322,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             />
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-neutral-500">Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</div>
+            <div className="mb-1 text-xl text-muted">Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</div>
             <Input.TextArea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} className="font-mono" />
           </div>
         </>

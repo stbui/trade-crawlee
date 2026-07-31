@@ -67,7 +67,7 @@ export function Page({
       {nav && <div className="shrink-0">{nav}</div>}
 
       {tabs && tabs.length > 0 && (
-        <div className="flex shrink-0 border-b border-neutral-200 px-8">
+        <div className="flex shrink-0 border-b border-line px-8">
           {tabs.map(t => (
             <button
               key={t.key}
@@ -77,7 +77,7 @@ export function Page({
                 'mb-[-1px] flex cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-5 py-3 text-xl transition-colors duration-100',
                 activeTab === t.key
                   ? 'border-primary font-semibold text-neutral-900'
-                  : 'border-transparent font-medium text-neutral-500 hover:text-neutral-900',
+                  : 'border-transparent font-medium text-muted hover:text-neutral-900',
               )}
             >
               {t.icon}

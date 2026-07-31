@@ -18,7 +18,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ children, icon, action, className }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center px-4 py-16 text-center text-neutral-500', className)}>
+    <div className={cn('flex flex-col items-center px-4 py-16 text-center text-muted', className)}>
       {icon && <div className="mb-4 text-4xl opacity-60">{icon}</div>}
       <div>{children}</div>
       {action && <div className="mt-5">{action}</div>}

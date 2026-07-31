@@ -121,7 +121,7 @@ export default function VersionsPage() {
     setDiffs(d.length ? d : [{ key: '配置', type: 'same', old: '', new: '无变化' }]);
   };
 
-  if (loading) return <ContentContainer><div className="p-16 text-center text-neutral-500">加载中…</div></ContentContainer>;
+  if (loading) return <ContentContainer><div className="p-16 text-center text-muted">加载中…</div></ContentContainer>;
 
   const maxVer = versions.length > 0 ? versions[0].version : 0;
 
@@ -130,7 +130,7 @@ export default function VersionsPage() {
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h2 className="m-0 text-2xl font-semibold text-neutral-900">版本历史</h2>
-          <p className="mt-1 text-lg text-neutral-500">每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</p>
+          <p className="mt-1 text-lg text-muted">每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</p>
         </div>
       </div>
 
@@ -142,7 +142,7 @@ export default function VersionsPage() {
             const isCurrent = v.version === maxVer && i === 0;
             return (
               <div key={v.id} className={cn(
-                "relative border-b border-neutral-200 py-4 before:absolute before:top-6 before:size-3 before:rounded-full before:border-2 before:border-white before:content-['']",
+                "relative border-b border-line py-4 before:absolute before:top-6 before:size-3 before:rounded-full before:border-2 before:border-white before:content-['']",
                 isCurrent
                   ? 'rounded-md bg-running-bg pl-10 before:bg-primary'
                   : 'pl-8 before:left-[-1.8rem] before:bg-neutral-500',
@@ -150,9 +150,9 @@ export default function VersionsPage() {
                 <div className="mb-1 flex items-center gap-3">
                   <span className="inline-flex items-center rounded-sm bg-primary px-3 py-0.5 text-lg font-semibold text-white">v{v.version}</span>
                   {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-0.5 text-lg font-medium text-success">当前</span>}
-                  <span className="text-lg text-neutral-500">{v.change_note}</span>
+                  <span className="text-lg text-muted">{v.change_note}</span>
                 </div>
-                <span className="text-lg text-neutral-500">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
+                <span className="text-lg text-muted">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
                 <div className="mt-2.5 flex gap-2.5">
                   <button onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
                     查看配置
@@ -165,7 +165,7 @@ export default function VersionsPage() {
                   </button>
                 </div>
                 {diffVer === v.version && diffs.length > 0 && (
-                  <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-neutral-200 bg-neutral-100 p-4">
+                  <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-line bg-neutral-100 p-4">
                     {diffs.map((d, di) => (
                       <div key={di} className={cn(
                         'm-0.5 whitespace-pre-wrap break-all rounded-sm px-2.5 py-0.5 font-mono text-lg',

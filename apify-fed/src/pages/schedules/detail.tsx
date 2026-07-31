@@ -148,7 +148,7 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
             <Text code>{action.actorId || action.actorTaskId}</Text>
           </Space>
         }>
-          <pre className="m-0 overflow-auto rounded-lg border border-neutral-200 bg-neutral-100 p-4 font-mono text-xs">
+          <pre className="m-0 overflow-auto rounded-lg border border-line bg-neutral-100 p-4 font-mono text-xs">
             {JSON.stringify(action.input, null, 2)}
           </pre>
         </Card>

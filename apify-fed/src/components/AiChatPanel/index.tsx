@@ -34,7 +34,7 @@ export const AiToggleBtn = ({
       'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-lg font-medium',
       $active
         ? 'border-primary bg-primary/5 text-primary'
-        : 'border-neutral-200 bg-neutral-100 text-neutral-900 hover:border-primary hover:text-primary',
+        : 'border-line bg-neutral-100 text-neutral-900 hover:border-primary hover:text-primary',
       className,
     )}
   >
@@ -99,11 +99,11 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
       className={cn(
         'flex shrink-0 flex-col overflow-hidden bg-white transition-[width] duration-200',
         fullWidth ? 'w-full' : open ? 'w-[380px]' : 'w-0',
-        open && !fullWidth && 'border-l border-neutral-200',
+        open && !fullWidth && 'border-l border-line',
       )}
     >
       <div className={cn('flex h-full flex-col', fullWidth ? 'w-full' : 'w-[380px]')}>
-        <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <Typography.Text strong className="text-base">AI 代码助手</Typography.Text>
           <div className="flex gap-1 items-center">
             {messages.length > 0 && (
@@ -168,7 +168,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
           )}
           <div ref={msgsEnd} />
         </div>
-        <div className="flex items-end gap-2.5 border-t border-neutral-200 px-5 py-3">
+        <div className="flex items-end gap-2.5 border-t border-line px-5 py-3">
           <Input.TextArea
             value={input}
             onChange={e => setInput(e.target.value)}

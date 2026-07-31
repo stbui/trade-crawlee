@@ -314,7 +314,7 @@ export function Output(props: OutputTabProps) {
 
     if (outFormat === 'json') {
       return fill(
-        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-100 p-6 font-mono text-xl leading-relaxed">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</pre>,
+        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-line bg-neutral-100 p-6 font-mono text-xl leading-relaxed">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</pre>,
       );
     }
 

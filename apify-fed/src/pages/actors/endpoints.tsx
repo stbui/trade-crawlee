@@ -123,18 +123,18 @@ export default function ActorEndpointsPage() {
         const bodyVal = bodies[ep.path] !== undefined ? bodies[ep.path] : (ep.defaultBody || '');
 
         return (
-          <div key={`${ep.method} ${ep.path}`} className="mb-3 cursor-pointer overflow-hidden rounded-lg border border-neutral-200 bg-white transition-[border-color] duration-100 hover:border-primary">
+          <div key={`${ep.method} ${ep.path}`} className="mb-3 cursor-pointer overflow-hidden rounded-lg border border-line bg-white transition-[border-color] duration-100 hover:border-primary">
             <div onClick={() => toggleExpand(ep.path)} className="flex items-center gap-4 px-5 py-4">
-              {isExpanded ? <DownOutlined className="text-base text-neutral-500" /> : <RightOutlined className="text-base text-neutral-500" />}
+              {isExpanded ? <DownOutlined className="text-base text-muted" /> : <RightOutlined className="text-base text-muted" />}
               <Tag className="m-0 min-w-14 shrink-0 border-0 text-center font-mono text-lg font-bold uppercase" style={{ color: '#fff', background: ep.method === 'GET' ? '#22b455' : ep.method === 'POST' ? '#246dff' : ep.method === 'PUT' ? '#d48806' : ep.method === 'DELETE' ? '#e03c31' : '#999' }}>{ep.method}</Tag>
               <code className="flex-1 font-mono text-xl text-neutral-900">{ep.path.replace(actorId || '', '{actorId}')}</code>
-              <span className="whitespace-nowrap text-lg text-neutral-500">{ep.description}</span>
+              <span className="whitespace-nowrap text-lg text-muted">{ep.description}</span>
             </div>
 
             {isExpanded && (
-              <div onClick={e => e.stopPropagation()} className="border-t border-neutral-200 bg-neutral-100 p-5">
+              <div onClick={e => e.stopPropagation()} className="border-t border-line bg-neutral-100 p-5">
                 <div className="mb-2.5 text-lg font-semibold text-neutral-900">请求 URL</div>
-                <code className="mb-4 block text-lg text-neutral-500">
+                <code className="mb-4 block text-lg text-muted">
                   {baseUrl}{ep.path}
                 </code>
 
@@ -145,7 +145,7 @@ export default function ActorEndpointsPage() {
                       value={bodyVal}
                       onChange={e => handleBodyChange(ep.path, e.target.value)}
                       spellCheck={false}
-                      className="w-full min-h-[120px] resize-y rounded-md border border-neutral-200 bg-[#1e1e1e] p-3 font-mono text-lg leading-normal text-[#d4d4d4] focus:border-primary focus:outline-none"
+                      className="w-full min-h-[120px] resize-y rounded-md border border-line bg-[#1e1e1e] p-3 font-mono text-lg leading-normal text-[#d4d4d4] focus:border-primary focus:outline-none"
                     />
                   </>
                 )}
@@ -155,7 +155,7 @@ export default function ActorEndpointsPage() {
                 </button>
 
                 {response && (
-                  <div className="mt-4 overflow-hidden rounded-md border border-neutral-200">
+                  <div className="mt-4 overflow-hidden rounded-md border border-line">
                     <div className={cn('flex items-center gap-2.5 px-3 py-2 font-mono text-lg', response.ok ? 'bg-success-bg' : 'bg-failed-bg')}>
                       <span>HTTP {response.status || 'ERR'}</span>
                       <span>{response.ok ? '✅' : '❌'}</span>

@@ -47,7 +47,7 @@ export function ActionMenu({ onViewDetail, onExport, onDelete }: ActionMenuProps
       <a
         role="button"
         tabIndex={0}
-        className="cursor-pointer px-2.5 py-0.5 text-xl text-neutral-500"
+        className="cursor-pointer px-2.5 py-0.5 text-xl text-muted"
         onClick={e => e.preventDefault()}
       >
         <EllipsisOutlined />

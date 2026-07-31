@@ -1,11 +1,12 @@
 'use client';
 
 import { useOne, useCustomMutation } from '@refinedev/core';
+import { Button } from 'antd';
 import { Suspense, useMemo } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 import { Page, StrokeIcon, ICONS } from '@/components';
 import { cn } from '@/components/lib/cn';
-import { BTN_SECONDARY, BTN_PRIMARY } from '@/components/lib/styles';
+
 import PageLoader from '@/components/page-loader';
 import type { Task } from '@/types';
 
@@ -37,13 +38,13 @@ export default function TaskDetailPage() {
       backTo="/apify/actors/tasks"
       description={(
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-5 text-xl text-neutral-500">
+          <div className="mb-3 flex flex-wrap items-center gap-5 text-xl text-muted">
             {actorId && <span>执行器：{actorId}</span>}
             {task?.lastRunStatus && <span>状态：{task.lastRunStatus}</span>}
             {task?.lastRunAt && <span>上次运行：{new Date(task.lastRunAt).toLocaleString('sv-SE').replace('T', ' ')}</span>}
             {task?.isPublic && <span>公开</span>}
           </div>
-          <p className="m-0 text-xl text-neutral-500">{task?.description || '暂无描述'}</p>
+          <p className="m-0 text-xl text-muted">{task?.description || '暂无描述'}</p>
         </>
       )}
       actions={(

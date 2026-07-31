@@ -113,14 +113,14 @@ function OverviewContent() {
                     <Tooltip key={d.date} title={`${d.date}: ${d.count} 次`}>
                       <div className="flex flex-1 flex-col items-center gap-1">
                         <div style={{ height: `${(d.count / maxVal) * 100}%`, minHeight: d.count > 0 ? 4 : 0, background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80' }} className="w-full rounded-t-sm transition-[height] duration-300" />
-                        <span className="text-[10px] text-neutral-500">{d.date.slice(5)}</span>
+                        <span className="text-[10px] text-muted">{d.date.slice(5)}</span>
                       </div>
                     </Tooltip>
                   ))}
                 </div>
                 <Flex justify="space-between" className="mt-2">
-                  <span className="text-[10px] text-neutral-500">{dailyRuns[0]?.date ?? ''}</span>
-                  <span className="text-[10px] text-neutral-500">{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</span>
+                  <span className="text-[10px] text-muted">{dailyRuns[0]?.date ?? ''}</span>
+                  <span className="text-[10px] text-muted">{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</span>
                 </Flex>
               </>
             )}
@@ -145,7 +145,7 @@ function OverviewContent() {
                         className="flex-1 m-0"
                       />
                       <span className="inline-block w-8 text-right text-sm font-semibold">{s.value}</span>
-                      <span className="inline-block w-12 text-right text-xs text-neutral-500">{s.pct}%</span>
+                      <span className="inline-block w-12 text-right text-xs text-muted">{s.pct}%</span>
                     </div>
                   </div>
                 ))}

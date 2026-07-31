@@ -8,6 +8,8 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
+import { Button } from 'antd';
+
 import { StrokeIcon, ICONS } from '../icons';
 import { cn } from '../lib/cn';
 
@@ -27,28 +29,28 @@ export function PageHeader({ title, description, actions, backTo, bordered, clas
   const navigate = useNavigate();
 
   return (
-    <div className={cn('px-8 py-7', bordered && 'border-b border-neutral-200', className)}>
+    <div className={cn('px-8 py-7', bordered && 'border-b border-line', className)}>
       <div className="flex flex-col items-start gap-5">
         <div className="flex w-full items-center justify-between">
           <div className="flex min-w-0 items-center gap-3">
             {backTo && (
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="middle"
                 onClick={() => navigate(backTo)}
-                className="flex cursor-pointer border-0 bg-transparent p-1.5 text-neutral-500 hover:text-neutral-900"
+                className="text-muted"
                 aria-label="返回"
-              >
-                <StrokeIcon d={ICONS.arrowLeft} size={20} />
-              </button>
+                icon={<StrokeIcon d={ICONS.arrowLeft} size={20} />}
+              />
             )}
-            <h1 className="m-0 truncate text-4xl leading-[44px] text-neutral-900">
+            <h1 className="page-title">
               {title}
             </h1>
           </div>
           {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
         </div>
         {description && (
-          <div className="text-xl font-medium leading-7 text-neutral-500">{description}</div>
+          <div className="text-xl font-medium leading-7 text-muted">{description}</div>
         )}
       </div>
     </div>

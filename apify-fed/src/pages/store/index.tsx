@@ -98,7 +98,7 @@ export default function StorePage() {
               placeholder="搜索执行器..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="h-9 w-[260px] rounded-lg border border-neutral-200 bg-neutral-100 pl-9 pr-3 text-xl outline-none placeholder:text-neutral-400 focus:border-primary focus:bg-white"
+              className="h-9 w-[260px] rounded-lg border border-line bg-neutral-100 pl-9 pr-3 text-xl outline-none placeholder:text-neutral-400 focus:border-primary focus:bg-white"
             />
           </div>
           {categories.map(c => (
@@ -109,14 +109,14 @@ export default function StorePage() {
                 'h-8 cursor-pointer whitespace-nowrap rounded-md border px-3.5 text-xl font-medium',
                 cat === c
                   ? 'border-primary bg-primary/5 text-primary'
-                  : 'border-neutral-200 bg-neutral-100 text-neutral-900 hover:border-primary',
+                  : 'border-line bg-neutral-100 text-neutral-900 hover:border-primary',
               )}
             >
               {CATEGORY_LABELS[c] || c}
             </button>
           ))}
         </div>
-        <select value={sort} onChange={e => setSort(e.target.value)} className="h-8 cursor-pointer rounded-md border border-neutral-200 bg-neutral-100 px-2 text-xl">
+        <select value={sort} onChange={e => setSort(e.target.value)} className="h-8 cursor-pointer rounded-md border border-line bg-neutral-100 px-2 text-xl">
           <option value="updated">最近更新</option>
           <option value="runs">最多运行</option>
           <option value="name">名称 A-Z</option>
@@ -126,29 +126,29 @@ export default function StorePage() {
     >
       <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
         {filtered.length === 0 ? (
-          <div className="col-span-full p-16 text-center text-xl text-neutral-500">
+          <div className="col-span-full p-16 text-center text-xl text-muted">
             {search ? '没有匹配的执行器' : '暂无可用执行器'}
           </div>
         ) : filtered.map(a => (
-          <div key={a.id} onClick={() => navigate(`/apify/actors/${a.id}`)} className="flex cursor-pointer flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-6 transition-all duration-150 hover:border-primary hover:shadow-[0_2px_8px_rgba(36,109,255,0.06)]">
+          <div key={a.id} onClick={() => navigate(`/apify/actors/${a.id}`)} className="flex cursor-pointer flex-col gap-3 rounded-xl border border-line bg-white p-6 transition-all duration-150 hover:border-primary hover:shadow-[0_2px_8px_rgba(36,109,255,0.06)]">
             <div className="flex items-start gap-4">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl text-3xl text-white" style={{ background: BADGE_COLORS[a.category] || '#999' }}>
                 {a.name?.charAt(0)?.toUpperCase() || '?'}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-2xl font-semibold">{a.name}</div>
-                <div className="text-lg text-neutral-500">{a.id?.slice(0, 16)}…</div>
+                <div className="text-lg text-muted">{a.id?.slice(0, 16)}…</div>
               </div>
             </div>
 
-            <p className="m-0 line-clamp-2 text-lg leading-normal text-neutral-500">{a.description || '暂无描述'}</p>
+            <p className="m-0 line-clamp-2 text-lg leading-normal text-muted">{a.description || '暂无描述'}</p>
 
-            <div className="mt-auto flex items-center justify-between border-t border-neutral-200 pt-3">
-              <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+            <div className="mt-auto flex items-center justify-between border-t border-line pt-3">
+              <div className="flex items-center gap-1.5 text-xs text-muted">
                 {a.totalRuns > 0 && <span>▶ {a.totalRuns} 次</span>}
                 <span>v{a.version || 1}</span>
               </div>
-              <span className="text-xs text-neutral-500">{a.sourceType || 'script'}</span>
+              <span className="text-xs text-muted">{a.sourceType || 'script'}</span>
             </div>
 
             <button

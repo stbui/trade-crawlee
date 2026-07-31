@@ -93,12 +93,12 @@ export default function ActorIssuesPage() {
 
   return (
     <ContentContainer>
-      <div className="mb-6 flex gap-1.5 border-b border-neutral-200">
+      <div className="mb-6 flex gap-1.5 border-b border-line">
         {(['open', 'resolved', 'closed'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={cn(
               'mb-[-1px] h-9 cursor-pointer border-0 border-b-2 bg-transparent px-4 text-xl hover:text-neutral-900',
-              tab === t ? 'border-primary font-semibold text-neutral-900' : 'border-transparent font-normal text-neutral-500',
+              tab === t ? 'border-primary font-semibold text-neutral-900' : 'border-transparent font-normal text-muted',
             )}
           >
             {t === 'open' ? 'Open' : t === 'resolved' ? 'Resolved' : 'Closed'} ({counts[t] || 0})
@@ -106,15 +106,15 @@ export default function ActorIssuesPage() {
         ))}
       </div>
 
-      <div className="mb-5 flex items-center justify-between">
-        <div className="text-xl text-neutral-500">
+      <div className="section-title">
+        <div className="text-xl text-muted">
           Actor: <code style={{ background: '#f5f5f5', padding: '0.1rem 0.4rem', borderRadius: 3 }}>{actorId}</code>
         </div>
         <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-xl font-medium text-white hover:bg-primary-hover">+ Report issue</button>
       </div>
 
       {issues.length === 0 ? (
-        <div className={CARD_WRAP}><div className="px-10 py-16 text-center text-xl text-neutral-500">暂无 {tab} 状态的 Issue</div></div>
+        <div className={CARD_WRAP}><div className="px-10 py-16 text-center text-xl text-muted">暂无 {tab} 状态的 Issue</div></div>
       ) : (
         <div className={CARD_WRAP}>
           <table className="w-full border-separate">
@@ -128,7 +128,7 @@ export default function ActorIssuesPage() {
                 <th className={TABLE_TH_LG}>操作</th>
               </tr>
             </thead>
-            <tbody className="[&_tr:hover]:bg-neutral-50 [&_tr:not(:first-child)_td]:border-t [&_tr:not(:first-child)_td]:border-neutral-200">
+            <tbody className="[&_tr:hover]:bg-neutral-50 [&_tr:not(:first-child)_td]:border-t [&_tr:not(:first-child)_td]:border-line">
               {issues.map((i) => {
                 const sm = STATUS_META[i.status] || STATUS_META.open;
                 const sev = SEVERITY_META[i.severity] || SEVERITY_META.medium;
@@ -154,7 +154,7 @@ export default function ActorIssuesPage() {
                     </td>
                     <td className="px-3.5 py-3.5 align-middle text-xl text-neutral-900 text-right first:pl-6 last:pr-6">
                       <Dropdown menu={{ items: menu, onClick: ({ key }) => handleAction(key, i) }} trigger={['click']}>
-                        <button className="inline-flex h-[26px] cursor-pointer items-center justify-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 text-lg font-medium text-neutral-900 hover:bg-neutral-200"><Dots /></button>
+                        <button className="inline-flex h-[26px] cursor-pointer items-center justify-center rounded-md border border-line bg-neutral-100 px-2.5 text-lg font-medium text-neutral-900 hover:bg-neutral-200"><Dots /></button>
                       </Dropdown>
                     </td>
                   </tr>
@@ -177,11 +177,11 @@ export default function ActorIssuesPage() {
       >
         <div className="grid gap-5 pt-2">
           <div>
-            <label className="block mb-1 font-medium text-sm">标题 *</label>
+            <label className="form-label">标题 *</label>
             <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="描述问题..." />
           </div>
           <div>
-            <label className="block mb-1 font-medium text-sm">严重程度</label>
+            <label className="form-label">严重程度</label>
             <Select value={newSeverity} onChange={setNewSeverity} className="w-full"
               options={[
                 { value: 'critical', label: '严重' },
@@ -191,7 +191,7 @@ export default function ActorIssuesPage() {
               ]} />
           </div>
           <div>
-            <label className="block mb-1 font-medium text-sm">详细描述</label>
+            <label className="form-label">详细描述</label>
             <Input.TextArea value={newDesc} onChange={e => setNewDesc(e.target.value)} rows={4} placeholder="补充细节..." />
           </div>
         </div>

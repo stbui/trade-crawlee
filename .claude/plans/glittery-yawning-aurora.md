@@ -1,52 +1,44 @@
-# 统一字体 / 间距 / 颜色（设计 Token 终扫）
+# 自定义 button → antd Button 改写
 
 ## Context
 
-10 轮迭代后体系已建立（Tailwind 刻度 + @theme token + 共享常量）。用户要求最终统一：消除剩余 ad-hoc 字号/间距/颜色值。注意：ContentContainer 的 `max-w-[1200px]` 已被移除（用户主动修改，页面回归全宽）。
+用户选中 apify-layout 的自定义 button，要求 antd 改写。盘点完成：45 个自定义 `<button>`，**21 个可改写为 antd Button**（获得 hover/active/disabled/loading 完整交互），**24 个保留**（underline-tab / pill-tab 需要自定义 active 态、菜单行、搜索条）。
 
-## 探索数据（自查确认）
+antd v6 Button：`type: default|primary|dashed|link|text`、`size: small(24)/middle(32)/large(40)`、`icon`、`iconPlacement`、`shape`、`className` 透传 ✓。
 
-**字体残留**：`fontSize: '1.25rem'` ×9、`'1.125rem'` ×4、`'1rem'` ×2 → text-xl/text-lg/text-base；`text-[10px]` ×7 保留（无标准档）；`text-[11px]` ×1 → text-xs
+## 映射规则
 
-**间距残留**：`mb-[1.2rem]` ×11 → mb-5、`mb-[1.6rem]` ×10 → mb-6、`mb-[0.8rem]` ×4 → mb-3、`mt-[2.4rem] mb-[0.4rem]`、`p-[9px]`、`gap-[0.4px]`、`mx-[2.4rem]` 等零星
+| 原形态 | antd Button |
+|---|---|
+| ghost-icon（size-8 透明 + hover bg） | `<Button type="text" size="middle" icon={...} />` |
+| primary 实心 | `<Button type="primary" size="middle" icon={...} />` |
+| bordered 浅灰（BTN_SECONDARY） | `<Button type="default" size="middle" iconPlacement="end">` |
+| 小尺寸（26-28px） | `size="small"` |
+| 无样式按钮（versions） | `<Button size="middle">`（default） |
+| 深色底 Copy（modals） | `type="text" size="small"` + className 深色覆盖 |
 
-**颜色残留（hex 计数）**：#999 ×36→neutral-500、#246dff ×20→primary、#22b455 ×18→success、#e03c31 ×15→danger、#6d7178 ×10→neutral-500、#171717 ×10→neutral-900、#d48806 ×9→pending、#f5f5f5 ×8→neutral-100、#d4d4d4/#1e1e1e 保留（代码色）、#f0f0f0 ×6→chip、#e6e8ea ×6→neutral-200、#fff0f0 ×5→failed-bg、#666 ×5→neutral-500、#fff2f0 ×3→failed-bg（漂移）、#e03e3e ×3→failed（漂移）、#919191 ×3→neutral-500、#e8e8e8 ×3→hover、#f6f8fa/#1f2328（GitHub 页）
+**保留自定义（24）**：下划线 tab（Page/issues/dashboard RunsTabs）、pill 切换（monitoring/information/reviews/store/AiToggleBtn）、菜单行（apify-layout 用户下拉）、搜索条、TOC 导航。这些的 active 态需 Segmented/Tabs 或保留原生。
 
-**状态色漂移**：#e6ffed/#22b455 vs STATUS_DISPLAY #e6f7e6/#1a7d1a vs issues #fff2f0/#e03e3e — 多处不一致
+## 改写清单（21 处）
 
-## 方案（映射规则）
+1. **apify-layout**（用户选中）：折叠 :151、搜索 :166、通知 :187（红点保留在 children）、展开 :238 → `type="text" size="middle" icon`；头像 :250 保留（圆钮复合）
+2. **PageHeader** :35 返回箭头 → text Button
+3. **dashboard** :65 → default、:93/:96/:106/:109 → text icon
+4. **task-detail** :51 → primary、:59 → default
+5. **issues** :113 → primary、:157 → default small
+6. **endpoints** :153 → primary（h-9 覆盖）
+7. **reviews** :102 → primary、:122 → default small
+8. **store** :154 → primary block
+9. **Pagination** :54 → default small、:64/:76 → text small icon、:73 省略号 → 保留 span
+10. **run-detail/modals** :208 → text small + 深色覆盖
+11. **versions** :157/:160/:163 → default middle
 
-### 1. 统一字体
-| 残留 | 替换 | 数量 |
-|---|---|---|
-| `fontSize: '1.25rem'` | `text-xl` | 9 |
-| `fontSize: '1.125rem'` | `text-lg` | 4 |
-| `fontSize: '1rem'` | `text-base` | 2 |
-| `text-[11px]` | `text-xs` | 1 |
-| `text-[10px]` | 保留（无标准档） | 7 |
+## 清理
 
-### 2. 统一间距
-| 残留 | 替换 | 数量 |
-|---|---|---|
-| `mb-[1.2rem]` | `mb-5` | 11 |
-| `mb-[1.6rem]` | `mb-6` | 10 |
-| `mb-[0.8rem]` | `mb-3` | 4 |
-| `mt-[2.4rem] mb-[0.4rem]` | `mt-10 mb-1` | 2 |
-| `mx-[2.4rem] mb-[1.2rem]` | `mx-10 mb-5` | 1 |
-| `gap-[1.2rem] pt-[0.8rem]` | `gap-5 pt-3` | 1 |
-| `gap-[0.4px]` / `p-[9px]` / `mt-[0.2rem]` / `mb-[0.4rem]` | `gap-px` / `p-2.5` / `mt-0.5` / `mb-1` | 零星 |
-
-### 3. 统一颜色（核心：状态色全站一致）
-- **状态色 map 统一到 @theme 色值**（issues/integrations/runs/store 的 hex map 与 STATUS_DISPLAY 全部对齐）：
-  - succeeded: `#e6ffed`/`#22b455`（= @theme success-bg/success，替换漂移的 #e6f7e6/#1a7d1a）
-  - failed: `#fff0f0`/`#e03c31`（替换 #fff2f0/#e03e3e 漂移）
-  - running: `#e6f4ff`/`#246dff`；pending: `#fffbe6`/`#d48806`；aborted: `#f5f5f5`/`#999`
-- **className 硬编码 hex** → neutral/token：#6d7178→neutral-500、#f6f8fa→neutral-50、#1f2328→neutral-900、#e8e8e8→neutral-200、bg-[#f0f5ff]→bg-primary/5
-- 内联 style `color:'#999'` 等 → 保留（动态）或 text-neutral-500
-- 深色代码块 #1e1e1e/#d4d4d4 保留（代码语义色）
-
-### 4. 未用 @theme token 清理（agent 确认后删 --color-danger 等）
+- `lib/styles.ts` 的 `BTN_GHOST/BTN_SECONDARY/BTN_PRIMARY` 全部改写后无使用者 → 删除常量
+- globals.css `.btn/.btn-primary/.btn-secondary/.btn-ghost` 组件类无人使用 → 删除（保留 .card/.th/.td 等）
 
 ## 验证
+
 1. tsc 0；build
-2. Playwright 抽查 10 页面无回归
+2. Playwright：侧栏（折叠/搜索/通知/展开）、dashboard、Pagination、versions、store 回归，零 console

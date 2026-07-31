@@ -17,8 +17,8 @@ const TONE_CLASS: Record<StatusTone, string> = {
   failed: 'bg-failed-bg text-failed',
   running: 'bg-running-bg text-running',
   pending: 'bg-pending-bg text-pending',
-  aborted: 'bg-neutral-100 text-neutral-500',
-  neutral: 'bg-chip text-neutral-500',
+  aborted: 'bg-neutral-100 text-muted',
+  neutral: 'bg-chip text-muted',
 };
 
 interface StatusChipProps {

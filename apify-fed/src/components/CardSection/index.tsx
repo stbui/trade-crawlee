@@ -21,11 +21,11 @@ interface CardSectionProps {
 
 export function CardSection({ title, actions, size = '2xl', className, children }: CardSectionProps) {
   return (
-    <div className={cn('overflow-hidden rounded-lg border border-neutral-200 bg-white transition-shadow duration-200 hover:shadow-[0_2px_12px_rgba(0,0,0,0.06)]', className)}>
+    <div className={cn('card transition-shadow duration-200 hover:shadow-[0_2px_12px_rgba(0,0,0,0.06)]', className)}>
       {(title || actions) && (
         <div
           className={cn(
-            'flex items-center justify-between border-b border-neutral-200 px-6 py-5 font-medium',
+            'flex items-center justify-between border-b border-line px-6 py-5 font-medium',
             size === '2xl' ? 'text-2xl' : 'text-xl',
           )}
         >

@@ -50,7 +50,7 @@ export default function ActorInformationPage() {
     return (
       <div className="flex gap-10">
         <nav className="sticky top-6 max-h-[calc(100vh-200px)] w-[200px] shrink-0 self-start overflow-y-auto">
-          <div className="mb-2.5 text-lg font-semibold uppercase tracking-[0.5px] text-neutral-500">
+          <div className="mb-2.5 text-lg font-semibold uppercase tracking-[0.5px] text-muted">
             目录
           </div>
           {toc.length > 0 ? (
@@ -66,7 +66,7 @@ export default function ActorInformationPage() {
               ))}
             </div>
           ) : (
-            <div className="text-lg text-neutral-500">无目录</div>
+            <div className="text-lg text-muted">无目录</div>
           )}
         </nav>
         <div className="markdown-body min-w-0 flex-1" dangerouslySetInnerHTML={{ __html: html }} />
@@ -78,7 +78,7 @@ export default function ActorInformationPage() {
   const renderChangelog = () => {
     if (versionsLoading) return <DetailSkeleton />;
     if (versions.length === 0) return (
-      <div className="p-12 text-center text-xl text-neutral-500">
+      <div className="p-12 text-center text-xl text-muted">
         暂无版本历史记录
       </div>
     );
@@ -92,9 +92,9 @@ export default function ActorInformationPage() {
             inputFields = Object.keys(schema?.properties ?? {});
           } catch { /* 忽略解析失败 */ }
           return (
-            <div key={v.id || i} className="mb-5 rounded-lg border border-neutral-200 bg-white p-6">
+            <div key={v.id || i} className="mb-5 rounded-lg border border-line bg-white p-6">
               <div className="mb-1 text-xl font-semibold text-neutral-900">v{v.version}</div>
-              <div className="mb-2 text-lg text-neutral-500">
+              <div className="mb-2 text-lg text-muted">
                 {v.created_at ? new Date(v.created_at).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : ''}
                 {v.change_note ? ` · ${v.change_note}` : ''}
               </div>
@@ -115,7 +115,7 @@ export default function ActorInformationPage() {
     const schema = actor.inputSchema as Record<string, any> | undefined;
     const props = schema?.properties;
     if (!props || Object.keys(props).length === 0) return (
-      <div className="p-12 text-center text-xl text-neutral-500">
+      <div className="p-12 text-center text-xl text-muted">
         暂未配置输入 Schema
       </div>
     );
@@ -144,7 +144,7 @@ export default function ActorInformationPage() {
           </tbody>
         </table>
         {schema.description && (
-          <p className="mt-5 text-xl text-neutral-500">{schema.description}</p>
+          <p className="mt-5 text-xl text-muted">{schema.description}</p>
         )}
       </div>
     );
@@ -155,13 +155,13 @@ export default function ActorInformationPage() {
     const schema = actor.outputSchema as Record<string, any> | undefined;
     const outputProps = schema?.properties;
     if (!outputProps || Object.keys(outputProps).length === 0) return (
-      <div className="p-12 text-center text-xl text-neutral-500">
+      <div className="p-12 text-center text-xl text-muted">
         暂未配置输出说明
       </div>
     );
     return (
       <div>
-        <p className="mb-5 text-xl text-neutral-500">
+        <p className="mb-5 text-xl text-muted">
           此 Actor 的输出字段定义：
         </p>
         <table className="w-full border-collapse text-sm">
@@ -187,19 +187,19 @@ export default function ActorInformationPage() {
   };
 
   return (
-    <div className="max-w-[1200px]">
+    <div>
       <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-3 text-xl text-neutral-500">
+        <div className="flex items-center gap-3 text-xl text-muted">
           <span>构建版本：</span>
-          <select defaultValue="latest" className="h-[30px] rounded-md border border-neutral-200 px-3 font-sans text-xl">
+          <select defaultValue="latest" className="h-[30px] rounded-md border border-line px-3 font-sans text-xl">
             <option>v{actor.version || 1} / latest</option>
           </select>
         </div>
         <div className="flex gap-1.5">
-          <button className={cn(switchBtnCls, tab === 'readme' ? 'border-neutral-200 bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-neutral-500')} onClick={() => setTab('readme')}>说明</button>
-          <button className={cn(switchBtnCls, tab === 'changelog' ? 'border-neutral-200 bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-neutral-500')} onClick={() => setTab('changelog')}>变更日志</button>
-          <button className={cn(switchBtnCls, tab === 'input' ? 'border-neutral-200 bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-neutral-500')} onClick={() => setTab('input')}>输入</button>
-          <button className={cn(switchBtnCls, tab === 'output' ? 'border-neutral-200 bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-neutral-500')} onClick={() => setTab('output')}>输出</button>
+          <button className={cn(switchBtnCls, tab === 'readme' ? 'border-line bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-muted')} onClick={() => setTab('readme')}>说明</button>
+          <button className={cn(switchBtnCls, tab === 'changelog' ? 'border-line bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-muted')} onClick={() => setTab('changelog')}>变更日志</button>
+          <button className={cn(switchBtnCls, tab === 'input' ? 'border-line bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-muted')} onClick={() => setTab('input')}>输入</button>
+          <button className={cn(switchBtnCls, tab === 'output' ? 'border-line bg-white text-neutral-900' : 'border-transparent bg-neutral-100 text-muted')} onClick={() => setTab('output')}>输出</button>
         </div>
       </div>
 

@@ -163,7 +163,7 @@ export default function ActorRunsPage() {
       key: 'runNumber',
       width: 60,
       sorter: (a: Run, b: Run) => a.runNumber - b.runNumber,
-      render: (v: number) => <span className="text-neutral-500 font-mono">{v}</span>,
+      render: (v: number) => <span className="text-muted font-mono">{v}</span>,
     },
     {
       title: '状态',
@@ -173,7 +173,7 @@ export default function ActorRunsPage() {
         const sc = STATUS_CONF[r.status] || STATUS_CONF.pending;
         return <>
           <StatusChip label={sc.label} bg={sc.bg} color={sc.fg} />
-          {r.statusMessage && <div className="text-lg text-neutral-500 mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
+          {r.statusMessage && <div className="text-lg text-muted mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
         </>;
       },
     },
@@ -191,42 +191,42 @@ export default function ActorRunsPage() {
       align: 'right' as const,
       render: (_: unknown, r: Run) =>
         r.usageUsd != null && r.usageUsd > 0
-          ? <span className="text-neutral-500">${r.usageUsd.toFixed(3)}</span>
-          : <span className="text-neutral-500">—</span>,
+          ? <span className="text-muted">${r.usageUsd.toFixed(3)}</span>
+          : <span className="text-muted">—</span>,
     },
     {
       title: '开始时间',
       dataIndex: 'startedAt',
       key: 'startedAt',
       sorter: (a: Run, b: Run) => new Date(a.startedAt || 0).getTime() - new Date(b.startedAt || 0).getTime(),
-      render: (v: string) => <span className="text-neutral-500 text-lg">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-muted text-lg">{fmtDate(v)}</span>,
     },
     {
       title: '结束时间',
       key: 'finishedAt',
-      render: (_: unknown, r: Run) => <span className="text-neutral-500 text-lg">{fmtDate(r.finishedAt)}</span>,
+      render: (_: unknown, r: Run) => <span className="text-muted text-lg">{fmtDate(r.finishedAt)}</span>,
     },
     {
       title: '耗时',
       dataIndex: 'durationMs',
       key: 'durationMs',
       sorter: (a: Run, b: Run) => (a.durationMs || 0) - (b.durationMs || 0),
-      render: (v: number) => <span className="text-neutral-500">{fmtDuration(v)}</span>,
+      render: (v: number) => <span className="text-muted">{fmtDuration(v)}</span>,
     },
     {
       title: '构建',
       key: 'build',
-      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.buildNumber || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-muted">{r.buildNumber || '-'}</span>,
     },
     {
       title: '来源',
       key: 'origin',
-      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.origin || r.triggerType || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-muted">{r.origin || r.triggerType || '-'}</span>,
     },
     {
       title: '内存',
       key: 'memory',
-      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-muted">{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
     },
     {
       title: '操作',

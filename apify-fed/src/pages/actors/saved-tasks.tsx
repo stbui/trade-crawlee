@@ -123,7 +123,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.lastRunAt || 0).getTime() - new Date(b.lastRunAt || 0).getTime(),
-      render: (v: string) => <span className="text-lg text-neutral-500">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-lg text-muted">{fmtDate(v)}</span>,
     },
     {
       title: '创建时间',
@@ -132,7 +132,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
-      render: (v: string) => <span className="text-lg text-neutral-500">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-lg text-muted">{fmtDate(v)}</span>,
     },
     {
       title: '操作',

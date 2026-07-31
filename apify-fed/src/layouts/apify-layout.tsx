@@ -15,6 +15,7 @@
  */
 
 import { QuestionCircleOutlined, LogoutOutlined, SettingOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import { Suspense, useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
@@ -133,10 +134,10 @@ export default function ApifyLayout() {
 
   return (
     <RefineProvider>
-      <div className="flex h-screen w-full min-w-0 bg-white font-sans text-sm leading-5 text-neutral-900">
+      <div className="layout-shell text-sm leading-5">
         <aside
           className={cn(
-            'flex flex-col overflow-hidden border-r border-neutral-200 bg-white transition-[width] duration-200',
+            'flex flex-col overflow-hidden border-r border-line bg-white transition-[width] duration-200',
             isCollapsed ? 'w-16' : 'w-60',
           )}
         >
@@ -148,14 +149,14 @@ export default function ApifyLayout() {
             {!isCollapsed && (
               <>
                 <span className="text-sm font-semibold tracking-tight">Apify</span>
-                <button
-                  type="button"
+                <Button
+                  type="text"
+                  size="middle"
                   title="折叠侧栏"
                   onClick={() => setCollapsed(v => !v)}
-                  className="ml-auto flex size-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-base text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700"
-                >
-                  <StrokeIcon d={ICONS.collapse} />
-                </button>
+                  className="ml-auto text-muted"
+                  icon={<StrokeIcon d={ICONS.collapse} />}
+                />
               </>
             )}
           </div>
@@ -163,39 +164,37 @@ export default function ApifyLayout() {
           {/* ── 搜索 + 通知 ── */}
           <div className={cn('flex shrink-0 items-center gap-1 px-3 pb-1', isCollapsed && 'flex-col gap-1.5 px-0 pb-2')}>
             {isCollapsed ? (
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="middle"
                 title="搜索"
-                className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-              >
-                <StrokeIcon d={ICONS.search} />
-              </button>
+                className="text-muted"
+                icon={<StrokeIcon d={ICONS.search} />}
+              />
             ) : (
               <button
                 type="button"
-                className="flex h-8 flex-1 cursor-pointer items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-500 transition-colors hover:border-neutral-300"
+                className="flex h-8 flex-1 cursor-pointer items-center justify-between rounded-lg border border-line bg-neutral-50 px-2.5 text-sm text-muted transition-colors hover:border-neutral-300"
               >
                 <span className="flex items-center gap-2">
                   <StrokeIcon d={ICONS.search} size={14} />
                   <span>搜索...</span>
                 </span>
-                <span className="flex items-center gap-0.5 rounded-sm border border-neutral-200 bg-white px-1.5 py-px text-[10px] text-neutral-500">
+                <span className="flex items-center gap-0.5 rounded-sm border border-line bg-white px-1.5 py-px text-[10px] text-muted">
                   <StrokeIcon d={ICONS.cmd} size={11} />K
                 </span>
               </button>
             )}
-            <button
-              type="button"
+            <Button
+              type="text"
+              size="middle"
               aria-label="通知"
               title="通知"
-              className={cn(
-                'relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900',
-                isCollapsed && 'mt-1',
-              )}
+              className={cn('relative shrink-0 text-muted', isCollapsed && 'mt-1')}
+              icon={<StrokeIcon d={ICONS.bell} />}
             >
-              <StrokeIcon d={ICONS.bell} />
               <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-failed" />
-            </button>
+            </Button>
           </div>
 
           {/* ── 主导航 ── */}
@@ -235,17 +234,17 @@ export default function ApifyLayout() {
           {/* ── 底部用户区 ── */}
           {isCollapsed && (
             <div className="flex justify-center py-1">
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="middle"
                 title="展开侧栏"
                 onClick={() => setCollapsed(false)}
-                className="flex size-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-              >
-                <StrokeIcon d={ICONS.panel} />
-              </button>
+                className="text-muted"
+                icon={<StrokeIcon d={ICONS.panel} />}
+              />
             </div>
           )}
-          <div className="shrink-0 border-t border-neutral-200 p-3">
+          <div className="shrink-0 border-t border-line p-3">
             {isCollapsed ? (
               <button
                 type="button"
@@ -267,13 +266,13 @@ export default function ApifyLayout() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-neutral-900">{user?.username || '未登录'}</span>
-                    <span className="block text-xs text-neutral-500">{user?.role === 'admin' ? 'Admin' : 'Personal'}</span>
+                    <span className="block text-xs text-muted">{user?.role === 'admin' ? 'Admin' : 'Personal'}</span>
                   </span>
                   <StrokeIcon d={ICONS.chevronDown} size={12} />
                 </button>
                 {userMenuOpen && (
-                  <div className="absolute bottom-full left-0 right-0 z-50 mb-1 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)]">
-                    <div className="border-b border-neutral-100 px-3 py-2 text-xs text-neutral-500">
+                  <div className="absolute bottom-full left-0 right-0 z-50 mb-1 overflow-hidden rounded-lg border border-line bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)]">
+                    <div className="border-b border-neutral-100 px-3 py-2 text-xs text-muted">
                       {user?.email}
                     </div>
                     <button
@@ -297,7 +296,7 @@ export default function ApifyLayout() {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-y-auto bg-white">
+        <main className="main">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>

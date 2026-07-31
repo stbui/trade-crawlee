@@ -68,7 +68,7 @@ export default function ActorReviewsPage() {
 
       {/* 评分分布 */}
       <h3 className="mb-5 mt-0 text-2xl font-semibold text-neutral-900">评分分布</h3>
-      <div className="mb-10 rounded-lg border border-neutral-200 bg-white p-6">
+      <div className="mb-10 rounded-lg border border-line bg-white p-6">
         {distribution.length === 0 ? (
           <EmptyState className="py-4">暂无评价数据</EmptyState>
         ) : (
@@ -80,7 +80,7 @@ export default function ActorReviewsPage() {
               <div key={stars} className="mb-2.5 flex items-center gap-3 last:mb-0">
                 <div className="flex w-8 items-center gap-0.5 text-lg text-neutral-900"><span className="font-semibold">{stars}</span> ★</div>
                 <div className="h-2 flex-1 overflow-hidden rounded-sm bg-neutral-100"><div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} /></div>
-                <div className="w-[60px] text-right text-lg text-neutral-500">{count} ({pct.toFixed(1)}%)</div>
+                <div className="w-[60px] text-right text-lg text-muted">{count} ({pct.toFixed(1)}%)</div>
               </div>
             );
           })
@@ -92,7 +92,7 @@ export default function ActorReviewsPage() {
         <div className="flex gap-2 flex-wrap">
           {(['all', '5', '4', '3', '2', '1'] as const).map(t => (
             <button key={t} onClick={() => setTab(t)} className={cn(
-                'cursor-pointer rounded-md border border-neutral-200 px-3 py-1 text-xl',
+                'cursor-pointer rounded-md border border-line px-3 py-1 text-xl',
                 tab === t ? 'bg-primary text-white' : 'bg-white text-neutral-900 hover:opacity-85',
               )}>
               {t === 'all' ? '全部' : `${t} 星`}
@@ -104,10 +104,10 @@ export default function ActorReviewsPage() {
 
       {/* 评论列表 */}
       {filteredReviews.length === 0 ? (
-        <div className="mb-10 rounded-lg border border-neutral-200 bg-white p-6"><EmptyState className="py-8">暂无评价</EmptyState></div>
+        <div className="mb-10 rounded-lg border border-line bg-white p-6"><EmptyState className="py-8">暂无评价</EmptyState></div>
       ) : (
         filteredReviews.map((r: any) => (
-          <div key={r.id} className="mb-5 rounded-lg border border-neutral-200 bg-white p-6">
+          <div key={r.id} className="mb-5 rounded-lg border border-line bg-white p-6">
             <div className="mb-3 flex items-start justify-between">
               <div>
                 <div className="text-xl font-semibold text-neutral-900">{r.author}</div>
@@ -115,11 +115,11 @@ export default function ActorReviewsPage() {
                   <Rate disabled value={r.rating} className="text-sm" />
                 </div>
               </div>
-              <div className="text-lg text-neutral-500">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('sv-SE') : '-'}</div>
+              <div className="text-lg text-muted">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('sv-SE') : '-'}</div>
             </div>
             <p className="mt-3 text-xl leading-normal text-[#333]">{r.text || '(无评论内容)'}</p>
             <div className="mt-3">
-              <button className="cursor-pointer rounded-md border border-neutral-200 bg-transparent px-3 py-1 text-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900">👍 有帮助 ({r.helpfulCount || 0})</button>
+              <button className="cursor-pointer rounded-md border border-line bg-transparent px-3 py-1 text-lg text-muted hover:bg-neutral-100 hover:text-neutral-900">👍 有帮助 ({r.helpfulCount || 0})</button>
             </div>
           </div>
         ))

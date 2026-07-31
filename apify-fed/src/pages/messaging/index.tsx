@@ -81,9 +81,9 @@ export default function MessagingPage() {
           <EmptyState className="text-2xl">暂无消息</EmptyState>
         ) : (
           filtered.map(m => (
-            <div key={m.id} className={cn('mb-4 flex cursor-pointer gap-5 rounded-lg border border-neutral-200 p-5 transition-[border-color] duration-100 hover:border-primary', m.read || readIds.has(m.id) ? 'bg-white opacity-70' : 'bg-running-bg opacity-100')}
+            <div key={m.id} className={cn('mb-4 flex cursor-pointer gap-5 rounded-lg border border-line p-5 transition-[border-color] duration-100 hover:border-primary', m.read || readIds.has(m.id) ? 'bg-white opacity-70' : 'bg-running-bg opacity-100')}
               onClick={() => setReadIds(p => { const n = new Set(p); if (n.has(m.id)) { n.delete(m.id); } else { n.add(m.id); } return n; })}>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-neutral-500">{typeIcon[m.type] || '📌'}</div>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-muted">{typeIcon[m.type] || '📌'}</div>
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex items-center gap-2.5 text-2xl font-semibold">
                   {m.title}
@@ -95,7 +95,7 @@ export default function MessagingPage() {
                     </Tag>
                   )}
                 </div>
-                <p className="m-0 text-lg leading-normal text-neutral-500">{m.description}</p>
+                <p className="m-0 text-lg leading-normal text-muted">{m.description}</p>
               </div>
               <div className="whitespace-nowrap text-right text-lg text-neutral-400">{m.time}</div>
             </div>
