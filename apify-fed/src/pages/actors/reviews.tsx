@@ -5,52 +5,15 @@
  */
 
 import { useCustom, useCreate } from '@refinedev/core';
-import { Modal, Input, Rate, message as antMsg } from 'antd';
+import { App, Modal, Input, Rate } from 'antd';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
+import { EmptyState, StatCard , StatCardSkeleton } from '@/components';
+import { cn } from '@/components/lib/cn';
 import PageLoader from '@/components/page-loader';
 
-const theme = THEME;
-
-const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 2.4rem;`;
-const StatCard = styled.div`background: ${theme.bg}; border: 1px solid ${theme.border}; border-radius: 8px; padding: 1.6rem; text-align: center;`;
-const StatValue = styled.div`font-size: 2.4rem; font-weight: 650; color: ${theme.primary}; margin-bottom: 0.4rem; line-height: 1.2;`;
-const StatLabel = styled.div`font-size: 1.2rem; color: ${theme.textMuted};`;
-
-const SectionTitle = styled.h3`font-size: 1.6rem; font-weight: 600; color: ${theme.text}; margin: 0 0 1.2rem;`;
-const DistCard = styled.div`background: ${theme.bg}; border: 1px solid ${theme.border}; border-radius: 8px; padding: 1.6rem; margin-bottom: 2.4rem;`;
-const DistRow = styled.div`display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.6rem; &:last-child { margin-bottom: 0; }`;
-const DistLabel = styled.div`width: 32px; font-size: 1.2rem; color: ${theme.text}; display: flex; align-items: center; gap: 0.2rem;`;
-const DistBarWrap = styled.div`flex: 1; height: 8px; background: ${theme.bgMuted}; border-radius: 4px; overflow: hidden;`;
-const DistBar = styled.div<{ $pct: number }>`height: 100%; background: ${theme.primary}; width: ${p => p.$pct}%; transition: width 0.2s;`;
-const DistCount = styled.div`width: 60px; text-align: right; font-size: 1.2rem; color: ${theme.textMuted};`;
-
-const ReviewCard = styled.div`background: ${theme.bg}; border: 1px solid ${theme.border}; border-radius: 8px; padding: 1.6rem; margin-bottom: 1.2rem;`;
-const ReviewHeader = styled.div`display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.8rem;`;
-const ReviewAuthor = styled.div`font-weight: 600; color: ${theme.text}; font-size: 1.4rem;`;
-const ReviewDate = styled.div`font-size: 1.2rem; color: ${theme.textMuted};`;
-const ReviewText = styled.p`font-size: 1.4rem; color: #333; margin: 0.8rem 0 0; line-height: 1.6;`;
-const HelpfulBtn = styled.button`background: none; border: 1px solid ${theme.border}; border-radius: 6px; padding: 0.3rem 0.8rem; font-size: 1.2rem; color: ${theme.textMuted}; cursor: pointer; &:hover { background: ${theme.bgMuted}; color: ${theme.text}; }`;
-const FilterBtn = styled.button<{ $active: boolean }>`
-  padding: 4px 12px; font-size: 1.3rem; border-radius: 6px;
-  border: 1px solid ${theme.border};
-  background: ${p => p.$active ? theme.primary : theme.bg};
-  color: ${p => p.$active ? '#fff' : theme.text};
-  cursor: pointer;
-  &:hover { opacity: 0.85; }
-`;
-const BtnP = styled.button`
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  border: 1px solid transparent; color: #fff; background: ${theme.primary};
-  font-size: 1.3rem; font-weight: 500; height: 32px; padding: 0 14px;
-  border-radius: 6px; cursor: pointer;
-  &:hover { background: #1a5ae0; }
-`;
-
 export default function ActorReviewsPage() {
+  const { message: antMsg } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const { query: q } = useCustom({
     url: `actors/${actorId}/reviews`,
@@ -64,7 +27,7 @@ export default function ActorReviewsPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const loading = q?.isLoading ?? false;
-  if (loading) return <PageLoader />;
+  if (loading) return <StatCardSkeleton />;
 
   const data = (q?.data?.data ?? {}) as any;
   const items = data?.items || [];
@@ -96,78 +59,69 @@ export default function ActorReviewsPage() {
   return (
     <div className="max-w-[900px]">
       {/* 统计卡片 */}
-      <Grid>
-        <StatCard>
-          <StatValue>{avg}</StatValue>
-          <StatLabel>平均评分</StatLabel>
-        </StatCard>
-        <StatCard>
-          <StatValue>{total.toLocaleString()}</StatValue>
-          <StatLabel>总评价数</StatLabel>
-        </StatCard>
-        <StatCard>
-          <StatValue>{(distribution[0]?.count || 0).toLocaleString()}</StatValue>
-          <StatLabel>5 星好评</StatLabel>
-        </StatCard>
-        <StatCard>
-          <StatValue>{recommendPct}%</StatValue>
-          <StatLabel>推荐率</StatLabel>
-        </StatCard>
-      </Grid>
+      <div className="mb-10 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
+        <StatCard label="平均评分" value={avg} className="text-center" />
+        <StatCard label="总评价数" value={total.toLocaleString()} className="text-center" />
+        <StatCard label="5 星好评" value={(distribution[0]?.count || 0).toLocaleString()} className="text-center" />
+        <StatCard label="推荐率" value={`${recommendPct}%`} className="text-center" />
+      </div>
 
       {/* 评分分布 */}
-      <SectionTitle>评分分布</SectionTitle>
-      <DistCard>
+      <h3 className="mb-5 mt-0 text-2xl font-semibold text-neutral-900">评分分布</h3>
+      <div className="mb-10 rounded-lg border border-neutral-200 bg-white p-6">
         {distribution.length === 0 ? (
-          <div style={{ textAlign: 'center', color: theme.textMuted, padding: '1rem' }}>暂无评价数据</div>
+          <EmptyState className="py-4">暂无评价数据</EmptyState>
         ) : (
           [5, 4, 3, 2, 1].map(stars => {
             const d = distribution.find((x: any) => x.stars === stars);
             const count = d?.count || 0;
             const pct = total > 0 ? (count / total) * 100 : 0;
             return (
-              <DistRow key={stars}>
-                <DistLabel><span className="font-semibold">{stars}</span> ★</DistLabel>
-                <DistBarWrap><DistBar $pct={pct} /></DistBarWrap>
-                <DistCount>{count} ({pct.toFixed(1)}%)</DistCount>
-              </DistRow>
+              <div key={stars} className="mb-2.5 flex items-center gap-3 last:mb-0">
+                <div className="flex w-8 items-center gap-0.5 text-lg text-neutral-900"><span className="font-semibold">{stars}</span> ★</div>
+                <div className="h-2 flex-1 overflow-hidden rounded-sm bg-neutral-100"><div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} /></div>
+                <div className="w-[60px] text-right text-lg text-neutral-500">{count} ({pct.toFixed(1)}%)</div>
+              </div>
             );
           })
         )}
-      </DistCard>
+      </div>
 
       {/* 过滤 + 写评价 */}
-      <div className="flex gap-[0.4px] mb-3 items-center justify-between">
+      <div className="flex gap-px mb-3 items-center justify-between">
         <div className="flex gap-2 flex-wrap">
           {(['all', '5', '4', '3', '2', '1'] as const).map(t => (
-            <FilterBtn key={t} $active={tab === t} onClick={() => setTab(t)}>
+            <button key={t} onClick={() => setTab(t)} className={cn(
+                'cursor-pointer rounded-md border border-neutral-200 px-3 py-1 text-xl',
+                tab === t ? 'bg-primary text-white' : 'bg-white text-neutral-900 hover:opacity-85',
+              )}>
               {t === 'all' ? '全部' : `${t} 星`}
-            </FilterBtn>
+            </button>
           ))}
         </div>
-        <BtnP onClick={() => setModalOpen(true)}>+ 写评价</BtnP>
+        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-xl font-medium text-white hover:bg-primary-hover">+ 写评价</button>
       </div>
 
       {/* 评论列表 */}
       {filteredReviews.length === 0 ? (
-        <DistCard><div style={{ textAlign: 'center', color: theme.textMuted, padding: '2rem' }}>暂无评价</div></DistCard>
+        <div className="mb-10 rounded-lg border border-neutral-200 bg-white p-6"><EmptyState className="py-8">暂无评价</EmptyState></div>
       ) : (
         filteredReviews.map((r: any) => (
-          <ReviewCard key={r.id}>
-            <ReviewHeader>
+          <div key={r.id} className="mb-5 rounded-lg border border-neutral-200 bg-white p-6">
+            <div className="mb-3 flex items-start justify-between">
               <div>
-                <ReviewAuthor>{r.author}</ReviewAuthor>
+                <div className="text-xl font-semibold text-neutral-900">{r.author}</div>
                 <div className="mt-1">
                   <Rate disabled value={r.rating} className="text-sm" />
                 </div>
               </div>
-              <ReviewDate>{r.createdAt ? new Date(r.createdAt).toLocaleDateString('sv-SE') : '-'}</ReviewDate>
-            </ReviewHeader>
-            <ReviewText>{r.text || '(无评论内容)'}</ReviewText>
-            <div className="mt-3">
-              <HelpfulBtn>👍 有帮助 ({r.helpfulCount || 0})</HelpfulBtn>
+              <div className="text-lg text-neutral-500">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('sv-SE') : '-'}</div>
             </div>
-          </ReviewCard>
+            <p className="mt-3 text-xl leading-normal text-[#333]">{r.text || '(无评论内容)'}</p>
+            <div className="mt-3">
+              <button className="cursor-pointer rounded-md border border-neutral-200 bg-transparent px-3 py-1 text-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900">👍 有帮助 ({r.helpfulCount || 0})</button>
+            </div>
+          </div>
         ))
       )}
 
@@ -181,13 +135,13 @@ export default function ActorReviewsPage() {
         okText="提交"
         cancelText="取消"
       >
-        <div className="grid gap-[1.2rem] pt-[0.8rem]">
+        <div className="grid gap-5 pt-3">
           <div>
-            <label className="block mb-1 font-medium text-[1.3rem]">评分</label>
+            <label className="block mb-1 font-medium text-xl">评分</label>
             <Rate value={newRating} onChange={setNewRating} />
           </div>
           <div>
-            <label className="block mb-1 font-medium text-[1.3rem]">评价内容 *</label>
+            <label className="block mb-1 font-medium text-xl">评价内容 *</label>
             <Input.TextArea
               value={newText}
               onChange={e => setNewText(e.target.value)}

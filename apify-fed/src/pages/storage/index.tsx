@@ -3,6 +3,7 @@ import { App, Card, Flex, Typography, Space, Button, Tabs } from 'antd';
 import { lazy, Suspense, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 
+import { PageHeader } from '@/components';
 import PageLoader from '@/components/page-loader';
 
 const { Title, Paragraph } = Typography;
@@ -49,18 +50,21 @@ export default function StoragePage() {
 
   return (
     <Card >
-      <Flex justify="space-between" align="center" >
-        <Title level={4} className="font-[650]">存储</Title>
-        <Space>
-          <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
-          <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
-        </Space>
-      </Flex>
-
-      <Paragraph type="secondary" >
-        通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
-        <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-[#246dff] no-underline">了解更多存储信息</a>
-      </Paragraph>
+      <PageHeader
+        title="存储"
+        description={(
+          <>
+            通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
+            <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-primary! no-underline!">了解更多存储信息</a>
+          </>
+        )}
+        actions={(
+          <Space>
+            <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
+            <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
+          </Space>
+        )}
+      />
 
       <Tabs
         activeKey={activeTab}

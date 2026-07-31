@@ -25,6 +25,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ContentContainer, PageHeader , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Schedule, ScheduleAction } from '@/types';
 
@@ -104,7 +105,7 @@ function renderNameCell(
       </a>
       {record.isExclusive && (
         <Tooltip title="排他模式：前次运行未完成则跳过">
-          <Tag color="purple" className="text-[11px] leading-[18px]">排他</Tag>
+          <Tag color="purple" className="text-xs leading-[18px]">排他</Tag>
         </Tooltip>
       )}
     </Space>
@@ -252,7 +253,7 @@ function BatchActionBar({
   if (selectedCount === 0) return null;
 
   return (
-    <Card size="small" className="mb-3 bg-[#fafafa]" bordered>
+    <Card size="small" className="mb-3 bg-neutral-50" variant="outlined">
       <Flex justify="space-between" align="center">
         <Text>已选 {selectedCount} 项</Text>
         <Space>
@@ -417,22 +418,17 @@ export default function SchedulesPage() {
     [navigate, handleToggle, handleRunNow, handleDelete, handleDuplicate],
   );
 
-  if (loading && schedules.length === 0) return <PageLoader />;
+  if (loading && schedules.length === 0) return <TableSkeleton />;
 
   return (
-    <div className="p-6 h-full flex flex-col">
+    <div className="flex h-full flex-col">
       {/* 页面头部 */}
-      <Flex justify="space-between" align="flex-start" className="mb-4">
-        <div>
-          <Typography.Title level={3} className="m-0">定时任务</Typography.Title>
-          <Typography.Paragraph type="secondary" className="mt-1">
-            设置定期自动运行，使用 cron 表达式管理数据提取工作流。
-          </Typography.Paragraph>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/schedules/new')}>
-          新建定时任务
-        </Button>
-      </Flex>
+      <PageHeader
+        title="定时任务"
+        description="设置定期自动运行，使用 cron 表达式管理数据提取工作流。"
+        actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/schedules/new')}>新建定时任务</Button>}
+      />
+      <ContentContainer className="flex min-h-0 flex-1 flex-col">
 
       {/* 筛选栏 */}
       <Flex justify="space-between" align="center" className="mb-3">
@@ -483,6 +479,7 @@ export default function SchedulesPage() {
           size="middle"
         />
       </Card>
+      </ContentContainer>
     </div>
   );
 }

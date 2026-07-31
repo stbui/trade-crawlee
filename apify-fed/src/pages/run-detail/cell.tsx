@@ -40,7 +40,7 @@ export function renderCell(value: unknown) {
         alt=""
         width={40}
         height={40}
-        className="rounded-[4px] object-cover"
+        className="rounded-sm object-cover"
         preview={{ mask: null }}
       />
     );

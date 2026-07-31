@@ -2,7 +2,8 @@
 
 /** Apify Proxy Groups — 代理分组管理 */
 
-import { Table, Tag, Empty, Spin } from 'antd';
+import { Table, Tag, Empty } from 'antd';
+import { TableSkeleton } from '@/components';
 import type { ColumnsType } from 'antd/es/table';
 
 import { useList } from '@refinedev/core';
@@ -31,9 +32,7 @@ export default function ProxyGroupsPage() {
 
   if (loading) {
     return (
-      <div className="p-16 text-center">
-        <Spin tip="加载中…" />
-      </div>
+      <TableSkeleton rows={5} />
     );
   }
 

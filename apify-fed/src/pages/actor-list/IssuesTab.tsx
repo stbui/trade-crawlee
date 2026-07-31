@@ -113,7 +113,7 @@ export default function IssuesTab() {
   return (
     <div>
       <Alert
-        message="演示数据：基于已注册 Actor 自动生成的问题列表"
+        title="演示数据：基于已注册 Actor 自动生成的问题列表"
         type="info"
         showIcon
         style={{ marginBottom: 12 }}

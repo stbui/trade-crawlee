@@ -29,7 +29,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar, StatusBadgeIcon, getStatusConf } from '@/components';
+import { BulkActionBar, Page, StatusBadgeIcon, getStatusConf } from '@/components';
 import type { Actor } from '@/types';
 
 import IssuesTab from './IssuesTab';
@@ -323,7 +323,7 @@ function RecentlyUsedTab() {
           />
           <Space>
             <Switch size="small" checked={bmFilter} onChange={setBmFilter} />
-            <Text type="secondary" className="text-[13px]">仅收藏</Text>
+            <Text type="secondary" className="text-sm">仅收藏</Text>
           </Space>
 
           <Button
@@ -399,7 +399,13 @@ function RecentlyUsedTab() {
                   ? '没有匹配的执行器，请调整筛选条件'
                   : '暂无执行器'
               }
-            />
+            >
+              {activeFilterCount === 0 && (
+                <Button type="primary" onClick={() => navigate('/apify/actors/new')}>
+                  新建执行器
+                </Button>
+              )}
+            </Empty>
           ),
         }}
         size="small"
@@ -413,23 +419,27 @@ function RecentlyUsedTab() {
 export default function ActorsListPage() {
   const navigate = useNavigate();
 
+  const [tab, setTab] = useState('recently-used');
+
   return (
-    <div className="p-6 h-full flex flex-col">
-      <Flex justify="space-between" align="flex-start" className="mb-4">
+    <Page
+      title="执行器"
+      actions={(
         <Space>
           <Button onClick={() => navigate('/apify/store')}>前往商店</Button>
           <Button type="primary" onClick={() => navigate('/apify/actors/new')}>新建执行器</Button>
           <Button>API</Button>
         </Space>
-      </Flex>
-
-      <Tabs
-        defaultActiveKey="recently-used"
-        items={[
-          { key: 'recently-used', label: '最近使用与收藏', children: <RecentlyUsedTab /> },
-          { key: 'issues', label: '问题', children: <IssuesTab /> },
-        ]}
-      />
-    </div>
+      )}
+      tabs={[
+        { key: 'recently-used', label: '最近使用与收藏' },
+        { key: 'issues', label: '问题' },
+      ]}
+      activeTab={tab}
+      onTabChange={setTab}
+      fullHeight
+    >
+      {tab === 'issues' ? <IssuesTab /> : <RecentlyUsedTab />}
+    </Page>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * Schema 转换工具函数
  */
-// SchemaField 类型定义 — 与 styled.ts 保持一致
+// SchemaField 类型定义
 interface SchemaField {
   key: string; title: string; description: string
   type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object'

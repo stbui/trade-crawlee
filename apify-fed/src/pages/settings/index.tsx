@@ -20,7 +20,8 @@ import {
 import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { MaxWidthWrap, LoadingCentered, TokenBox, CreatedTokenBox, SmallLoading } from './styled';
+import { Page } from '@/components';
+
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -48,10 +49,10 @@ function AccountTab() {
     }
   };
 
-  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
+  if (loading) return <div className="py-24 text-center"><Spin /></div>;
 
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">账户设置</Title>
       <Card size="small" className="mb-4">
         <Form
@@ -95,7 +96,7 @@ function AccountTab() {
           })}>删除</Button>
         </Flex>
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -156,7 +157,7 @@ function SecurityTab() {
   };
 
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">安全</Title>
       <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center" className="py-2 border-b border-[#f0f0f0]">
@@ -186,23 +187,23 @@ function SecurityTab() {
         </div>
 
         {tokenLoading ? (
-          <SmallLoading><Spin /></SmallLoading>
+          <div className="p-8 text-center"><Spin /></div>
         ) : tokens.length === 0 ? (
           <Empty description="暂无 Token" />
         ) : (
           tokens.map((t: any) => (
-            <Card key={t.id} size="small" className="mb-2 bg-[#fafafa]">
+            <Card key={t.id} size="small" className="mb-2 bg-neutral-50">
               <Flex align="center" gap={12}>
                 <KeyOutlined className="text-lg text-[#999]" />
                 <div className="flex-1">
-                  <Text strong className="text-[13px]">{t.name || 'Default Token'}</Text>
+                  <Text strong className="text-sm">{t.name || 'Default Token'}</Text>
                   <br />
                   <Tag color="green" className="text-[10px]">启用</Tag>
-                  <Text type="secondary" className="text-[11px] ml-2">ID: {t.id}</Text>
+                  <Text type="secondary" className="text-xs ml-2">ID: {t.id}</Text>
                 </div>
-                <TokenBox>
+                <div className="max-w-[200px] overflow-hidden whitespace-nowrap rounded-md bg-[#f0f0f0] px-2 py-1 font-mono text-xs text-ellipsis">
                   {t.token ?? 'apify_api_••••••'}
-                </TokenBox>
+                </div>
                 <Space size="small">
                   <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(t.id)} />
                 </Space>
@@ -229,11 +230,11 @@ function SecurityTab() {
         ]}
       >
         <Paragraph type="secondary">请立即复制该 Token，关闭后将无法再次查看完整内容。</Paragraph>
-        <CreatedTokenBox>
+        <div className="break-all rounded-md bg-neutral-100 px-4 py-3 font-mono text-sm">
           {createdToken}
-        </CreatedTokenBox>
+        </div>
       </Modal>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -241,12 +242,12 @@ function SecurityTab() {
 
 function IntegrationsTab() {
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">已连接集成</Title>
       <Card size="small">
         <Empty description="暂无集成配置" />
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -256,12 +257,12 @@ function OrganizationsTab() {
   const { query: pq } = useCustom({ url: 'auth/me', method: 'get' });
   const profile = (pq?.data?.data ?? {}) as any;
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">组织</Title>
       <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center">
           <div>
-            <Text strong className="text-[15px]">个人账户</Text>
+            <Text strong className="text-sm">个人账户</Text>
             <br /><Text type="secondary">{profile?.username || '用户'} 的个人工作空间</Text>
           </div>
           <Tag color="blue">个人</Tag>
@@ -272,7 +273,7 @@ function OrganizationsTab() {
         <br /><Text type="secondary" className="text-xs block mb-2">组织功能开发中</Text>
         <Button icon={<TeamOutlined />} disabled>创建组织</Button>
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -302,10 +303,10 @@ function NotificationsTab() {
     }
   };
 
-  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
+  if (loading) return <div className="py-24 text-center"><Spin /></div>;
 
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">通知偏好</Title>
       <Card size="small">
         {NOTIF_ITEMS.map((item, i, arr) => (
@@ -326,7 +327,7 @@ function NotificationsTab() {
           </Flex>
         ))}
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -335,12 +336,12 @@ function NotificationsTab() {
 function ReferralsTab() {
   const { message } = App.useApp();
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">推荐计划</Title>
       <Card size="small">
         <Empty description="自托管版暂不支持推荐计划" />
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -373,13 +374,13 @@ function SystemTab() {
     form.setFieldsValue({ workspaceDir: '', sdkPath: '' });
   };
 
-  if (loading) return <LoadingCentered><Spin /></LoadingCentered>;
+  if (loading) return <div className="py-24 text-center"><Spin /></div>;
 
   return (
-    <MaxWidthWrap>
+    <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">Actor 工作区</Title>
       <Card size="small" className="mb-4">
-        <Paragraph type="secondary" className="text-[13px] mb-4">
+        <Paragraph type="secondary" className="text-sm mb-4">
           配置 Actor 源码文件系统的存储路径。留空则使用环境变量或默认路径。
         </Paragraph>
         <Form
@@ -410,7 +411,7 @@ function SystemTab() {
           </Space>
         </Form>
       </Card>
-    </MaxWidthWrap>
+    </div>
   );
 }
 
@@ -438,26 +439,14 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="bg-white min-h-full">
-      <div className="pt-[2.4rem] px-[3.2rem]">
-        <Title level={4} className="font-[650] mb-1">设置</Title>
-        <Paragraph type="secondary" className="mb-0">
-          管理账户、安全和偏好设置。
-        </Paragraph>
-      </div>
-
-      <div className="pt-[0.8rem] px-[3.2rem] pb-[2.4rem]">
-        <Tabs
-          activeKey={curKey}
-          onChange={onTabChange}
-          tabBarStyle={{ marginBottom: 0 }}
-          items={TABS.map(tab => ({
-            key: tab.key,
-            label: <Space size={4}>{tab.icon}<span>{tab.label}</span></Space>,
-            children: tab.component,
-          }))}
-        />
-      </div>
-    </div>
+    <Page
+      title="设置"
+      description="管理账户、安全和偏好设置。"
+      tabs={TABS.map(t => ({ key: t.key, label: t.label, icon: t.icon }))}
+      activeTab={curKey}
+      onTabChange={onTabChange}
+    >
+      {TABS.find(t => t.key === curKey)?.component}
+    </Page>
   );
 }

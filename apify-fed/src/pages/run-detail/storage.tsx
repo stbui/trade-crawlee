@@ -76,7 +76,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
   return (
     <div>
       {/* 说明文字 */}
-      <Text type="secondary" className="block mb-[1.2rem] leading-normal">
+      <Text type="secondary" className="block mb-5 leading-normal">
         执行器使用存储来保存数据。可从此处下载数据或通过 API 访问。{' '}
         <Typography.Link href="https://docs.apify.com/platform/storage" target="_blank">了解更多</Typography.Link>
       </Text>
@@ -103,9 +103,9 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           <Descriptions
             size="small"
             column={2}
-            variant="bordered"
+            bordered
             labelStyle={{ color: '#666', fontWeight: 500, width: 140 }}
-            className="mb-[1.6rem]"
+            className="mb-6"
           >
             <Descriptions.Item label="名称">
               <Text type="secondary">未命名</Text>
@@ -223,7 +223,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           <Descriptions
             size="small"
             column={2}
-            variant="bordered"
+            bordered
             labelStyle={{ color: '#666', fontWeight: 500, width: 140 }}
           >
             <Descriptions.Item label="键数量">{kvKeyCount}</Descriptions.Item>
@@ -253,7 +253,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           <Descriptions
             size="small"
             column={2}
-            variant="bordered"
+            bordered
             labelStyle={{ color: '#666', fontWeight: 500, width: 140 }}
           >
             <Descriptions.Item label="总计">{rqTotal.toLocaleString()}</Descriptions.Item>

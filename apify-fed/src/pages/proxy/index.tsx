@@ -8,15 +8,12 @@ import { useState, Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import {
-  THEME, StrokeIcon, ICONS,
-  PageHeader, PageHeaderMain, PageHeaderTopRow,
-  PageHeaderHeading, PageHeaderDesc,
+  THEME, StrokeIcon, ICONS, Page,
 } from '@/components';
 import PageLoader from '@/components/page-loader';
 import { useList } from '@refinedev/core';
 import type { Proxy } from '@/types';
 
-import { Page, DateRow, VariantRow, ContentArea } from './styled';
 
 const { Title, Text } = Typography;
 
@@ -36,7 +33,7 @@ function UsageContent() {
   return (
     <>
       {/* 日期选择 */}
-      <DateRow>
+      <div className="mb-8 flex items-center gap-3 pt-8">
         <DatePicker.RangePicker
           className="h-[34px]"
           value={[
@@ -47,11 +44,11 @@ function UsageContent() {
         />
         <Button icon={<LeftOutlined />} disabled />
         <Button icon={<RightOutlined />} disabled />
-      </DateRow>
+      </div>
 
       {/* 每日用量 */}
-      <Title level={4} className="mb-[0.4rem]">每日用量</Title>
-      <VariantRow>
+      <Title level={4} className="mb-1">每日用量</Title>
+      <div className="mb-6 flex gap-4">
         {VARIANTS.map(v => (
           <Card
             key={v.key}
@@ -64,16 +61,16 @@ function UsageContent() {
             }}
             onClick={() => setVariant(v.key)}
           >
-            <Space direction="vertical" size={8} align="center">
+            <Space orientation="vertical" size={8} align="center">
               {v.icon}
-              <Text className="text-[1.2rem] font-medium">{v.label}</Text>
+              <Text className="text-lg font-medium">{v.label}</Text>
               <Text strong className="text-[2rem]">
                 {proxies.length > 0 ? proxies.length : '–'}
               </Text>
             </Space>
           </Card>
         ))}
-      </VariantRow>
+      </div>
 
       {/* 空状态 */}
       <Empty
@@ -83,45 +80,45 @@ function UsageContent() {
             variant === 'residential' ? '暂无住宅代理用量' :
               '暂无 SERP 代理用量'
         }
-        className="my-[1.6rem]"
+        className="my-6"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>
 
       {/* 已访问域名 */}
-      <Title level={4} className="mt-[2.4rem] mb-[0.4rem]">已访问域名</Title>
-      <Text type="secondary" className="block mb-[1.6rem]">
+      <Title level={4} className="mt-10 mb-1">已访问域名</Title>
+      <Text type="secondary" className="block mb-6">
         显示所选时间段内通过 Apify 代理访问的主机域名。
       </Text>
       <Segmented
         value={subTab}
         onChange={v => setSubTab(v as string)}
         options={VARIANTS.map(v => ({ label: v.label, value: v.key }))}
-        className="mb-[1.2rem]"
+        className="mb-5"
       />
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="暂无数据中心代理用量"
-        className="my-[1.6rem]"
+        className="my-6"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>
 
       {/* 代理分组 */}
-      <Title level={4} className="mt-[2.4rem] mb-[0.4rem]">代理分组</Title>
-      <Text type="secondary" className="block mb-[1.6rem]">
+      <Title level={4} className="mt-10 mb-1">代理分组</Title>
+      <Text type="secondary" className="block mb-6">
         所选时间段内使用的 Apify 代理分组列表。
       </Text>
       <Segmented
         value={subTab}
         onChange={v => setSubTab(v as string)}
         options={VARIANTS.map(v => ({ label: v.label, value: v.key }))}
-        className="mb-[1.2rem]"
+        className="mb-5"
       />
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="暂无数据中心代理用量"
-        className="my-[1.6rem]"
+        className="my-6"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>
@@ -139,42 +136,34 @@ export default function ProxyPage() {
   };
 
   return (
-    <Page>
-      <PageHeader>
-        <PageHeaderMain>
-          <PageHeaderTopRow>
-            <PageHeaderHeading>代理</PageHeaderHeading>
-            <Button type="text" icon={<LinkOutlined />}>
-              使用说明
-            </Button>
-          </PageHeaderTopRow>
-          <PageHeaderDesc>
-            通过 Apify 代理匿名采集数据，自动轮换 IP 地址，兼容执行器和 HTTP 代理。
-            <a href="#"> 了解更多代理信息</a>
-          </PageHeaderDesc>
-        </PageHeaderMain>
-      </PageHeader>
-
-      {/* Segmented 标签导航 */}
-      <div style={{
-        padding: '0.914rem 1.6rem',
-        borderTop: `1px solid ${THEME.sep}`,
-        borderBottom: `1px solid ${THEME.sep}`,
-        background: THEME.bgMuted,
-      }}>
-        <Segmented
-          value={matchedTab}
-          onChange={v => handleTabChange(v as string)}
-          options={[
-            { value: 'usage', label: '用量' },
-            { value: 'groups', label: '分组' },
-            { value: 'http-settings', label: 'HTTP 设置' },
-          ]}
-        />
-      </div>
-
-      {/* 内容区 */}
-      <ContentArea>
+    <Page
+      title="代理"
+      description={(
+        <>
+          通过 Apify 代理匿名采集数据，自动轮换 IP 地址，兼容执行器和 HTTP 代理。
+          <a href="#" className="text-primary! no-underline! hover:underline!"> 了解更多代理信息</a>
+        </>
+      )}
+      actions={<Button type="text" icon={<LinkOutlined />}>使用说明</Button>}
+      nav={(
+        <div style={{
+          padding: '0.914rem 1.6rem',
+          borderTop: `1px solid ${THEME.sep}`,
+          borderBottom: `1px solid ${THEME.sep}`,
+          background: THEME.bgMuted,
+        }}>
+          <Segmented
+            value={matchedTab}
+            onChange={v => handleTabChange(v as string)}
+            options={[
+              { value: 'usage', label: '用量' },
+              { value: 'groups', label: '分组' },
+              { value: 'http-settings', label: 'HTTP 设置' },
+            ]}
+          />
+        </div>
+      )}
+    >
         {matchedTab === 'usage' ? (
           <UsageContent />
         ) : (
@@ -182,7 +171,6 @@ export default function ProxyPage() {
             <Outlet />
           </Suspense>
         )}
-      </ContentArea>
     </Page>
   );
 }

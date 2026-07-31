@@ -105,7 +105,7 @@ export function CronPresetsBar({
   onChange: (v: string) => void
 }) {
   return (
-    <Space direction="vertical" className="w-full">
+    <Space orientation="vertical" className="w-full">
       <div>
         <Text type="secondary" className="text-sm">
           当前：<Tag className="font-mono">{cronValue}</Tag>

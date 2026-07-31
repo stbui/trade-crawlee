@@ -12,19 +12,16 @@ import {
   Button, Card, Row, Col, Typography, Table, Tag, Progress, Spin, Empty, Statistic, Flex,
 } from 'antd';
 import { useMemo } from 'react';
-import styled from 'styled-components';
+import { EmptyState, Page, StatCard , StatCardSkeleton } from '@/components';
 
 const { Text, Title, Paragraph } = Typography;
 
-// ── Styled components ──
-const PageWrap = styled.div`background:#fff;min-height:100%;`;
-const PageHeader = styled.div`padding:2.4rem 3.2rem 0;`;
-const ContentArea = styled.div`padding:1.6rem 3.2rem 2.4rem;max-width:1100px;`;
-const LoadingCentered = styled.div`text-align:center;padding:6rem 0;`;
-const EmptyState = styled.div`padding:2rem 0;text-align:center;color:#999;`;
-const SmallLabel = styled.span`font-size:11px;color:#999;`;
-const OverviewValue = styled.div`font-size:15px;font-weight:600;`;
-const SectionBlock = styled.div`margin-bottom:1.6rem;`;
+const SmallLabel = ({ children }: { children?: React.ReactNode }) => (
+  <span className="text-xs text-neutral-500">{children}</span>
+);
+const OverviewValue = ({ children, style }: { children?: React.ReactNode; style?: React.CSSProperties }) => (
+  <div className="text-sm font-semibold" style={style}>{children}</div>
+);
 
 const COLORS = ['#246dff', '#22b455', '#faad14', '#999'];
 const USAGE_COLORS: Record<string, string> = {
@@ -72,27 +69,13 @@ export default function BillingPage() {
   ];
 
   return (
-    <PageWrap>
-      {/* 页面头部 */}
-      <PageHeader>
-        <Row justify="space-between" align="middle" className="mb-1">
-          <Col>
-            <Title level={4} className="font-[650] mb-1">账单</Title>
-            <Paragraph type="secondary" className="mb-0">
-              监控用量、查看账单和管理套餐。
-            </Paragraph>
-          </Col>
-          <Col>
-            <Button type="primary" icon={<CrownOutlined />} disabled>
-              升级套餐
-            </Button>
-          </Col>
-        </Row>
-      </PageHeader>
-
-      <ContentArea>
+    <Page
+      title="账单"
+      description="监控用量、查看账单和管理套餐。"
+      actions={<Button type="primary" icon={<CrownOutlined />} disabled>升级套餐</Button>}
+    >
         {loading ? (
-          <LoadingCentered><Spin size="large" /></LoadingCentered>
+          <StatCardSkeleton />
         ) : !data ? (
           <Empty description="加载账单失败" />
         ) : (
@@ -100,51 +83,16 @@ export default function BillingPage() {
             {/* 统计卡片 */}
             <Row gutter={[12, 12]} className="mb-6">
               <Col xs={12} md={6}>
-                <Card size="small">
-                  <Statistic
-                    title="当月运行次数"
-                    value={usage?.runsCount ?? 0}
-                    suffix={<Text type="secondary" className="text-xs">次</Text>}
-                  />
-                  <SmallLabel>
-                    {period?.start} ~ {period?.end}
-                  </SmallLabel>
-                </Card>
+                <StatCard label="当月运行次数" value={usage?.runsCount ?? 0} sub={period?.start ? `${period?.start} ~ ${period?.end}` : undefined} size="2xl" />
               </Col>
               <Col xs={12} md={6}>
-                <Card size="small">
-                  <Statistic
-                    title="计算单元 (小时)"
-                    value={usage?.computeUnits ?? 0}
-                    precision={3}
-                  />
-                  <SmallLabel>
-                    当月运行时累计
-                  </SmallLabel>
-                </Card>
+                <StatCard label="计算单元 (小时)" value={usage?.computeUnits ?? 0} sub="当月运行时累计" size="2xl" />
               </Col>
               <Col xs={12} md={6}>
-                <Card size="small">
-                  <Statistic
-                    title="数据存储"
-                    value={fmtBytes(usage?.storageBytes ?? 0)}
-                  />
-                  <SmallLabel>
-                    数据集 + KV 存储
-                  </SmallLabel>
-                </Card>
+                <StatCard label="数据存储" value={fmtBytes(usage?.storageBytes ?? 0)} sub="数据集 + KV 存储" size="2xl" />
               </Col>
               <Col xs={12} md={6}>
-                <Card size="small">
-                  <Statistic
-                    title="当前套餐"
-                    value={plan?.name ?? '社区版'}
-                    valueStyle={{ fontSize: 18, color: '#22b455' }}
-                  />
-                  <SmallLabel>
-                    {plan?.description ?? '自部署社区版'}
-                  </SmallLabel>
-                </Card>
+                <StatCard label="当前套餐" value={plan?.name ?? '社区版'} sub={plan?.description ?? '自部署社区版'} size="2xl" color="#22b455" />
               </Col>
             </Row>
 
@@ -153,7 +101,7 @@ export default function BillingPage() {
               <Col xs={24} md={12}>
                 <Card size="small" title="用量分类">
                   {breakdown.length === 0 || totalPct === 0 ? (
-                    <EmptyState>暂无用量数据</EmptyState>
+                    <EmptyState className="py-8">暂无用量数据</EmptyState>
                   ) : (
                     <>
                       {breakdown.map((b: any, i: number) => (
@@ -201,7 +149,7 @@ export default function BillingPage() {
             </Row>
 
             {/* 账单记录 */}
-            <SectionBlock>
+            <div className="mb-6">
               <Title level={5} className="font-semibold mb-2">账单记录</Title>
               <Table
                 dataSource={invoices}
@@ -211,10 +159,9 @@ export default function BillingPage() {
                 locale={{ emptyText: <Empty description="暂无账单记录" /> }}
                 scroll={{ x: 620 }}
               />
-            </SectionBlock>
+            </div>
           </>
         )}
-      </ContentArea>
-    </PageWrap>
+    </Page>
   );
 }

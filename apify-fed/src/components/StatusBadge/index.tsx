@@ -35,16 +35,16 @@ export interface StatusDisplayConf {
 }
 
 export const STATUS_DISPLAY: Record<string, StatusDisplayConf> = {
-  succeeded: { label: '成功', bg: '#e6f7e6', fg: '#1a7d1a' },
-  failed:    { label: '失败', bg: '#ffe6e6', fg: '#c41e1e' },
-  running:   { label: '运行中', bg: '#e6f0ff', fg: '#1a5cc4' },
-  pending:   { label: '等待中', bg: '#f0f0f0', fg: '#666' },
-  aborted:   { label: '已中止', bg: '#fff3e6', fg: '#c47a1a' },
-  timeout:   { label: '超时', bg: '#fff3e6', fg: '#c47a1a' },
-  ready:     { label: '就绪', bg: '#f0f0f0', fg: '#666' },
-  building:  { label: '构建中', bg: '#e6f0ff', fg: '#1a5cc4' },
+  succeeded: { label: '成功', bg: '#e6ffed', fg: '#22b455' },
+  failed:    { label: '失败', bg: '#fff0f0', fg: '#e03c31' },
+  running:   { label: '运行中', bg: '#e6f4ff', fg: '#246dff' },
+  pending:   { label: '等待中', bg: '#f0f0f0', fg: '#999' },
+  aborted:   { label: '已中止', bg: '#fffbe6', fg: '#d48806' },
+  timeout:   { label: '超时', bg: '#fffbe6', fg: '#d48806' },
+  ready:     { label: '就绪', bg: '#f0f0f0', fg: '#999' },
+  building:  { label: '构建中', bg: '#e6f4ff', fg: '#246dff' },
   draft:     { label: '草稿', bg: '#f5f5f5', fg: '#999' },
-  active:    { label: '启用', bg: '#e6f7e6', fg: '#1a7d1a' },
+  active:    { label: '启用', bg: '#e6ffed', fg: '#22b455' },
   paused:    { label: '停用', bg: '#fffbe6', fg: '#d48806' },
   deprecated: { label: '弃用', bg: '#fff0f0', fg: '#e03e3e' },
 };

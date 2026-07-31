@@ -67,8 +67,13 @@ export interface Run {
   buildNumber?: string;
   origin?: string;
   options?: Record<string, unknown>;
-  pricingInfo?: Record<string, unknown>;
-  chargedEventCounts?: Record<string, unknown>;
+  buildTag?: string;
+  pricingInfo?: {
+    pricingPerEvent?: {
+      actorChargeEvents?: Record<string, RunChargeEvent>;
+    };
+  };
+  chargedEventCounts?: Record<string, number>;
   containerUrl?: string;
   buildId?: string;
   exitCode?: number;
@@ -236,6 +241,15 @@ export interface ApifyStats {
   totalProxies: number; activeProxies: number;
   totalSchedules: number; activeSchedules: number;
   totalWebhooks: number; schedulerRunning: boolean;
+}
+
+/** Actor 计费事件（pricingInfo.pricingPerEvent.actorChargeEvents 的值） */
+export interface RunChargeEvent {
+  eventTitle: string;
+  eventDescription?: string;
+  eventPriceUsd?: number;
+  isPrimaryEvent?: boolean;
+  isOneTimeEvent?: boolean;
 }
 
 export interface Issue {

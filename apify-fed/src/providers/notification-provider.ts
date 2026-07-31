@@ -6,26 +6,26 @@
  */
 
 import type { NotificationProvider } from '@refinedev/core';
-import { message } from 'antd';
+import { getAppMessage } from './message-bridge';
 
 export const notificationProvider: NotificationProvider = {
   open: ({ message: msg, type, description, key }) => {
     switch (type) {
       case 'success':
-        message.success({ content: description ? `${msg}：${description}` : msg, key });
+        getAppMessage()?.success({ content: description ? `${msg}：${description}` : msg, key });
         break;
       case 'error':
-        message.error({ content: description ? `${msg}：${description}` : msg, key, duration: 4 });
+        getAppMessage()?.error({ content: description ? `${msg}：${description}` : msg, key, duration: 4 });
         break;
       case 'progress':
-        message.loading({ content: msg, key, duration: 0 });
+        getAppMessage()?.loading({ content: msg, key, duration: 0 });
         break;
       default:
-        message.open({ content: msg, key });
+        getAppMessage()?.open({ content: msg, key });
     }
   },
 
   close: (key: string) => {
-    message.destroy(key);
+    getAppMessage()?.destroy(key);
   },
 };

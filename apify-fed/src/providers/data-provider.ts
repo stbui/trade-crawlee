@@ -32,7 +32,7 @@ import type {
   CustomResponse,
   Pagination,
 } from '@refinedev/core';
-import { message } from 'antd';
+import { getAppMessage } from './message-bridge';
 
 /** API 基础路径 */
 const BASE = '/api';
@@ -64,7 +64,7 @@ async function apiFetch<T>(
     return await handleResponse<T>(res);
   } catch (err) {
     const msg = err instanceof Error ? err.message : '请求失败';
-    message.error(msg);
+    getAppMessage()?.error(msg);
     throw err;
   }
 }

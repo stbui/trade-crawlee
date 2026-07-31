@@ -9,12 +9,10 @@ import { App } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
-import PageLayout from '@/components/page-layout';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
 import CodeEditor from './Editor';
-import { EditorBox } from './styled';
 import Toolbar from './Toolbar';
 
 /* ================================================================
@@ -122,14 +120,14 @@ return { success: true, title };
     } catch { message.error('请求失败'); }
   };
 
-  if (loading) return <PageLayout><PageLoader /></PageLayout>;
+  if (loading) return <PageLoader />;
   if (notFound) return (
-    <PageLayout>
+    <>
       <div style={{ padding: 80, textAlign: 'center' }}>
         <h2>Actor 不存在</h2>
         <p style={{ color: '#999' }}>ID: {actorId}</p>
       </div>
-    </PageLayout>
+    </>
   );
   if (!actor) return <PageLoader />;
 
@@ -142,14 +140,14 @@ return { success: true, title };
         saving={saving}
         building={buildStatus === 'building'}
       />
-      <EditorBox>
+      <div className="flex flex-1 overflow-hidden bg-white">
         <CodeEditor
           value={code}
           onChange={setCode}
           language="javascript"
           onSave={handleSave}
         />
-      </EditorBox>
+      </div>
     </>
   );
 }

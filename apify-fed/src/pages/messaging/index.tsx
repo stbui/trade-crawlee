@@ -7,41 +7,12 @@
 
 import { Tag, Spin } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
-import styled from 'styled-components';
 
-import { THEME } from '@/components';
+import { EmptyState , ListSkeleton } from '@/components';
+import { cn } from '@/components/lib/cn';
+import { Page } from '@/components';
 
-const C = THEME;
 const BASE = '/api';
-
-const Page = styled.div`background:#fff;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;font-size:16px;color:${C.text};`;
-const PH = styled.div`padding:1.829rem;`;
-const PHH = styled.h1`font-size:2.286rem;line-height:2.743rem;font-weight:650;font-family:Inter,sans-serif;margin:0;`;
-const PHD = styled.div`font-size:1.371rem;color:${C.textMuted};margin-top:0.4rem;`;
-
-const TabsW = styled.div`display:flex;gap:0;border-bottom:1px solid ${C.border};padding:0 2.4rem;`;
-const Tab = styled.button<{ $active: boolean }>`
-  padding:0.8rem 1.6rem;font-size:1.4rem;font-weight:500;border:none;background:none;
-  color:${p => p.$active ? C.text : C.textMuted};cursor:pointer;
-  border-bottom:2px solid ${p => p.$active ? C.primary : 'transparent'};
-  margin-bottom:-1px;transition:all .15s;&:hover{color:${C.text};}
-`;
-
-const List = styled.div`margin:0 2.4rem;padding-top:1.6rem;`;
-const Item = styled.div<{ $read: boolean }>`
-  display:flex;gap:1.2rem;padding:1.4rem;border:1px solid ${C.border};border-radius:8px;
-  margin-bottom:1rem;cursor:pointer;transition:border-color .12s;
-  background:${p => p.$read ? '#fff' : C.infoBg};opacity:${p => p.$read ? 0.7 : 1};
-  &:hover{border-color:${C.primary};}
-`;
-const Icon = styled.div`width:40px;height:40px;border-radius:50%;background:${C.chipBg};display:flex;align-items:center;justify-content:center;color:${C.textMuted};flex-shrink:0;`;
-const Body = styled.div`flex:1;min-width:0;`;
-const ItemTitle = styled.div`font-size:1.5rem;font-weight:600;margin-bottom:0.4rem;display:flex;align-items:center;gap:0.6rem;`;
-const ItemDesc = styled.p`font-size:1.2rem;color:${C.textMuted};margin:0;line-height:1.5;`;
-const ItemTime = styled.div`font-size:1.2rem;color:${C.textSubtle};text-align:right;white-space:nowrap;`;
-const LoadingWrap = styled.div`display:flex;justify-content:center;padding:6rem 0;`;
-const ErrorWrap = styled.div`padding:6rem 2.4rem;text-align:center;color:#e03c31;font-size:1.5rem;`;
-const Empty = styled.div`padding:6rem 2.4rem;text-align:center;color:${C.textMuted};font-size:1.5rem;`;
 
 type Msg = {
   id: string
@@ -90,39 +61,31 @@ export default function MessagingPage() {
       ? messages.filter(m => !m.read && !readIds.has(m.id))
       : messages.filter(m => m.type === tab);
 
+  const TABS = [
+    { key: 'all', label: '全部' },
+    { key: 'unread', label: '未读' },
+    { key: 'run', label: '运行' },
+    { key: 'actor', label: '执行器' },
+    { key: 'billing', label: '账单' },
+  ];
+
   return (
-    <Page>
-      <PH>
-        <PHH>消息</PHH>
-        <PHD>获取执行器、运行和平台活动的通知更新。</PHD>
-      </PH>
-
-      <TabsW>
-        {[
-          { k: 'all', l: '全部' },
-          { k: 'unread', l: '未读' },
-          { k: 'run', l: '运行' },
-          { k: 'actor', l: '执行器' },
-          { k: 'billing', l: '账单' },
-        ].map(t => (
-          <Tab key={t.k} $active={tab === t.k} onClick={() => setTab(t.k)}>{t.l}</Tab>
-        ))}
-      </TabsW>
-
-      <List>
+    <Page title="消息" description="获取执行器、运行和平台活动的通知更新。"
+      tabs={TABS} activeTab={tab} onTabChange={setTab}
+    >
         {loading ? (
-          <LoadingWrap><Spin tip="加载中..." /></LoadingWrap>
+          <ListSkeleton />
         ) : error ? (
-          <ErrorWrap>{error}</ErrorWrap>
+          <div className="px-10 py-24 text-center text-2xl text-failed">{error}</div>
         ) : filtered.length === 0 ? (
-          <Empty>暂无消息</Empty>
+          <EmptyState className="text-2xl">暂无消息</EmptyState>
         ) : (
           filtered.map(m => (
-            <Item key={m.id} $read={m.read || readIds.has(m.id)}
+            <div key={m.id} className={cn('mb-4 flex cursor-pointer gap-5 rounded-lg border border-neutral-200 p-5 transition-[border-color] duration-100 hover:border-primary', m.read || readIds.has(m.id) ? 'bg-white opacity-70' : 'bg-running-bg opacity-100')}
               onClick={() => setReadIds(p => { const n = new Set(p); if (n.has(m.id)) { n.delete(m.id); } else { n.add(m.id); } return n; })}>
-              <Icon>{typeIcon[m.type] || '📌'}</Icon>
-              <Body>
-                <ItemTitle>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-neutral-500">{typeIcon[m.type] || '📌'}</div>
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex items-center gap-2.5 text-2xl font-semibold">
                   {m.title}
                   {!m.read && !readIds.has(m.id) && <Tag color="blue" className="text-base px-1.5 leading-[18px] m-0">新</Tag>}
                   {m.type === 'run' && (
@@ -131,14 +94,13 @@ export default function MessagingPage() {
                       {m.title.includes('失败') || m.title.toLowerCase().includes('failed') ? '失败' : '成功'}
                     </Tag>
                   )}
-                </ItemTitle>
-                <ItemDesc>{m.description}</ItemDesc>
-              </Body>
-              <ItemTime>{m.time}</ItemTime>
-            </Item>
+                </div>
+                <p className="m-0 text-lg leading-normal text-neutral-500">{m.description}</p>
+              </div>
+              <div className="whitespace-nowrap text-right text-lg text-neutral-400">{m.time}</div>
+            </div>
           ))
         )}
-      </List>
     </Page>
   );
 }

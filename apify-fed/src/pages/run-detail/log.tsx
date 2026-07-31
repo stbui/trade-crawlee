@@ -46,7 +46,7 @@ function HighlightText({ text, keyword }: { text: string; keyword: string }): Re
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === keyword.toLowerCase()
-          ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-[3px] rounded-[3px] font-semibold">{part}</mark>
+          ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-0.5 rounded-sm font-semibold">{part}</mark>
           : <>{part}</>,
       )}
     </>

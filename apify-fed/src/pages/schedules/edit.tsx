@@ -11,6 +11,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Cron } from 'react-js-cron';
 import { useNavigate, useParams } from 'react-router';
 
+import { Page } from '@/components';
+
 import 'react-js-cron/dist/styles.css';
 import type { Schedule, ScheduleAction } from '@/types';
 
@@ -110,21 +112,17 @@ export default function ScheduleEditPage() {
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <Alert type="warning" message="定时任务不存在或已被删除" className="mt-4" />
+        <Alert type="warning" title="定时任务不存在或已被删除" className="mt-4" />
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-[900px] mx-auto">
-      <div className="mb-6">
-        <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
-        </Space>
-        <Title level={3} className="mt-3">编辑定时任务</Title>
-        <Text type="secondary">修改定时任务的调度配置和执行动作。</Text>
-      </div>
-
+    <Page
+      title="编辑定时任务"
+      backTo="/apify/schedules"
+    >
+      <div className="max-w-[900px]">
       <Form form={form} layout="vertical">
         {/* 基本信息 */}
         <Card title="基本信息" size="small" className="mb-4">
@@ -139,7 +137,7 @@ export default function ScheduleEditPage() {
         {/* 调度时间 */}
         <Card title="调度时间" size="small" className="mb-4">
           <Form.Item label="Cron 表达式" required>
-            <Space direction="vertical" className="w-full">
+            <Space orientation="vertical" className="w-full">
               <Cron value={cronValue} setValue={setCronValue} clearButton={false} className="antd-cron-picker" />
               <CronPresetsBar cronValue={cronValue} onChange={setCronValue} />
             </Space>
@@ -169,6 +167,7 @@ export default function ScheduleEditPage() {
           <Button type="primary" loading={submitting} onClick={handleSubmit}>保存修改</Button>
         </Flex>
       </Form>
-    </div>
+      </div>
+    </Page>
   );
 }

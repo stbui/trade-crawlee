@@ -14,6 +14,7 @@ import type { TableProps } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
 
 import { useList, useCreate, useUpdate, useDelete } from '@refinedev/core';
+import { Page , TableSkeleton } from '@/components';
 import type { Webhook } from '@/types';
 
 const { Text, Title, Paragraph } = Typography;
@@ -178,41 +179,28 @@ export default function IntegrationsPage() {
   ];
 
   return (
-    <div className="bg-white min-h-full">
-      {/* 页面头部 */}
-      <div className="pt-[2.4rem] px-[3.2rem]">
-        <Row justify="space-between" align="middle" className="mb-1">
-          <Col>
-            <Title level={4} className="font-[650] mb-1">集成</Title>
-            <Paragraph type="secondary" className="mb-0">
-              管理 Webhook 和外部服务集成，将执行器连接到 Slack、企业微信等通知渠道。
-            </Paragraph>
-          </Col>
-          <Col>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              创建集成
-            </Button>
-          </Col>
-        </Row>
-      </div>
-
-      {/* 筛选栏 */}
-      <div className="flex justify-between items-center px-[3.2rem] py-[1.6rem]">
-        <Input
-          placeholder="搜索集成..."
-          prefix={<SearchOutlined />}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="w-[280px]"
-          allowClear
-        />
-        <Text type="secondary">{filtered.length} 个集成</Text>
-      </div>
-
+    <Page
+      title="集成"
+      description="管理 Webhook 和外部服务集成，将执行器连接到 Slack、企业微信等通知渠道。"
+      actions={<Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>创建集成</Button>}
+      toolbar={(
+        <div className="flex justify-between items-center">
+          <Input
+            placeholder="搜索集成..."
+            prefix={<SearchOutlined />}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="w-[280px]"
+            allowClear
+          />
+          <Text type="secondary">{filtered.length} 个集成</Text>
+        </div>
+      )}
+    >
       {/* 表格 */}
-      <div className="px-[3.2rem] pb-[2.4rem]">
+      <div className="pb-8">
         {loading ? (
-          <div className="text-center py-[6rem]"><Spin size="large" /></div>
+          <TableSkeleton rows={5} />
         ) : filtered.length === 0 && webhooks.length > 0 ? (
           <Empty description="未找到匹配的集成" />
         ) : (
@@ -235,7 +223,7 @@ export default function IntegrationsPage() {
         onOk={handleSubmit}
         confirmLoading={false}
         okText={editingId ? '保存' : '创建'}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
@@ -267,6 +255,6 @@ export default function IntegrationsPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </Page>
   );
 }

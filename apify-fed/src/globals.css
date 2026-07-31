@@ -1,5 +1,65 @@
 @import "tailwindcss";
 
+@theme {
+  /* 品牌色 — 映射 src/components/theme.ts 的 THEME token */
+  --color-primary: #246dff;
+  --color-primary-hover: #1a5ae0;
+  --color-chip: #f0f0f0;
+  --color-success: #22b455;
+  --color-success-bg: #e6ffed;
+  --color-failed: #e03e3e;
+  --color-failed-bg: #fff0f0;
+  --color-running: #246dff;
+  --color-running-bg: #e6f4ff;
+  --color-pending: #d48806;
+  --color-pending-bg: #fffbe6;
+  --color-star: #ffc53d;
+
+  /* 字体 */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Markdown 渲染正文（markdown-body）— 由 actors/information 的 README/变更日志渲染 */
+.markdown-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.5rem;
+  line-height: 1.8;
+  color: #333;
+}
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+  color: #171717;
+  margin-top: 2.4rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  scroll-margin-top: 1.6rem;
+}
+.markdown-body h1 { font-size: 2.4rem; border-bottom: 1px solid #e6e8ea; padding-bottom: 0.6rem; }
+.markdown-body h2 { font-size: 1.8rem; }
+.markdown-body h3 { font-size: 1.6rem; }
+.markdown-body p { margin-bottom: 1.2rem; }
+.markdown-body a { color: #246dff; text-decoration: none; }
+.markdown-body a:hover { text-decoration: underline; }
+.markdown-body code { background: #f5f5f5; padding: 0.2rem 0.5rem; border-radius: 3px; font-size: 1.3rem; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.markdown-body pre {
+  background: #1e1e1e; color: #d4d4d4; padding: 1.2rem; border-radius: 6px;
+  overflow-x: auto; margin-bottom: 1.2rem;
+}
+.markdown-body pre code { background: transparent; padding: 0; color: inherit; font-size: 1.3rem; }
+.markdown-body blockquote {
+  border-left: 3px solid #246dff; padding: 0.5rem 1.2rem; margin: 1.2rem 0;
+  color: #999; background: #f5f5f5; border-radius: 0 6px 6px 0;
+}
+.markdown-body ul, .markdown-body ol { padding-left: 2.4rem; margin-bottom: 1.2rem; }
+.markdown-body li { margin-bottom: 0.4rem; }
+.markdown-body img { max-width: 100%; border-radius: 6px; margin: 1.2rem 0; }
+.markdown-body table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: 1.3rem; }
+.markdown-body th { background: #f5f5f5; padding: 0.6rem 1rem; border: 1px solid #e6e8ea; text-align: left; font-weight: 600; }
+.markdown-body td { padding: 0.6rem 1rem; border: 1px solid #e6e8ea; }
+.markdown-body hr { border: none; border-top: 1px solid #e6e8ea; margin: 2rem 0; }
+.markdown-body strong { font-weight: 600; }
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -12,7 +72,24 @@ html, body, #root {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ================================================================
+   交互态：键盘聚焦环 + 表格行 hover
+   ================================================================ */
+
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* antd 表格行 hover 高亮（与中性色系一致） */
+.ant-table-tbody > tr:hover > td {
+  background: #f9f9fb !important;
 }

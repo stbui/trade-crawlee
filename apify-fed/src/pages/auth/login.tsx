@@ -39,7 +39,7 @@ export default function LoginPage() {
         <Title level={3} className="text-center mb-2">登录 Apify</Title>
         <Text type="secondary" className="block text-center mb-8">登录你的账户以继续</Text>
 
-        {error && <Alert message={error} type="error" showIcon className="mb-4" />}
+        {error && <Alert title={error} type="error" showIcon className="mb-4" />}
 
         <div className="mb-4">
           <Text className="block mb-1.5">用户名或邮箱</Text>

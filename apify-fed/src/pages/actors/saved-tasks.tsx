@@ -6,26 +6,12 @@
 
 import { useList, useDelete, useCustomMutation } from '@refinedev/core';
 import { SearchOutlined, PlayCircleOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
-import { Input, Button, Table, Space, Tooltip, message, Popconfirm } from 'antd';
+import { App, Input, Button, Table, Space, Tooltip, Popconfirm } from 'antd';
 import { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME, StatusBadgeIcon } from '@/components';
+import { ContentContainer, StatusBadgeIcon , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Task } from '@/types';
-
-/* ================================================================
-   样式
-   ================================================================ */
-
-const ToolRow = styled.div`
-  display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap;
-`;
-
-const PageTitle = styled.h2`
-  font-size: 1.8rem; font-weight: 600; margin: 0; color: ${THEME.text};
-`;
 
 /* ================================================================
    工具函数
@@ -44,6 +30,7 @@ function fmtDate(t: string | undefined | null): string {
 const PAGE_SIZE = 20;
 
 export default function ActorSavedTasksPage() {
+  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const navigate = useNavigate();
 
@@ -119,7 +106,7 @@ export default function ActorSavedTasksPage() {
       width: 100,
       align: 'right' as const,
       sorter: (a: Task, b: Task) => (a.totalRuns || 0) - (b.totalRuns || 0),
-      render: (v: number) => <span style={{ color: THEME.text }}>{v ?? 0}</span>,
+      render: (v: number) => <span style={{ color: '#171717' }}>{v ?? 0}</span>,
     },
     {
       title: '上次运行状态',
@@ -127,7 +114,7 @@ export default function ActorSavedTasksPage() {
       key: 'lastRunStatus',
       width: 140,
       render: (v: string | undefined) =>
-        v ? <StatusBadgeIcon status={v} /> : <span style={{ color: THEME.textMuted }}>—</span>,
+        v ? <StatusBadgeIcon status={v} /> : <span style={{ color: '#999' }}>—</span>,
     },
     {
       title: '上次运行时间',
@@ -136,7 +123,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.lastRunAt || 0).getTime() - new Date(b.lastRunAt || 0).getTime(),
-      render: (v: string) => <span style={{ color: THEME.textMuted, fontSize: '1.2rem' }}>{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-lg text-neutral-500">{fmtDate(v)}</span>,
     },
     {
       title: '创建时间',
@@ -145,7 +132,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
-      render: (v: string) => <span style={{ color: THEME.textMuted, fontSize: '1.2rem' }}>{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-lg text-neutral-500">{fmtDate(v)}</span>,
     },
     {
       title: '操作',
@@ -189,12 +176,12 @@ export default function ActorSavedTasksPage() {
     },
   ], [navigate, handleRun, handleDelete, deletingId]);
 
-  if (loading && !list.length) return <PageLoader />;
+  if (loading && !list.length) return <TableSkeleton />;
 
   return (
-    <div className="p-4">
-      <ToolRow>
-        <PageTitle>已保存的任务</PageTitle>
+    <ContentContainer>
+      <div className="mb-5 flex flex-wrap items-center gap-4">
+        <h2 className="m-0 text-3xl font-semibold text-neutral-900">已保存的任务</h2>
         <Input
           placeholder="搜索任务名称..."
           prefix={<SearchOutlined />}
@@ -204,7 +191,7 @@ export default function ActorSavedTasksPage() {
           allowClear
         />
         <div className="flex-1" />
-      </ToolRow>
+      </div>
 
       <Table
         rowKey="id"
@@ -223,6 +210,6 @@ export default function ActorSavedTasksPage() {
         })}
         locale={{ emptyText: '暂无已保存的任务' }}
       />
-    </div>
+    </ContentContainer>
   );
 }

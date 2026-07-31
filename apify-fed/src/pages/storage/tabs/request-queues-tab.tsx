@@ -10,7 +10,7 @@ import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar } from '@/components';
+import { BulkActionBar , TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 
 const { Text } = Typography;
@@ -189,9 +189,7 @@ export default function RequestQueuesTab() {
 
   if (loading) {
     return (
-      <Flex justify="center" align="center" className="min-h-[300px]">
-        <Spin size="large" />
-      </Flex>
+      <TableSkeleton rows={5} />
     );
   }
 
@@ -204,15 +202,15 @@ export default function RequestQueuesTab() {
         请求队列是用于深度爬取的动态 URL 列表，从少量 URL 开始，递归跟进链接。{' '}
         <a href="https://docs.apify.com/platform/storage/request-queue" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
       </Text>
-      <Text type="secondary" className="block mb-[1.2rem]">
+      <Text type="secondary" className="block mb-5">
         未命名的请求队列将在 7 天后自动删除。队列中的每个请求会在最后一次更新后 7 天过期。{' '}
         <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
       </Text>
 
-      <Text strong className="block mb-[1.2rem]">{filtered.length} 请求队列</Text>
+      <Text strong className="block mb-5">{filtered.length} 请求队列</Text>
 
       {/* 搜索 + 批量操作 */}
-      <Flex gap="small" className="mb-[0.8rem]">
+      <Flex gap="small" className="mb-3">
         <Input.Search
           placeholder="搜索名称或 ID..."
           value={search}

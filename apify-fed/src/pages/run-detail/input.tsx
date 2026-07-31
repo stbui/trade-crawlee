@@ -4,7 +4,6 @@ import { Typography } from 'antd';
 
 import type { Run } from '@/types';
 
-import { JsonBlock } from './styles';
 
 const { Title } = Typography;
 
@@ -15,8 +14,8 @@ interface InputTabProps {
 export function Input({ run }: InputTabProps) {
   return (
     <div>
-      <Title level={5} className="mb-[1.2rem]">输入</Title>
-      <JsonBlock>{JSON.stringify(run?.input || {}, null, 2)}</JsonBlock>
+      <Title level={5} className="mb-5">输入</Title>
+      <pre className="m-0 max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-100 p-6 font-mono text-xl leading-relaxed">{JSON.stringify(run?.input || {}, null, 2)}</pre>
     </div>
   );
 }

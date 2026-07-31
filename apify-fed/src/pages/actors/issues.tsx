@@ -5,68 +5,15 @@
  */
 
 import { useList, useCreate, useDelete, useCustomMutation } from '@refinedev/core';
-import { App, Dropdown, Modal, Input, Select, message as antMsg } from 'antd';
+import { App, Dropdown, Modal, Input, Select } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState, useCallback } from 'react';
 import { useParams } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
+import { ContentContainer, StatusChip , TableSkeleton } from '@/components';
+import { cn } from '@/components/lib/cn';
+import { TABLE_TH_LG, TD_LG, TD_LG_MUTED, CARD_WRAP } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 import type { Issue } from '@/types';
-
-const C = THEME;
-
-const Tabs = styled.div`display: flex; gap: 0.4rem; border-bottom: 1px solid ${C.border}; margin-bottom: 1.6rem;`;
-const Tab = styled.button<{ $a: boolean }>`
-  height: 36px; padding: 0 1rem; font-size: 1.3rem; font-weight: ${p => p.$a ? 600 : 400};
-  color: ${p => p.$a ? C.text : C.textMuted}; background: transparent; border: none;
-  border-bottom: 2px solid ${p => p.$a ? C.primary : 'transparent'};
-  cursor: pointer; margin-bottom: -1px;
-  &:hover { color: ${C.text}; }
-`;
-const Header = styled.div`display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2rem;`;
-const BtnP = styled.button`
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  border: 1px solid transparent; color: #fff; background: ${C.primary};
-  font-size: 1.3rem; font-weight: 500; height: 32px; padding: 0 14px;
-  border-radius: 6px; cursor: pointer;
-  &:hover { background: #1a5ae0; }
-`;
-const TableWrap = styled.div`background: ${C.bg}; border: 1px solid ${C.border}; border-radius: 8px; overflow: hidden;`;
-const Table = styled.table`width: 100%; border-collapse: separate; border-spacing: 0;`;
-const TH = styled.th`
-  position: sticky; top: 0; z-index: 5; height: 4.571rem; padding: 0.914rem;
-  background: ${C.bgMuted}; border-bottom: 1px solid ${C.border};
-  color: ${C.textMuted}; font-size: 1.2rem; font-weight: 400; text-align: left;
-  font-family: Inter, sans-serif;
-  &:first-child { padding-left: 1.6rem; border-top-left-radius: 12px; }
-  &:last-child { padding-right: 1.6rem; border-top-right-radius: 12px; }
-  &.r { text-align: right; }
-`;
-const TBody = styled.tbody`
-  tr:not(:first-child) td { border-top: 1px solid ${C.border}; }
-  tr:hover { background: ${C.hover}; }
-`;
-const TD = styled.td`
-  padding: 0.914rem; vertical-align: middle; font-size: 1.3rem; color: ${C.text};
-  &:first-child { padding-left: 1.6rem; }
-  &:last-child { padding-right: 1.6rem; }
-  &.muted { color: ${C.textMuted}; }
-  &.r { text-align: right; }
-`;
-const Badge = styled.span<{ $bg: string; $color: string }>`
-  display: inline-flex; padding: 0.2rem 0.6rem; border-radius: 4px;
-  font-size: 1.2rem; font-weight: 500; background: ${p => p.$bg}; color: ${p => p.$color};
-`;
-const BtnS = styled.button`
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid ${C.border}; color: ${C.text}; background: ${C.bgMuted};
-  font-size: 1.2rem; font-weight: 500; height: 26px; padding: 0 10px;
-  border-radius: 6px; cursor: pointer;
-  &:hover { background: #e8e8e8; }
-`;
-const Empty = styled.div`padding: 4rem 2.4rem; text-align: center; color: ${C.textMuted}; font-size: 1.4rem;`;
 
 const Dots = () => (
   <svg width="16" height="16" fill="none" viewBox="0 0 20 20">
@@ -76,19 +23,20 @@ const Dots = () => (
 );
 
 const STATUS_META: Record<string, { label: string; bg: string; color: string }> = {
-  open: { label: '打开',     bg: '#fff2f0', color: C.danger },
+  open: { label: '打开',     bg: '#fff0f0', color: '#e03c31' },
   resolved: { label: '已解决', bg: '#e6ffed', color: '#22b455' },
-  closed: { label: '已关闭',   bg: C.bgMuted, color: C.textMuted },
+  closed: { label: '已关闭',   bg: '#f5f5f5', color: '#999' },
 };
 
 const SEVERITY_META: Record<string, { label: string; bg: string; color: string }> = {
-  high: { label: '高',    bg: '#fff2f0', color: C.danger },
-  medium: { label: '中',  bg: '#fff7e6', color: C.warn },
-  low: { label: '低',     bg: '#e6f4ff', color: C.info },
-  critical: { label: '严重', bg: '#f5222d', color: '#fff' },
+  high: { label: '高',    bg: '#fff0f0', color: '#e03c31' },
+  medium: { label: '中',  bg: '#fffbe6', color: '#d48806' },
+  low: { label: '低',     bg: '#e6f4ff', color: '#246dff' },
+  critical: { label: '严重', bg: '#e03c31', color: '#fff' },
 };
 
 export default function ActorIssuesPage() {
+  const { message: antMsg } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const { query: q, result: r } = useList({
     resource: `actors/${actorId}/issues`,
@@ -136,7 +84,7 @@ export default function ActorIssuesPage() {
     } catch { antMsg.error('操作失败'); }
   }, [actorId, updateIssueStatus, deleteIssue]);
 
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
 
   const counts = ((r?.data ?? []) as Issue[]).reduce((acc: Record<string, number>, i: Issue) => {
     acc[i.status] = (acc[i.status] || 0) + 1;
@@ -144,36 +92,43 @@ export default function ActorIssuesPage() {
   }, {} as Record<string, number>);
 
   return (
-    <div>
-      <Tabs>
-        <Tab $a={tab === 'open'} onClick={() => setTab('open')}>Open ({counts.open || 0})</Tab>
-        <Tab $a={tab === 'resolved'} onClick={() => setTab('resolved')}>Resolved ({counts.resolved || 0})</Tab>
-        <Tab $a={tab === 'closed'} onClick={() => setTab('closed')}>Closed ({counts.closed || 0})</Tab>
-      </Tabs>
+    <ContentContainer>
+      <div className="mb-6 flex gap-1.5 border-b border-neutral-200">
+        {(['open', 'resolved', 'closed'] as const).map(t => (
+          <button key={t} onClick={() => setTab(t)}
+            className={cn(
+              'mb-[-1px] h-9 cursor-pointer border-0 border-b-2 bg-transparent px-4 text-xl hover:text-neutral-900',
+              tab === t ? 'border-primary font-semibold text-neutral-900' : 'border-transparent font-normal text-neutral-500',
+            )}
+          >
+            {t === 'open' ? 'Open' : t === 'resolved' ? 'Resolved' : 'Closed'} ({counts[t] || 0})
+          </button>
+        ))}
+      </div>
 
-      <Header>
-        <div style={{ fontSize: '1.3rem', color: C.textMuted }}>
-          Actor: <code style={{ background: C.bgMuted, padding: '0.1rem 0.4rem', borderRadius: 3 }}>{actorId}</code>
+      <div className="mb-5 flex items-center justify-between">
+        <div className="text-xl text-neutral-500">
+          Actor: <code style={{ background: '#f5f5f5', padding: '0.1rem 0.4rem', borderRadius: 3 }}>{actorId}</code>
         </div>
-        <BtnP onClick={() => setModalOpen(true)}>+ Report issue</BtnP>
-      </Header>
+        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-xl font-medium text-white hover:bg-primary-hover">+ Report issue</button>
+      </div>
 
       {issues.length === 0 ? (
-        <TableWrap><Empty>暂无 {tab} 状态的 Issue</Empty></TableWrap>
+        <div className={CARD_WRAP}><div className="px-10 py-16 text-center text-xl text-neutral-500">暂无 {tab} 状态的 Issue</div></div>
       ) : (
-        <TableWrap>
-          <Table>
+        <div className={CARD_WRAP}>
+          <table className="w-full border-separate">
             <thead>
               <tr>
-                <TH className="w-1/2">问题</TH>
-                <TH>严重程度</TH>
-                <TH>状态</TH>
-                <TH>报告人</TH>
-                <TH>创建时间</TH>
-                <TH className="r">操作</TH>
+                <th className={TABLE_TH_LG}>问题</th>
+                <th className={TABLE_TH_LG}>严重程度</th>
+                <th className={TABLE_TH_LG}>状态</th>
+                <th className={TABLE_TH_LG}>报告人</th>
+                <th className={TABLE_TH_LG}>创建时间</th>
+                <th className={TABLE_TH_LG}>操作</th>
               </tr>
             </thead>
-            <TBody>
+            <tbody className="[&_tr:hover]:bg-neutral-50 [&_tr:not(:first-child)_td]:border-t [&_tr:not(:first-child)_td]:border-neutral-200">
               {issues.map((i) => {
                 const sm = STATUS_META[i.status] || STATUS_META.open;
                 const sev = SEVERITY_META[i.severity] || SEVERITY_META.medium;
@@ -182,32 +137,32 @@ export default function ActorIssuesPage() {
                     { key: 'resolve', label: '标记已解决' },
                     { key: 'edit', label: '编辑' },
                     { type: 'divider' },
-                    { key: 'delete', label: <span style={{ color: C.danger }}>删除</span>, danger: true },
+                    { key: 'delete', label: <span style={{ color: '#e03c31' }}>删除</span>, danger: true },
                   ]
                   : [
                     { key: 'reopen', label: '重新打开' },
-                    { key: 'delete', label: <span style={{ color: C.danger }}>删除</span>, danger: true },
+                    { key: 'delete', label: <span style={{ color: '#e03c31' }}>删除</span>, danger: true },
                   ];
                 return (
                   <tr key={i.id}>
-                    <TD className="font-medium">{i.title}</TD>
-                    <TD><Badge $bg={sev.bg} $color={sev.color}>{sev.label}</Badge></TD>
-                    <TD><Badge $bg={sm.bg} $color={sm.color}>{sm.label}</Badge></TD>
-                    <TD className="muted">{i.reporter}</TD>
-                    <TD className="muted">
+                    <td className="px-3.5 py-3.5 align-middle text-xl font-medium text-neutral-900 first:pl-6 last:pr-6">{i.title}</td>
+                    <td className={TD_LG}><StatusChip label={sev.label} bg={sev.bg} color={sev.color} /></td>
+                    <td className={TD_LG}><StatusChip label={sm.label} bg={sm.bg} color={sm.color} /></td>
+                    <td className={TD_LG_MUTED}>{i.reporter}</td>
+                    <td className={TD_LG_MUTED}>
                       {i.createdAt ? new Date(i.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '-'}
-                    </TD>
-                    <TD className="r">
+                    </td>
+                    <td className="px-3.5 py-3.5 align-middle text-xl text-neutral-900 text-right first:pl-6 last:pr-6">
                       <Dropdown menu={{ items: menu, onClick: ({ key }) => handleAction(key, i) }} trigger={['click']}>
-                        <BtnS><Dots /></BtnS>
+                        <button className="inline-flex h-[26px] cursor-pointer items-center justify-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 text-lg font-medium text-neutral-900 hover:bg-neutral-200"><Dots /></button>
                       </Dropdown>
-                    </TD>
+                    </td>
                   </tr>
                 );
               })}
-            </TBody>
-          </Table>
-        </TableWrap>
+            </tbody>
+          </table>
+        </div>
       )}
 
       {/* Report Issue 弹窗 */}
@@ -241,6 +196,6 @@ export default function ActorIssuesPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </ContentContainer>
   );
 }

@@ -6,42 +6,18 @@
 
 import { SearchOutlined, StopOutlined, ReloadOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
 import { useList, useDelete, useCustomMutation } from '@refinedev/core';
-import { Input, Select, Button, Table, Space, Tooltip, message } from 'antd';
+import { App, Input, Select, Button, Table, Space, Tooltip } from 'antd';
 import { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
-
+import { ContentContainer, StatusChip, STATUS_DISPLAY , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Run } from '@/types';
-
-/* ================================================================
-   样式
-   ================================================================ */
-
-const ToolRow = styled.div`
-  display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap;
-`;
-
-const StatusChip = styled.span<{ $bg: string; $fg: string }>`
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  padding: 0.2rem 0.6rem; border-radius: 0.4rem;
-  background: ${p => p.$bg}; color: ${p => p.$fg};
-  font-size: 1.2rem; font-weight: 500;
-`;
 
 /* ================================================================
    工具
    ================================================================ */
 
-const STATUS_CONF: Record<string, { bg: string; fg: string; label: string }> = {
-  succeeded: { bg: '#e6f7e6', fg: '#1a7d1a', label: '成功' },
-  failed: { bg: '#ffe6e6', fg: '#c41e1e', label: '失败' },
-  running: { bg: '#e6f0ff', fg: '#1a5cc4', label: '运行中' },
-  aborted: { bg: '#fff3e6', fg: '#c47a1a', label: '已中止' },
-  timeout: { bg: '#fff3e6', fg: '#c47a1a', label: '超时' },
-  ready: { bg: '#f0f0f0', fg: '#666', label: '就绪' },
-  pending: { bg: '#f0f0f0', fg: '#666', label: '等待中' },
-};
+const STATUS_CONF = STATUS_DISPLAY;
 
 function fmtDate(t: string | undefined | null): string {
   if (!t) return '—';
@@ -74,6 +50,7 @@ const STATUS_FILTERS = [
 const PAGE_SIZE = 20;
 
 export default function ActorRunsPage() {
+  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const navigate = useNavigate();
 
@@ -186,7 +163,7 @@ export default function ActorRunsPage() {
       key: 'runNumber',
       width: 60,
       sorter: (a: Run, b: Run) => a.runNumber - b.runNumber,
-      render: (v: number) => <span className="text-[#6d7178] font-mono">{v}</span>,
+      render: (v: number) => <span className="text-neutral-500 font-mono">{v}</span>,
     },
     {
       title: '状态',
@@ -195,8 +172,8 @@ export default function ActorRunsPage() {
       render: (_: string, r: Run) => {
         const sc = STATUS_CONF[r.status] || STATUS_CONF.pending;
         return <>
-          <StatusChip $bg={sc.bg} $fg={sc.fg}>{sc.label}</StatusChip>
-          {r.statusMessage && <div className="text-[1.1rem] text-[#6d7178] mt-[0.2rem]">{r.statusMessage.substring(0, 60)}</div>}
+          <StatusChip label={sc.label} bg={sc.bg} color={sc.fg} />
+          {r.statusMessage && <div className="text-lg text-neutral-500 mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
         </>;
       },
     },
@@ -214,42 +191,42 @@ export default function ActorRunsPage() {
       align: 'right' as const,
       render: (_: unknown, r: Run) =>
         r.usageUsd != null && r.usageUsd > 0
-          ? <span className="text-[#6d7178]">${r.usageUsd.toFixed(3)}</span>
-          : <span className="text-[#6d7178]">—</span>,
+          ? <span className="text-neutral-500">${r.usageUsd.toFixed(3)}</span>
+          : <span className="text-neutral-500">—</span>,
     },
     {
       title: '开始时间',
       dataIndex: 'startedAt',
       key: 'startedAt',
       sorter: (a: Run, b: Run) => new Date(a.startedAt || 0).getTime() - new Date(b.startedAt || 0).getTime(),
-      render: (v: string) => <span className="text-[#6d7178] text-[1.2rem]">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-neutral-500 text-lg">{fmtDate(v)}</span>,
     },
     {
       title: '结束时间',
       key: 'finishedAt',
-      render: (_: unknown, r: Run) => <span className="text-[#6d7178] text-[1.2rem]">{fmtDate(r.finishedAt)}</span>,
+      render: (_: unknown, r: Run) => <span className="text-neutral-500 text-lg">{fmtDate(r.finishedAt)}</span>,
     },
     {
       title: '耗时',
       dataIndex: 'durationMs',
       key: 'durationMs',
       sorter: (a: Run, b: Run) => (a.durationMs || 0) - (b.durationMs || 0),
-      render: (v: number) => <span className="text-[#6d7178]">{fmtDuration(v)}</span>,
+      render: (v: number) => <span className="text-neutral-500">{fmtDuration(v)}</span>,
     },
     {
       title: '构建',
       key: 'build',
-      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.buildNumber || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.buildNumber || '-'}</span>,
     },
     {
       title: '来源',
       key: 'origin',
-      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.origin || r.triggerType || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.origin || r.triggerType || '-'}</span>,
     },
     {
       title: '内存',
       key: 'memory',
-      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-neutral-500">{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
     },
     {
       title: '操作',
@@ -262,11 +239,11 @@ export default function ActorRunsPage() {
   const onSearchChange = (v: string) => { setSearch(v); };
   const onStatusChange = (v: string) => { setStatusFilter(v); };
 
-  if (loading && !list.length) return <PageLoader />;
+  if (loading && !list.length) return <TableSkeleton />;
 
   return (
-    <div className="p-4">
-      <ToolRow>
+    <ContentContainer>
+      <div className="mb-5 flex flex-wrap items-center gap-4">
         <Input
           placeholder="搜索运行编号..."
           prefix={<SearchOutlined />}
@@ -283,7 +260,7 @@ export default function ActorRunsPage() {
           size="small"
         />
         <div className="flex-1" />
-      </ToolRow>
+      </div>
 
       <Table
         rowKey="id"
@@ -302,6 +279,6 @@ export default function ActorRunsPage() {
         })}
         locale={{ emptyText: '暂无运行记录' }}
       />
-    </div>
+    </ContentContainer>
   );
 }

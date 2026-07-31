@@ -10,7 +10,7 @@ import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar } from '@/components';
+import { BulkActionBar , TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 import type { Dataset } from '@/types';
 
@@ -190,9 +190,7 @@ export default function DatasetsTab() {
 
   if (loading) {
     return (
-      <Flex justify="center" align="center" className="min-h-[300px]">
-        <Spin size="large" />
-      </Flex>
+      <TableSkeleton rows={5} />
     );
   }
 
@@ -205,13 +203,13 @@ export default function DatasetsTab() {
         数据集用于存储结构化数据，可导出为 JSON、JSONL、CSV、Excel 或 HTML 等格式。{' '}
         <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
       </Text>
-      <Text type="secondary" className="block mb-[1.2rem]">
+      <Text type="secondary" className="block mb-5">
         未命名的数据集将在 7 天后自动删除。{' '}
         <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
       </Text>
 
       {/* 搜索框 + 批量操作 */}
-      <Flex gap="small" className="mb-[0.8rem]">
+      <Flex gap="small" className="mb-3">
         <Input.Search
           placeholder="搜索名称或 ID..."
           value={search}

@@ -8,7 +8,7 @@
  */
 
 import { PlayCircleOutlined } from '@ant-design/icons';
-import { Empty, Button, Spin, message } from 'antd';
+import { App, Empty, Button, Spin } from 'antd';
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -23,6 +23,7 @@ interface Props {
 }
 
 export default function RunInline({ actorId, onRun }: Props) {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const { query: q, result: r } = useList<Run>({
     resource: actorId ? `actors/${actorId}/runs` : 'runs',

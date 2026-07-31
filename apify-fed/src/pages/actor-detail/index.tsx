@@ -12,15 +12,14 @@ import {
 } from '@ant-design/icons';
 import { useOne, useUpdate, useCustomMutation } from '@refinedev/core';
 import {
-  Button, Segmented, Dropdown, message, Tag, Tabs,
+  App, Button, Segmented, Dropdown, Tag, Tabs,
   Input, Typography, Avatar, Space, Card, Row, Col, Form, Flex,
 } from 'antd';
 import type { MenuProps, TabsProps } from 'antd';
 import { Suspense, useState } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
-import styled from 'styled-components';
 
-import { THEME } from '@/components';
+import { ACTOR_STATUS_LABELS as STATUS_LABELS, THEME , DetailSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
@@ -30,12 +29,7 @@ import type { Actor } from '@/types';
 
 const { Title, Text } = Typography;
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: '草稿',
-  active: '启用',
-  paused: '停用',
-  deprecated: '弃用',
-};
+
 
 const API_MENU_ITEMS: MenuProps['items'] = [
   { key: 'copy-id', label: '复制 Actor ID' },
@@ -114,51 +108,13 @@ function isRunDetailPath(segments: string[]): boolean {
    样式组件
    ================================================================ */
 
-const Section = styled.div`
-  padding: 28px;
-`;
-
-const SectionCompact = styled.div`
-  padding: 0 24px 24px;
-  max-width: 900px;
-`;
-
-const CreateTitle = styled(Title)`
-  margin: 0;
-  font-weight: 650;
-`;
-
-const NotFoundWrap = styled.div`
-  padding: 24px;
-  text-align: center;
-`;
-
-const RunDetailShell = styled.div`
-  min-height: 100vh;
-`;
-
-const HeaderArea = styled.div`
-  padding: 28px;
-`;
-
-const HeaderTitle = styled(Title)`
-  margin: 0;
-  font-weight: 650;
-  flex: 1;
-`;
-
-const TabBar = styled.div`
-  background: ${THEME.bgMuted};
-  border-top: 1px solid ${THEME.sep};
-  border-bottom: 1px solid ${THEME.sep};
-  padding: 0 16px;
-`;
 
 /* ════════════════════════════════════════════════════════════════
    新建执行器
    ════════════════════════════════════════════════════════════════ */
 
 function CreateActorView() {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [newType, setNewType] = useState('crawlee');
   const [newName, setNewName] = useState('');
@@ -186,13 +142,13 @@ function CreateActorView() {
   };
 
   return (
-    <Section>
+    <div className="p-7">
       <Flex align="center" gap={8}>
         <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/actors')} />
-        <CreateTitle level={3}>创建执行器</CreateTitle>
+        <Title level={3} className="m-0 font-[650]">创建执行器</Title>
       </Flex>
 
-      <SectionCompact>
+      <div className="max-w-[900px] px-6 pb-6">
         <Text strong className="block mb-3">选择模板</Text>
 
         <Row gutter={[8, 8]} className="mb-6">
@@ -208,7 +164,7 @@ function CreateActorView() {
                 onClick={() => setNewType(t.type)}
               >
                 <div className="text-xl mb-1">{t.icon}</div>
-                <Text strong className="text-[13px]">{t.label}</Text>
+                <Text strong className="text-sm">{t.label}</Text>
                 <Text type="secondary" className="block text-xs leading-[1.4]">
                   {t.desc}
                 </Text>
@@ -248,8 +204,8 @@ function CreateActorView() {
             </Button>
           </Form.Item>
         </Form>
-      </SectionCompact>
-    </Section>
+      </div>
+    </div>
   );
 }
 
@@ -261,23 +217,23 @@ function ActorNotFoundView({ actorId }: { actorId: string }) {
   const navigate = useNavigate();
   return (
     <div>
-      <HeaderArea>
+      <div className="p-7">
         <Flex align="center" gap={8} className="mb-2">
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/actors')} />
-          <CreateTitle level={3}>Actor 不存在</CreateTitle>
+          <Title level={3} className="m-0 font-[650]">Actor 不存在</Title>
         </Flex>
         <Text type="secondary">
           ID: {actorId} — 未找到该执行器，可能已被删除。
         </Text>
-      </HeaderArea>
-      <NotFoundWrap>
+      </div>
+      <div className="p-6 text-center">
         <Text>
           请检查执行器 ID 是否正确，或返回
           <Button type="link" onClick={() => navigate('/apify/actors')} className="px-1">
             执行器列表
           </Button>。
         </Text>
-      </NotFoundWrap>
+      </div>
     </div>
   );
 }
@@ -288,11 +244,11 @@ function ActorNotFoundView({ actorId }: { actorId: string }) {
 
 function ActorRunDetailShell() {
   return (
-    <RunDetailShell>
+    <div className="min-h-screen">
       <Suspense fallback={<PageLoader />}>
         <Outlet />
       </Suspense>
-    </RunDetailShell>
+    </div>
   );
 }
 
@@ -319,6 +275,7 @@ function ActorTabsBar({
   onStart: () => void
   running?: boolean
 }) {
+  const { message } = App.useApp();
   const slug = actor?.name ? actor.name.toLowerCase().replace(/\s+/g, '-') : actorId;
   const owner = actor?.createdBy || 'system';
   const { mutateAsync: updateActor } = useUpdate();
@@ -368,7 +325,7 @@ function ActorTabsBar({
   return (
     <>
       {/* 头部信息区 */}
-      <HeaderArea>
+      <div className="p-7">
         <Flex align="center" gap={8} className="mb-2">
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => onNavigate('/apify/actors')} title="返回列表" />
           <Avatar
@@ -379,9 +336,9 @@ function ActorTabsBar({
           >
             {actor.name?.charAt(0) || 'A'}
           </Avatar>
-          <HeaderTitle level={3}>
+          <Title level={3} className="m-0 flex-1 font-[650]">
             {actor.name || actorId}
-          </HeaderTitle>
+          </Title>
           <Tag>{actor.isPublic ? 'Public' : 'Private'}</Tag>
           <Segmented
             size="small"
@@ -422,10 +379,10 @@ function ActorTabsBar({
         <Text type="secondary" className="block mt-2">
           {actor.description || '+ 添加描述...'}
         </Text>
-      </HeaderArea>
+      </div>
 
       {/* 标签栏 */}
-      <TabBar>
+      <div className="border-y border-neutral-200 bg-neutral-100 px-4">
         <Tabs
           activeKey={currentTab}
           onChange={(key) => onNavigate(`/apify/actors/${actorId}/${key}`)}
@@ -433,7 +390,7 @@ function ActorTabsBar({
           tabBarStyle={{ margin: 0 }}
           size="small"
         />
-      </TabBar>
+      </div>
 
       {/* 子路由内容区 */}
       <Suspense fallback={<PageLoader />}>
@@ -448,6 +405,7 @@ function ActorTabsBar({
    ════════════════════════════════════════════════════════════════ */
 
 export default function ActorDetailPage() {
+  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -471,7 +429,7 @@ export default function ActorDetailPage() {
   if (isNew) return <CreateActorView />;
 
   // 加载中
-  if (loading) return <PageLoader />;
+  if (loading) return <DetailSkeleton />;
 
   // 未找到
   if (notFound || !actor) {

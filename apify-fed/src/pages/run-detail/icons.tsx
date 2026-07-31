@@ -9,19 +9,9 @@ import { THEME, StrokeIcon, ICONS } from '@/components';
 
 // ==================== 颜色调色板（映射到共享 THEME） ====================
 export const C = {
-  bg: THEME.bg,
   bgMuted: THEME.bgMuted,
   border: THEME.border,
-  text: THEME.text,
-  textMuted: THEME.textMuted,
-  primary: THEME.primary,
-  successBg: THEME.successBg,
-  successText: THEME.successText,
-  chipBg: THEME.chipBg,
-  sep: THEME.sep,
-  hover: THEME.hover,
   dangerText: THEME.dangerText,
-  warnText: THEME.warnText,
 };
 
 // ==================== 专用图标（无共享替代） ====================

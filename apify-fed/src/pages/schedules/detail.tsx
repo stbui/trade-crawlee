@@ -24,8 +24,8 @@ import {
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
 
+import { Page, StatCard , DetailSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Schedule, Run, ScheduleAction } from '@/types';
 
@@ -67,18 +67,6 @@ function explainCron(cron: string): string {
   return desc.join('，') || cron;
 }
 
-// ─── 统计卡片 ───
-
-function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub: string; color?: string }) {
-  return (
-    <Card size="small">
-      <Text type="secondary" className="text-xs">{label}</Text>
-      <StatValue style={{ color }}>{value}</StatValue>
-      <Text type="secondary" className="text-xs">{sub}</Text>
-    </Card>
-  );
-}
-
 // ─── 执行动作展示 ───
 
 function ActionDisplay({ actions }: { actions: ScheduleAction[] }) {
@@ -86,9 +74,9 @@ function ActionDisplay({ actions }: { actions: ScheduleAction[] }) {
     return <Text type="secondary">未配置执行动作</Text>;
   }
   return (
-    <Space direction="vertical" className="w-full">
+    <Space orientation="vertical" className="w-full">
       {actions.map((a, i) => (
-        <Card key={i} size="small" className="bg-[#fafafa]" bordered>
+        <Card key={i} size="small" className="bg-neutral-50" variant="outlined">
           <Flex justify="space-between" align="center">
             <Space>
               <Tag color={a.type === 'RUN_ACTOR' ? 'blue' : 'purple'}>
@@ -160,67 +148,12 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
             <Text code>{action.actorId || action.actorTaskId}</Text>
           </Space>
         }>
-          <InputParamPre>
+          <pre className="m-0 overflow-auto rounded-lg border border-neutral-200 bg-neutral-100 p-4 font-mono text-xs">
             {JSON.stringify(action.input, null, 2)}
-          </InputParamPre>
+          </pre>
         </Card>
       ))}
     </>
-  );
-}
-
-// ─── 详情页导航与操作栏 ───
-
-function DetailToolbar({
-  schedule,
-  onToggle,
-  onRunNow,
-  onEdit,
-  onDuplicate,
-  onDelete,
-  onExport,
-  onBack,
-}: {
-  schedule: Schedule
-  onToggle: (checked: boolean) => void
-  onRunNow: () => void
-  onEdit: () => void
-  onDuplicate: () => void
-  onDelete: () => void
-  onExport: () => void
-  onBack: () => void
-}) {
-  const moreMenu: MenuProps['items'] = [
-    { key: 'duplicate', icon: <CopyOutlined />, label: '复制' },
-    { key: 'export', icon: <ExportOutlined />, label: '导出 JSON' },
-    { type: 'divider' },
-    { key: 'delete', icon: <DeleteOutlined />, label: '删除', danger: true },
-  ];
-
-  return (
-    <Flex justify="space-between" align="flex-start" className="mb-2">
-      <Space>
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack} type="text" />
-        <Title level={3} className="m-0">
-          {schedule.name || `Schedule ${schedule.id?.slice(0, 8)}`}
-        </Title>
-      </Space>
-      <Space>
-        <Switch checkedChildren="启用" unCheckedChildren="暂停" checked={schedule.isEnabled} onChange={onToggle} />
-        <Button icon={<PlayCircleOutlined />} onClick={onRunNow}>Run now</Button>
-        <Button icon={<EditOutlined />} onClick={onEdit}>编辑</Button>
-        <Dropdown
-          menu={{ items: moreMenu, onClick: ({ key }) => {
-            if (key === 'delete') onDelete();
-            else if (key === 'duplicate') onDuplicate();
-            else if (key === 'export') onExport();
-          } }}
-          trigger={['click']}
-        >
-          <Button icon={<MoreOutlined />} />
-        </Dropdown>
-      </Space>
-    </Flex>
   );
 }
 
@@ -348,39 +281,53 @@ export default function ScheduleDetailPage() {
   };
 
   /* ── 状态分发 ── */
-  if (loading) return <PageLoader />;
+  if (loading) return <DetailSkeleton />;
 
   if (notFound || !schedule) {
     return (
-      <PageWrap>
+      <div className="p-6">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <AlertMargin type="warning" message="定时任务不存在或已被删除" />
-      </PageWrap>
+        <Alert type="warning" title="定时任务不存在或已被删除" className="mt-4" />
+      </div>
     );
   }
 
   return (
-    <PageWrap>
-      <DetailToolbar
-        schedule={schedule}
-        onToggle={handleToggle}
-        onRunNow={handleRunNow}
-        onEdit={() => navigate(`/apify/schedules/${schedule.id}/edit`)}
-        onDuplicate={handleDuplicate}
-        onDelete={handleDelete}
-        onExport={handleExport}
-        onBack={() => navigate('/apify/schedules')}
-      />
-
+    <Page
+      title={schedule.name || `Schedule ${schedule.id?.slice(0, 8)}`}
+      backTo="/apify/schedules"
+      actions={(
+        <Space>
+          <Switch checkedChildren="启用" unCheckedChildren="暂停" checked={schedule.isEnabled} onChange={handleToggle} />
+          <Button icon={<PlayCircleOutlined />} onClick={handleRunNow}>Run now</Button>
+          <Button icon={<EditOutlined />} onClick={() => navigate(`/apify/schedules/${schedule.id}/edit`)}>编辑</Button>
+          <Dropdown
+            menu={{ items: [
+              { key: 'duplicate', icon: <CopyOutlined />, label: '复制' },
+              { key: 'export', icon: <ExportOutlined />, label: '导出 JSON' },
+              { type: 'divider' },
+              { key: 'delete', icon: <DeleteOutlined />, label: '删除', danger: true },
+            ], onClick: ({ key }) => {
+              if (key === 'delete') handleDelete();
+              else if (key === 'duplicate') handleDuplicate();
+              else if (key === 'export') handleExport();
+            } }}
+            trigger={['click']}
+          >
+            <Button icon={<MoreOutlined />} />
+          </Dropdown>
+        </Space>
+      )}
+    >
       {/* Meta 信息 */}
       <Descriptions size="small" column={4} className="mb-6">
         <Descriptions.Item label="状态">
           <Tag color={schedule.isEnabled ? 'green' : 'red'}>{schedule.isEnabled ? 'Active' : 'Paused'}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Cron">
-          <CronTag icon={<ClockCircleOutlined />}>{schedule.cronExpression || '—'}</CronTag>
+          <Tag icon={<ClockCircleOutlined />} className="font-mono">{schedule.cronExpression || '—'}</Tag>
           <Text type="secondary" className="text-xs ml-2">{explainCron(schedule.cronExpression)}</Text>
         </Descriptions.Item>
         <Descriptions.Item label="时区">{schedule.timezone || '—'}</Descriptions.Item>
@@ -400,16 +347,16 @@ export default function ScheduleDetailPage() {
       <Title level={5} className="mb-3">概览</Title>
       <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
-          <StatCard label="总运行数" value={stats.total} sub="历史运行次数" />
+          <StatCard label="总运行数" value={stats.total} sub="历史运行次数" size="2xl" />
         </Col>
         <Col xs={12} sm={6}>
-          <StatCard label="成功率" value={`${stats.successRate}%`} sub={`${stats.succeeded} 成功 / ${stats.failed} 失败`} color="#22b455" />
+          <StatCard label="成功率" value={`${stats.successRate}%`} sub={`${stats.succeeded} 成功 / ${stats.failed} 失败`} color="#22b455" size="2xl" />
         </Col>
         <Col xs={12} sm={6}>
-          <StatCard label="平均耗时" value={`${stats.avgDur}s`} sub="平均执行时间" />
+          <StatCard label="平均耗时" value={`${stats.avgDur}s`} sub="平均执行时间" size="2xl" />
         </Col>
         <Col xs={12} sm={6}>
-          <StatCard label="下次运行" value={fmtTime(schedule.nextRunAt)} sub="下次计划运行" />
+          <StatCard label="下次运行" value={fmtTime(schedule.nextRunAt)} sub="下次计划运行" size="2xl" />
         </Col>
       </Row>
 
@@ -427,18 +374,7 @@ export default function ScheduleDetailPage() {
 
       {/* 输入参数 */}
       <InputParamsSection actions={schedule.actions} />
-    </PageWrap>
+    </Page>
   );
 }
 
-// ── Styled components ──
-const PageWrap = styled.div`padding:24px;`;
-const StatValue = styled.div`font-size:24px;font-weight:600;`;
-const InputParamPre = styled.pre`
-  background:#f5f5f5;border:1px solid #e6e8ea;
-  border-radius:8px;padding:16px;
-  font-family:'IBM Plex Mono',monospace;font-size:12px;
-  overflow:auto;margin:0;
-`;
-const CronTag = styled(Tag)`font-family:monospace;`;
-const AlertMargin = styled(Alert)`margin-top:16px;`;

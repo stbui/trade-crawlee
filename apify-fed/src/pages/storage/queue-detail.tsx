@@ -18,8 +18,8 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
 
+import { Page, StatCard , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 
 const { Text, Title } = Typography;
@@ -162,11 +162,11 @@ export default function RequestQueueDetailPage() {
   ];
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <BackButton icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} />
+      <Card variant="borderless" styles={{ body: { padding: '2rem' } }}>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} className="mb-6" />
         <Result
           status="error"
           title="加载失败"
@@ -180,23 +180,11 @@ export default function RequestQueueDetailPage() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      {/* Header */}
-      <Flex justify="space-between" align="flex-start" className="mb-6">
-        <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} type="text" />
-          <div>
-            <Space>
-              <Title level={4} className="m-0">
-                请求队列 {id?.slice(0, 12)}...
-              </Title>
-              <Tag icon={<UnorderedListOutlined />} color="cyan">默认请求队列</Tag>
-            </Space>
-            <div>
-              <Text code className="text-xs">{id}</Text>
-            </div>
-          </div>
-        </Space>
+    <Page
+      title={<>请求队列 {id?.slice(0, 12)}... <Tag icon={<UnorderedListOutlined />} color="cyan">默认请求队列</Tag></>}
+      backTo="/apify/storage/queues"
+      description={<Text code className="text-xs">{id}</Text>}
+      actions={(
         <Space>
           <Button onClick={() => {
             navigator.clipboard?.writeText(`${origin}/api/request-queues/${id}`);
@@ -209,39 +197,35 @@ export default function RequestQueueDetailPage() {
           </Button>
           <Button danger icon={<DeleteOutlined />} onClick={handleDelete}>删除</Button>
         </Space>
-      </Flex>
-
+      )}
+    >
       {/* 统计卡片 */}
       <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatLabel>总计</StatLabel>
-            <StatValue>{stats.total}</StatValue>
+            <StatCard label="总计" value={stats.total} size="2xl" color="#171717" />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatLabel>等待中</StatLabel>
-            <StatValue className="text-[#d48806]">{stats.pending}</StatValue>
+            <StatCard label="等待中" value={stats.pending} size="2xl" color="#d48806" />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatLabel>已处理</StatLabel>
-            <StatValue className="text-[#22b455]">{stats.handled}</StatValue>
+            <StatCard label="已处理" value={stats.handled} size="2xl" color="#22b455" />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatLabel>失败</StatLabel>
-            <StatValue className="text-[#e03c31]">{stats.failed}</StatValue>
+            <StatCard label="失败" value={stats.failed} size="2xl" color="#e03c31" />
           </Card>
         </Col>
       </Row>
 
       {/* 柱状图 */}
       {chartData.length > 0 && (
-        <ChartBlock>
+        <div className="mb-10">
           <Title level={5} className="mb-3">请求状态分布</Title>
           <Card size="small" styles={{ body: { padding: 16 } }}>
             <Bar
@@ -262,7 +246,7 @@ export default function RequestQueueDetailPage() {
               legend={false}
             />
           </Card>
-        </ChartBlock>
+        </div>
       )}
 
       {/* 请求列表 */}
@@ -292,12 +276,7 @@ export default function RequestQueueDetailPage() {
           locale={{ emptyText: <Empty description="暂无请求" /> }}
         />
       </Card>
-    </Card>
+    </Page>
   );
 }
 
-// ── Styled components ──
-const StatValue = styled.div`font-size:24px;font-weight:600;`;
-const StatLabel = styled.span`font-size:12px;color:#999;`;
-const ChartBlock = styled.div`margin-bottom:2.4rem;`;
-const BackButton = styled(Button)`margin-bottom:1.6rem;`;

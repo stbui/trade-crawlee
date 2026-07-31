@@ -9,9 +9,9 @@ import {
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
 
 import { useInvalidate } from '@refinedev/core';
+import { Page , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Dataset, DatasetItem } from '@/types';
 
@@ -229,11 +229,11 @@ export default function DatasetDetailPage() {
     [handleExport]);
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-[1.6rem]" />
+      <Card variant="borderless" styles={{ body: { padding: '2.4rem 3.2rem' } }}>
+        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Result
           status="error"
           title="加载失败"
@@ -245,8 +245,8 @@ export default function DatasetDetailPage() {
   }
   if (!meta && items.length === 0) {
     return (
-      <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-[1.6rem]" />
+      <Card variant="borderless" styles={{ body: { padding: '2.4rem 3.2rem' } }}>
+        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Empty description="数据集不存在或已被删除" />
       </Card>
     );
@@ -256,14 +256,10 @@ export default function DatasetDetailPage() {
      渲染
      ================================================================ */
   return (
-    <div className="px-6 py-3">
-      {/* ===== Header ===== */}
-      <Flex justify="space-between" align="flex-start" >
-        <Space align="center" size="middle">
-          <Button icon={<ArrowLeftOutlined />} type="text" onClick={() => navigate('/apify/storage')} />
-          <Typography.Title level={4} >{meta?.name || '未命名'}</Typography.Title>
-        </Space>
-
+    <Page
+      title={meta?.name || '未命名'}
+      backTo="/apify/storage"
+      actions={(
         <Space>
           <Dropdown menu={{ items: actionMenuItems }} trigger={['click']}>
             <Button>操作 <DownOutlined /></Button>
@@ -281,8 +277,8 @@ export default function DatasetDetailPage() {
             <Button type="primary">导出 <DownOutlined /></Button>
           </Dropdown>
         </Space>
-      </Flex>
-
+      )}
+    >
       {/* ===== Subtitle ===== */}
       <Space>
         <Typography.Link href={`/api/datasets/${id}`} target="_blank">#{id}</Typography.Link>
@@ -299,7 +295,7 @@ export default function DatasetDetailPage() {
         <Descriptions
           size="small"
           column={3}
-          variant="bordered"
+          bordered
           labelStyle={{ color: '#919191', fontWeight: 500, width: 120 }}
           className="mb-8"
         >
@@ -317,7 +313,7 @@ export default function DatasetDetailPage() {
 
 
       {/* ===== 顶栏：预览链接 + 表格/JSON 切换 ===== */}
-      <Flex align="center" className="mb-[1.2rem]">
+      <Flex align="center" className="mb-5">
 
         <Segmented
           value={view}
@@ -345,7 +341,7 @@ export default function DatasetDetailPage() {
 
       {/* ===== 隐藏字段提示 ===== */}
       {view === 'all' && !showHidden && hiddenFields.length > 0 && (
-        <Space className="mb-[1.2rem]">
+        <Space className="mb-5">
           <Text type="secondary">隐藏了 {hiddenFields.length} 个字段。</Text>
           <Button type="link" size="small" onClick={() => setShowHidden(true)} className="p-0">
             显示全部
@@ -356,9 +352,9 @@ export default function DatasetDetailPage() {
       {/* ===== 内容区 ===== */}
       {format === 'json' ? (
         <Card size="small" styles={{ body: { background: '#fafafa' } }}>
-          <JsonPre>
+          <pre className="m-0 overflow-auto">
             {JSON.stringify(paged.map(it => it.data), null, 2)}
-          </JsonPre>
+          </pre>
         </Card>
       ) : paged.length === 0 ? (
         <Empty description="暂无数据" />
@@ -383,9 +379,8 @@ export default function DatasetDetailPage() {
           size="small"
         />
       )}
-    </div>
+    </Page>
   );
 }
 
 // ── Styled components ──
-const JsonPre = styled.pre`overflow:auto;margin:0;`;

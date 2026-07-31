@@ -7,42 +7,13 @@
 import { Button, Input } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
-import styled from 'styled-components';
 
-import { THEME, StrokeIcon, ICONS } from '@/components';
+import { THEME, StrokeIcon, ICONS, PageHeader } from '@/components';
+import { cn } from '@/components/lib/cn';
 import AiChatPanel, { AiToggleBtn } from '@/components/AiChatPanel';
 
 const theme = THEME;
 
-const Page=styled.div`background:#fff;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;font-size:16px;color:${THEME.text};display:flex;flex-direction:column;height:calc(100vh - 60px);`;
-const PH=styled.div`padding:1.829rem;border-bottom:1px solid ${THEME.sep};`;
-const PHTR=styled.div`display:flex;justify-content:space-between;align-items:center;`;
-const PHH=styled.h1`font-size:2.286rem;line-height:2.743rem;font-weight:650;font-family:Inter,sans-serif;margin:0;`;
-
-
-const Body=styled.div`display:flex;flex:1;overflow:hidden;`;
-const Sidebar=styled.div`width:280px;border-right:1px solid ${THEME.sep};overflow-y:auto;padding:1.2rem;flex-shrink:0;`;
-const SideTitle=styled.div`font-size:1.2rem;font-weight:600;color:${THEME.textMuted};text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.8rem;`;
-const TemplateCard=styled.div<{$active?:boolean}>`
-  padding:1rem;border:1px solid ${p=>p.$active?theme.primary:theme.border};border-radius:8px;margin-bottom:0.8rem;cursor:pointer;
-  background:${p=>p.$active?`${THEME.primary}08`:theme.bg};transition:all 0.12s;
-  &:hover{border-color:${THEME.primary};}
-  .name{font-size:1.4rem;font-weight:600;margin-bottom:0.2rem;}
-  .desc{font-size:1.2rem;color:${THEME.textMuted};line-height:1.5;}
-  .cat{display:inline-flex;padding:0.1rem 0.4rem;border-radius:3px;background:${THEME.chipBg};font-size:1.1rem;color:${THEME.textMuted};margin-top:0.4rem;}
-`;
-
-const Main=styled.div`flex:1;display:flex;flex-direction:column;overflow:hidden;`;
-const Toolbar=styled.div`display:flex;align-items:center;justify-content:space-between;padding:0.8rem 1.2rem;border-bottom:1px solid ${THEME.sep};background:${THEME.bgMuted};`;
-const ToolbarLeft=styled.div`display:flex;align-items:center;gap:0.8rem;`;
-const EditorWrap=styled.div`flex:1;overflow:hidden;position:relative;`;
-const CodeArea=styled.textarea`
-  width:100%;height:100%;border:none;outline:none;resize:none;padding:1.6rem;
-  font-family:'IBM Plex Mono',Consolas,monospace;font-size:1.4rem;line-height:1.7;
-  color:#d4d4d4;background:#1e1e1e;tab-size:2;
-`;
-const Output=styled.div`height:200px;border-top:1px solid ${THEME.sep};background:#1e1e1e;color:#d4d4d4;padding:1rem 1.6rem;font-family:'IBM Plex Mono',monospace;font-size:1.2rem;line-height:1.6;overflow-y:auto;`;
-const LogLine=styled.div<{$c?:string}>`color:${p=>p.$c==='green'?theme.successText:p.$c==='red'?theme.dangerText:p.$c==='yellow'?'#ffc53d':'#d4d4d4'};`;
 
 interface Template {
   id:string;name:string;category:string;description:string;icon:string
@@ -107,30 +78,33 @@ export default function ActorDevPage(){
     }else{addLog('❌ Failed to start run', 'red');setRunning(false);}
   };
 
-  return<Page>
-    <PH><PHTR><PHH>{name||'Actor Dev'}</PHH><div style={{ display: 'flex', gap: '0.8rem' }}><Button disabled={running} onClick={handleDeploy} icon={<StrokeIcon d={ICONS.code} />}>部署</Button><Button type="primary" disabled={running} onClick={handleRun} icon={<StrokeIcon d={ICONS.play} />}>测试运行</Button></div></PHTR></PH>
-    <Body>
-      <Sidebar>
-        <SideTitle>模板</SideTitle>
-        {templates.map(t=><TemplateCard key={t.id} $active={selected?.id===t.id} onClick={()=>selectTemplate(t)}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}><span>{t.icon}</span><span className="name">{t.name}</span></div>
-          <div className="desc">{t.description}</div><div className="cat">{t.category}</div>
-        </TemplateCard>)}
-      </Sidebar>
-      <Main>
-        <Toolbar>
-          <ToolbarLeft>
-            <Input bordered={false} value={name} onChange={e=>setName(e.target.value)} placeholder="Actor name..." style={{ fontSize: '1.4rem', fontWeight: 600, width: 200, fontFamily: 'Inter,sans-serif' }} />
-            {selected&&<span style={{ fontSize: '1.2rem', color: THEME.textMuted }}>{selected.category} · TypeScript</span>}
-          </ToolbarLeft>
+  return<div className="flex h-[calc(100vh-60px)] min-h-full flex-col bg-white font-sans text-base text-neutral-900">
+    <div className="flex items-center justify-between border-b border-neutral-200 p-7"><div className="flex items-center justify-between"><h1 className="m-0 font-sans text-4xl font-semibold leading-[44px]">{name||'Actor Dev'}</h1><div style={{ display: 'flex', gap: '0.8rem' }}><Button disabled={running} onClick={handleDeploy} icon={<StrokeIcon d={ICONS.code} />}>部署</Button><Button type="primary" disabled={running} onClick={handleRun} icon={<StrokeIcon d={ICONS.play} />}>测试运行</Button></div></div></div>
+    <div className="flex flex-1 overflow-hidden">
+      <div className="w-[280px] shrink-0 overflow-y-auto border-r border-neutral-200 p-5">
+        <div className="mb-3 text-lg font-semibold uppercase tracking-[0.5px] text-neutral-500">模板</div>
+        {templates.map(t=><div key={t.id} onClick={()=>selectTemplate(t)} className={cn(
+          'mb-3 cursor-pointer rounded-lg border p-4 transition-all duration-100 hover:border-primary',
+          selected?.id===t.id ? 'border-primary bg-primary/3' : 'border-neutral-200 bg-white',
+        )}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}><span>{t.icon}</span><span className="mb-0.5 block text-xl font-semibold">{t.name}</span></div>
+          <div className="text-lg leading-normal text-neutral-500">{t.description}</div><div className="mt-1 inline-flex rounded-xs bg-chip px-1.5 py-0.5 text-lg text-neutral-500">{t.category}</div>
+        </div>)}
+      </div>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-100 px-5 py-3">
+          <div className="flex items-center gap-3">
+            <Input bordered={false} value={name} onChange={e=>setName(e.target.value)} placeholder="Actor name..." className="text-xl font-semibold" style={{ width: 200 }} />
+            {selected&&<span className="text-lg text-neutral-500">{selected.category} · TypeScript</span>}
+          </div>
           <AiToggleBtn $active={aiOpen} onClick={() => setAiOpen(v => !v)}>
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M12 2l2.4 7.2L22 9.5l-5.8 5.2 1.7 7.3L12 17.5 6.1 22l1.7-7.3L2 9.5l7.6-.3L12 2z"/></svg>
             AI
           </AiToggleBtn>
-        </Toolbar>
-        <EditorWrap><CodeArea value={code} onChange={e=>setCode(e.target.value)} spellCheck={false} placeholder="// Write your Crawlee actor code here..."/></EditorWrap>
-        <Output>{logs.map((l, i)=><LogLine key={i} $c={l.includes('✅')||l.includes('succeeded')?'green':l.includes('❌')||l.includes('Failed')?'red':l.includes('▶️')||l.includes('🚀')?'yellow':undefined}>{l}</LogLine>)}</Output>
-      </Main>
+        </div>
+        <div className="relative flex-1 overflow-hidden"><textarea value={code} onChange={e=>setCode(e.target.value)} spellCheck={false} placeholder="// Write your Crawlee actor code here..." className="size-full resize-none border-0 bg-[#1e1e1e] p-6 font-mono text-xl leading-relaxed text-[#d4d4d4] outline-none [tab-size:2]"/></div>
+        <div className="h-[200px] overflow-y-auto border-t border-neutral-200 bg-[#1e1e1e] px-6 py-4 font-mono text-lg leading-normal text-[#d4d4d4]">{logs.map((l, i)=><div key={i} className={l.includes('✅')||l.includes('succeeded')?'text-success':l.includes('❌')||l.includes('Failed')?'text-failed':l.includes('▶️')||l.includes('🚀')?'text-star':'text-[#d4d4d4]'}>{l}</div>)}</div>
+      </div>
       <AiChatPanel
         open={aiOpen}
         onToggle={() => setAiOpen(v => !v)}
@@ -138,6 +112,6 @@ export default function ActorDevPage(){
         inputSchema={selected?.inputSchema || {}}
         onApplyCode={handleApplyCode}
       />
-    </Body>
-  </Page>;
+    </div>
+  </div>;
 }

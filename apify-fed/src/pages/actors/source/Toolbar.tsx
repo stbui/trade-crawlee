@@ -5,7 +5,6 @@
 import { SaveOutlined, BuildOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 
-import { TopBar, TopBarLeft, TopBarRight } from './styled';
 
 interface ToolbarProps {
   onSave: () => void
@@ -17,9 +16,9 @@ interface ToolbarProps {
 
 export default function Toolbar({ onSave, onBuild, onRun, saving, building }: ToolbarProps) {
   return (
-    <TopBar>
-      <TopBarLeft />
-      <TopBarRight>
+    <div className="flex items-center justify-between gap-5 border-b border-neutral-200 bg-white pb-3">
+      <div className="flex min-w-0 items-center gap-5" />
+      <div className="flex shrink-0 items-center gap-2.5">
         <Button icon={<SaveOutlined />} onClick={onSave} loading={saving}>保存</Button>
         <Button type="primary" icon={<BuildOutlined />} onClick={onBuild} loading={building}>构建</Button>
         <Button
@@ -29,7 +28,7 @@ export default function Toolbar({ onSave, onBuild, onRun, saving, building }: To
         >
           运行
         </Button>
-      </TopBarRight>
-    </TopBar>
+      </div>
+    </div>
   );
 }

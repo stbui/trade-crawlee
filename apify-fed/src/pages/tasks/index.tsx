@@ -17,8 +17,9 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar, RowActions } from '@/components';
+import { BulkActionBar, Page, RowActions } from '@/components';
 import type { BulkAction } from '@/components';
+import { TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Task } from '@/types';
 
@@ -184,26 +185,22 @@ export default function TasksPage() {
     },
   ], [navigate, handleDelete]);
 
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
 
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      {/* 页面头部 */}
-      <Flex justify="space-between" align="center" className="mb-[0.8rem]">
-        <Title level={4} className="font-[650] m-0">已保存任务</Title>
+    <Page
+      title="已保存任务"
+      description="任务是已保存的执行器配置，可重复使用、定时执行或共享给团队成员。"
+      actions={(
         <Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/actors/new')}>
             新建任务
           </Button>
           <Button>API</Button>
         </Space>
-      </Flex>
-      <Paragraph type="secondary" className="mb-[1.6rem]">
-        任务是已保存的执行器配置，可重复使用、定时执行或共享给团队成员。
-      </Paragraph>
-
-      {/* 筛选区 */}
-      <Flex justify="space-between" align="center" wrap className="mb-3 gap-2">
+      )}
+      toolbar={(
+        <Flex justify="space-between" align="center" wrap className="gap-2">
         <Space wrap>
           <Input
             prefix={<SearchOutlined />}
@@ -223,6 +220,8 @@ export default function TasksPage() {
           {filtered.length} 个任务
         </Text>
       </Flex>
+      )}
+    >
 
       {/* 表格 */}
       {filtered.length === 0 ? (
@@ -255,6 +254,6 @@ export default function TasksPage() {
           locale={{ emptyText: <Empty description="暂无任务" /> }}
         />
       )}
-    </Card>
+    </Page>
   );
 }

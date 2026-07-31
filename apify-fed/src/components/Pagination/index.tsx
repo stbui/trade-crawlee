@@ -2,41 +2,10 @@
  * 通用分页组件 — Footer + Items per page + Go-to-page + 页码区间
  */
 import { useState } from 'react';
-import styled from 'styled-components';
 
 import { StrokeIcon, ICONS } from '../icons';
-import { THEME, PAGE_SIZES, pageRange } from '../theme';
-
-/* ── 样式 ── */
-
-export const PaginationFooter = styled.div`
-  display: flex; align-items: center; justify-content: space-between;
-`;
-const BtnSmall = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  border: 1px solid ${THEME.border}; color: ${THEME.text}; background: ${THEME.bgMuted};
- padding: 0 8px; border-radius: 6px; cursor: pointer;
-  &:hover { background: #e8e8e8; }
-  &:disabled { color: #ccc; cursor: default; }
-`;
-const PageBtns = styled.div`display: inline-flex; gap: 0.4rem;`;
-const PageBtn = styled.button<{ $cur?: boolean }>`
-  padding: 0; min-width: 28px; border-radius: 6px; border: none;
-  background: ${p => p.$cur ? THEME.primary : 'transparent'};
-  color: ${p => p.$cur ? '#fff' : THEME.text};
-  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  &:hover { background: ${p => p.$cur ? THEME.primaryHover : THEME.chipBg}; }
-  &:disabled { color: #ccc; cursor: default; background: transparent; }
-`;
-const GoToWrap = styled.div`
-  display: flex; align-items: center; gap: 0.4rem; color: ${THEME.textMuted};
-  input { width: 4rem; border: 1px solid ${THEME.border}; border-radius: 6px; text-align: center;  color: ${THEME.text}; outline: none; &:focus { border-color: ${THEME.primary}; } }
-`;
-const Select = styled.select`
-  border: 1px solid ${THEME.border}; border-radius: 6px;
-  background: ${THEME.bgMuted}; 
-  color: ${THEME.text}; padding: 0 8px; cursor: pointer;
-`;
+import { PAGE_SIZES, pageRange } from '../theme';
+import { cn } from '../lib/cn';
 
 /* ── 接口 ── */
 
@@ -60,40 +29,69 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
   };
 
   return (
-    <PaginationFooter>
-      <div style={{  color: THEME.textMuted, display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div className="flex items-center justify-between">
+      <div style={{ color: '#999', display: 'flex', alignItems: 'center', gap: 8 }}>
         每页条数：
-        <Select value={pageSize} onChange={e => onPageSizeChange(Number(e.target.value))}>
+        <select
+          value={pageSize}
+          onChange={e => onPageSizeChange(Number(e.target.value))}
+          className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-100 px-2 text-neutral-900"
+        >
           {PAGE_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-        </Select>
+        </select>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.6rem' }}>
-        <GoToWrap>
+        <div className="flex items-center gap-1.5 text-neutral-500">
           跳转到：
           <input
             type="text" value={goToVal}
             onChange={e => setGoToVal(e.target.value.replace(/\D/g, ''))}
             onKeyDown={e => { if (e.key === 'Enter') handleGoTo(); }}
             placeholder={`${safePage}`}
+            className="w-16 rounded-md border border-neutral-200 text-center text-neutral-900 outline-none focus:border-primary"
           />
-          <BtnSmall onClick={handleGoTo} disabled={!goToVal}>Go</BtnSmall>
-        </GoToWrap>
+          <button
+            onClick={handleGoTo}
+            disabled={!goToVal}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-100 px-2 text-neutral-900 hover:bg-neutral-200 disabled:cursor-default disabled:text-neutral-300"
+          >
+            Go
+          </button>
+        </div>
 
-        <PageBtns>
-          <PageBtn disabled={safePage <= 1} onClick={() => onPageChange(safePage - 1)}>
+        <div className="inline-flex gap-1.5">
+          <button
+            disabled={safePage <= 1}
+            onClick={() => onPageChange(safePage - 1)}
+            className={pageBtnClass(false)}
+          >
             <StrokeIcon d={ICONS.chevronRight} style={{ transform: 'rotate(180deg)' }} />
-          </PageBtn>
+          </button>
           {pageRange(safePage, total).map((p, i) =>
             p === -1
-              ? <PageBtn key={`e-${i}`} disabled style={{ cursor: 'default' }}>…</PageBtn>
-              : <PageBtn key={p} $cur={p === safePage} onClick={() => onPageChange(p)}>{p}</PageBtn>,
+              ? <button key={`e-${i}`} disabled style={{ cursor: 'default' }} className={pageBtnClass(false)}>…</button>
+              : <button key={p} onClick={() => onPageChange(p)} className={pageBtnClass(p === safePage)}>{p}</button>,
           )}
-          <PageBtn disabled={safePage >= total} onClick={() => onPageChange(safePage + 1)}>
+          <button
+            disabled={safePage >= total}
+            onClick={() => onPageChange(safePage + 1)}
+            className={pageBtnClass(false)}
+          >
             <StrokeIcon d={ICONS.chevronRight} />
-          </PageBtn>
-        </PageBtns>
+          </button>
+        </div>
       </div>
-    </PaginationFooter>
+    </div>
+  );
+}
+
+function pageBtnClass(cur: boolean): string {
+  return cn(
+    'inline-flex min-w-7 cursor-pointer items-center justify-center rounded-md border-0 p-0',
+    'disabled:cursor-default disabled:bg-transparent disabled:text-neutral-300',
+    cur
+      ? 'bg-primary text-white hover:bg-primary-hover'
+      : 'bg-transparent text-neutral-900 hover:bg-chip',
   );
 }

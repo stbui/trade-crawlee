@@ -1,63 +1,56 @@
+'use client';
+
 /**
- * PageHeader — 标准页面头部
+ * PageHeader — 统一页面头部（标题 + 描述 + 操作区）
+ *
+ * 全站页面头部的唯一形态，替代各页自建 h1/Title 结构。
  */
-import styled from 'styled-components';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
-import { THEME } from '../theme';
+import { StrokeIcon, ICONS } from '../icons';
+import { cn } from '../lib/cn';
 
-export const PageHeader = styled.div`
-  padding: 1.829rem;
-`;
+interface PageHeaderProps {
+  title: ReactNode
+  description?: ReactNode
+  /** 右上角操作区 */
+  actions?: ReactNode
+  /** 显示返回箭头，点击回退到该路径 */
+  backTo?: string
+  /** 底部边框变体（如 actor-dev 的条状头部） */
+  bordered?: boolean
+  className?: string
+}
 
-export const PageHeaderMain = styled.div`
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1.2rem;
-`;
+export function PageHeader({ title, description, actions, backTo, bordered, className }: PageHeaderProps) {
+  const navigate = useNavigate();
 
-export const PageHeaderTopRow = styled.div`
-  display: flex; justify-content: space-between; align-items: center; align-self: stretch;
-`;
-
-export const PageHeaderHeading = styled.h1`
-  font-size: 2.286rem; line-height: 2.743rem; font-weight: 650;
-  font-family: Inter, sans-serif; margin: 0; color: ${THEME.text};
-`;
-
-export const PageHeaderDesc = styled.div`
-  font-size: 1.371rem; line-height: 1.829rem; font-weight: 500;
-  color: ${THEME.textMuted}; font-family: Inter, sans-serif;
-  a { color: ${THEME.primary}; text-decoration: none; &:hover { text-decoration: underline; } }
-`;
-
-export const BtnSecondary = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  border: 1px solid ${THEME.border}; color: ${THEME.text}; background: ${THEME.bgMuted};
-  font-size: 1.6rem; font-weight: 500; font-family: Inter, sans-serif;
-  height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;
-  &:hover { background: #e8e8e8; }
-`;
-
-export const BtnPrimary = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  border: 1px solid transparent; color: #fff; background: ${THEME.primary};
-  font-size: 1.6rem; font-weight: 500; font-family: Inter, sans-serif;
-  height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;
-  &:hover { background: ${THEME.primaryHover}; }
-`;
-
-export const BtnSmall = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  border: 1px solid ${THEME.border}; color: ${THEME.text}; background: ${THEME.bgMuted};
-  font-size: 1.371rem; font-weight: 500; font-family: Inter, sans-serif;
-  height: 28px; padding: 0 8px; border-radius: 6px; cursor: pointer;
-  &:hover { background: #e8e8e8; }
-  &:disabled { color: #ccc; cursor: default; }
-`;
-
-export const BtnGhost = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  border: 1px solid transparent; color: ${THEME.text}; background: transparent;
-  font-size: 1.6rem; font-weight: 500; font-family: Inter, sans-serif;
-  height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;
-  &:hover { background: ${THEME.chipBg}; }
-  &:disabled { color: #ccc; background: transparent; cursor: default; }
-`;
+  return (
+    <div className={cn('px-8 py-7', bordered && 'border-b border-neutral-200', className)}>
+      <div className="flex flex-col items-start gap-5">
+        <div className="flex w-full items-center justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            {backTo && (
+              <button
+                type="button"
+                onClick={() => navigate(backTo)}
+                className="flex cursor-pointer border-0 bg-transparent p-1.5 text-neutral-500 hover:text-neutral-900"
+                aria-label="返回"
+              >
+                <StrokeIcon d={ICONS.arrowLeft} size={20} />
+              </button>
+            )}
+            <h1 className="m-0 truncate text-4xl leading-[44px] text-neutral-900">
+              {title}
+            </h1>
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
+        </div>
+        {description && (
+          <div className="text-xl font-medium leading-7 text-neutral-500">{description}</div>
+        )}
+      </div>
+    </div>
+  );
+}

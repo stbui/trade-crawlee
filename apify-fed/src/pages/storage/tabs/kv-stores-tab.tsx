@@ -10,7 +10,7 @@ import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar } from '@/components';
+import { BulkActionBar , TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 
 const { Text } = Typography;
@@ -177,9 +177,7 @@ export default function KvStoresTab() {
 
   if (loading) {
     return (
-      <Flex justify="center" align="center" className="min-h-[300px]">
-        <Spin size="large" />
-      </Flex>
+      <TableSkeleton rows={5} />
     );
   }
 
@@ -192,15 +190,15 @@ export default function KvStoresTab() {
         键值存储将记录或文件保存在唯一键下，用于存储输入/输出、持久化爬取状态、保存截图等。
         <a href="https://docs.apify.com/platform/storage/key-value-store" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
       </Text>
-      <Text type="secondary" className="block mb-[1.2rem]">
+      <Text type="secondary" className="block mb-5">
         未命名的键值存储将在 7 天后自动删除。
         <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
       </Text>
 
-      <Text strong className="block mb-[1.2rem]">{filtered.length} 键值存储</Text>
+      <Text strong className="block mb-5">{filtered.length} 键值存储</Text>
 
       {/* 搜索 + 批量操作 */}
-      <Flex gap="small" className="mb-[0.8rem]">
+      <Flex gap="small" className="mb-3">
         <Input.Search
           placeholder="搜索名称或 ID..."
           value={search}

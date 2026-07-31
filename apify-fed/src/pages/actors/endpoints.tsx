@@ -8,149 +8,13 @@
 
 import { PlayCircleOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
 import { useOne } from '@refinedev/core';
-import { Tag, Typography, message } from 'antd';
+import { App, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
+import { ContentContainer , DetailSkeleton } from '@/components';
+import { cn } from '@/components/lib/cn';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
-
-const T = THEME;
-
-/* ================================================================
-   样式
-   ================================================================ */
-
-const PageWrap = styled.div`padding: 0.8rem 0;`;
-
-const SectionTitle = styled(Typography.Title)`&& { margin-top: 0; margin-bottom: 1.2rem; }`;
-
-const EndpointCard = styled.div<{ $expanded: boolean }>`
-  background: ${T.bg};
-  border: 1px solid ${T.border};
-  border-radius: 8px;
-  margin-bottom: 0.8rem;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.12s;
-  &:hover { border-color: ${T.primary}; }
-`;
-
-const EndpointHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.2rem;
-`;
-
-const MethodTag = styled(Tag)<{ $method: string }>`
-  && {
-    min-width: 56px;
-    text-align: center;
-    font-size: 1.1rem;
-    font-weight: 700;
-    font-family: 'IBM Plex Mono', monospace;
-    text-transform: uppercase;
-    flex-shrink: 0;
-    border: none;
-    color: #fff;
-    background: ${p =>
-    p.$method === 'GET' ? '#22b455' :
-      p.$method === 'POST' ? '#246dff' :
-        p.$method === 'PUT' ? '#d48806' :
-          p.$method === 'DELETE' ? '#e03c31' : '#999'};
-  }
-`;
-
-const EndpointPath = styled.code`
-  flex: 1;
-  font-size: 1.3rem;
-  color: ${T.text};
-  font-family: 'IBM Plex Mono', monospace;
-`;
-
-const EndpointDesc = styled.span`
-  font-size: 1.2rem;
-  color: ${T.textMuted};
-  white-space: nowrap;
-`;
-
-const EndpointBody = styled.div`
-  border-top: 1px solid ${T.border};
-  padding: 1.2rem;
-  background: ${T.bgMuted};
-`;
-
-const Label = styled.div`
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: ${T.text};
-  margin-bottom: 0.6rem;
-`;
-
-const StyledTextarea = styled.textarea`
-  width: 100%;
-  min-height: 120px;
-  padding: 0.8rem;
-  border: 1px solid ${T.border};
-  border-radius: 6px;
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 1.2rem;
-  line-height: 1.5;
-  resize: vertical;
-  background: #1e1e1e;
-  color: #d4d4d4;
-  &:focus { outline: none; border-color: ${T.primary}; }
-`;
-
-const SendBtn = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1.2rem;
-  margin-top: 0.8rem;
-  border: none;
-  border-radius: 6px;
-  background: ${T.primary};
-  color: #fff;
-  font-size: 1.3rem;
-  font-weight: 500;
-  cursor: pointer;
-  &:hover { opacity: 0.85; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-`;
-
-const ResponseBlock = styled.div`
-  margin-top: 1rem;
-  border: 1px solid ${T.border};
-  border-radius: 6px;
-  overflow: hidden;
-`;
-
-const ResponseHeader = styled.div<{ $ok: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.8rem;
-  background: ${p => p.$ok ? '#e6ffed' : '#fff2f0'};
-  font-size: 1.2rem;
-  font-family: 'IBM Plex Mono', monospace;
-`;
-
-const ResponseBody = styled.pre`
-  margin: 0;
-  padding: 0.8rem;
-  background: #1e1e1e;
-  color: #d4d4d4;
-  font-size: 1.2rem;
-  font-family: 'IBM Plex Mono', monospace;
-  max-height: 400px;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-`;
 
 /* ================================================================
    API 端点定义
@@ -186,6 +50,7 @@ function getEndpoints(actorId: string): EndpointDef[] {
    ================================================================ */
 
 export default function ActorEndpointsPage() {
+  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const { query: _q, result: _r } = useOne<Actor>({ resource: 'actors', id: actorId!, queryOptions: { enabled: !!actorId } });
   const { isLoading } = _q ?? {};
@@ -196,7 +61,7 @@ export default function ActorEndpointsPage() {
   const [responses, setResponses] = useState<Record<string, { status: number; body: string; ok: boolean } | null>>({});
   const [sending, setSending] = useState<string | null>(null);
 
-  if (loading || !actor) return <PageLoader />;
+  if (loading || !actor) return <DetailSkeleton />;
 
   const endpoints = getEndpoints(actorId!);
   const baseUrl = window.location.origin;
@@ -245,8 +110,8 @@ export default function ActorEndpointsPage() {
   };
 
   return (
-    <PageWrap>
-      <SectionTitle level={4}>API 接口</SectionTitle>
+    <ContentContainer>
+      <Typography.Title level={4} className="!mt-0 !mb-5">API 接口</Typography.Title>
       <Typography.Paragraph type="secondary" className="text-xs mb-6">
         点击端点展开请求编辑器，直接发送测试请求
       </Typography.Paragraph>
@@ -258,50 +123,51 @@ export default function ActorEndpointsPage() {
         const bodyVal = bodies[ep.path] !== undefined ? bodies[ep.path] : (ep.defaultBody || '');
 
         return (
-          <EndpointCard key={ep.path} $expanded={!!isExpanded}>
-            <EndpointHeader onClick={() => toggleExpand(ep.path)}>
-              {isExpanded ? <DownOutlined style={{ fontSize: '1rem', color: T.textMuted }} /> : <RightOutlined style={{ fontSize: '1rem', color: T.textMuted }} />}
-              <MethodTag $method={ep.method}>{ep.method}</MethodTag>
-              <EndpointPath>{ep.path.replace(actorId || '', '{actorId}')}</EndpointPath>
-              <EndpointDesc>{ep.description}</EndpointDesc>
-            </EndpointHeader>
+          <div key={`${ep.method} ${ep.path}`} className="mb-3 cursor-pointer overflow-hidden rounded-lg border border-neutral-200 bg-white transition-[border-color] duration-100 hover:border-primary">
+            <div onClick={() => toggleExpand(ep.path)} className="flex items-center gap-4 px-5 py-4">
+              {isExpanded ? <DownOutlined className="text-base text-neutral-500" /> : <RightOutlined className="text-base text-neutral-500" />}
+              <Tag className="m-0 min-w-14 shrink-0 border-0 text-center font-mono text-lg font-bold uppercase" style={{ color: '#fff', background: ep.method === 'GET' ? '#22b455' : ep.method === 'POST' ? '#246dff' : ep.method === 'PUT' ? '#d48806' : ep.method === 'DELETE' ? '#e03c31' : '#999' }}>{ep.method}</Tag>
+              <code className="flex-1 font-mono text-xl text-neutral-900">{ep.path.replace(actorId || '', '{actorId}')}</code>
+              <span className="whitespace-nowrap text-lg text-neutral-500">{ep.description}</span>
+            </div>
 
             {isExpanded && (
-              <EndpointBody onClick={e => e.stopPropagation()}>
-                <Label>请求 URL</Label>
-                <code style={{ fontSize: '1.2rem', color: T.textMuted, display: 'block', marginBottom: '1rem' }}>
+              <div onClick={e => e.stopPropagation()} className="border-t border-neutral-200 bg-neutral-100 p-5">
+                <div className="mb-2.5 text-lg font-semibold text-neutral-900">请求 URL</div>
+                <code className="mb-4 block text-lg text-neutral-500">
                   {baseUrl}{ep.path}
                 </code>
 
                 {ep.hasBody && (
                   <>
-                    <Label>请求体 (JSON)</Label>
-                    <StyledTextarea
+                    <div className="mb-2.5 text-lg font-semibold text-neutral-900">请求体 (JSON)</div>
+                    <textarea
                       value={bodyVal}
                       onChange={e => handleBodyChange(ep.path, e.target.value)}
                       spellCheck={false}
+                      className="w-full min-h-[120px] resize-y rounded-md border border-neutral-200 bg-[#1e1e1e] p-3 font-mono text-lg leading-normal text-[#d4d4d4] focus:border-primary focus:outline-none"
                     />
                   </>
                 )}
 
-                <SendBtn onClick={() => handleSend(ep)} disabled={sending === key}>
+                <button onClick={() => handleSend(ep)} disabled={sending === key} className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-primary px-5 py-2 text-xl font-medium text-white hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50">
                   <PlayCircleOutlined /> {sending === key ? '发送中...' : '发送请求'}
-                </SendBtn>
+                </button>
 
                 {response && (
-                  <ResponseBlock>
-                    <ResponseHeader $ok={response.ok}>
+                  <div className="mt-4 overflow-hidden rounded-md border border-neutral-200">
+                    <div className={cn('flex items-center gap-2.5 px-3 py-2 font-mono text-lg', response.ok ? 'bg-success-bg' : 'bg-failed-bg')}>
                       <span>HTTP {response.status || 'ERR'}</span>
                       <span>{response.ok ? '✅' : '❌'}</span>
-                    </ResponseHeader>
-                    <ResponseBody>{response.body}</ResponseBody>
-                  </ResponseBlock>
+                    </div>
+                    <pre className="m-0 max-h-[400px] overflow-auto whitespace-pre-wrap break-all bg-[#1e1e1e] p-3 font-mono text-lg text-[#d4d4d4]">{response.body}</pre>
+                  </div>
                 )}
-              </EndpointBody>
+              </div>
             )}
-          </EndpointCard>
+          </div>
         );
       })}
-    </PageWrap>
+    </ContentContainer>
   );
 }

@@ -12,33 +12,10 @@ import { Line, Column, Pie } from '@ant-design/charts';
 import { useList } from '@refinedev/core';
 import { useState, useMemo } from 'react';
 import { useParams } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
+import { CardSection, StatCard , StatCardSkeleton } from '@/components';
+import { cn } from '@/components/lib/cn';
 import PageLoader from '@/components/page-loader';
 import type { Run } from '@/types';
-
-const theme = THEME;
-
-const RangeBar = styled.div`display: flex; gap: 0.4rem; margin-bottom: 1.6rem;`;
-const RangeBtn = styled.button<{ $a: boolean }>`
-  height: 28px; padding: 0 12px; font-size: 1.3rem;
-  border-radius: 6px; border: 1px solid ${theme.border};
-  background: ${p => p.$a ? theme.primary : theme.bg};
-  color: ${p => p.$a ? '#fff' : theme.text};
-  cursor: pointer; font-weight: ${p => p.$a ? 500 : 400};
-  &:hover { color: ${p => p.$a ? '#fff' : theme.primary}; border-color: ${theme.primary}; }
-`;
-
-const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.2rem; margin-bottom: 2.4rem;`;
-const StatCard = styled.div`background: ${theme.bg}; border: 1px solid ${theme.border}; border-radius: 8px; padding: 1.6rem;`;
-const StatLabel = styled.div`font-size: 1.2rem; color: ${theme.textMuted}; margin-bottom: 0.8rem;`;
-const StatValue = styled.div<{ $color?: string }>`font-size: 2.4rem; font-weight: 650; color: ${p => p.$color || theme.primary}; line-height: 1.2;`;
-const StatHint = styled.div`font-size: 1.2rem; color: ${theme.textMuted}; margin-top: 0.4rem;`;
-
-const ChartCard = styled.div`background: ${theme.bg}; border: 1px solid ${theme.border}; border-radius: 8px; margin-bottom: 1.6rem;`;
-const ChartHeader = styled.div`padding: 1.2rem 1.6rem; border-bottom: 1px solid ${theme.border}; font-size: 1.4rem; font-weight: 600; color: ${theme.text};`;
-const ChartBody = styled.div`padding: 1.2rem;`;
 
 type Range = '24h' | '7d' | '30d' | '90d'
 
@@ -105,44 +82,34 @@ export default function ActorMonitoringPage() {
     };
   }, [runs]);
 
-  if (loading) return <PageLoader />;
+  if (loading) return <StatCardSkeleton />;
 
   return (
     <div className="max-w-[1000px]">
-      <RangeBar>
+      <div className="mb-6 flex gap-1.5">
         {(['24h', '7d', '30d', '90d'] as Range[]).map(r => (
-          <RangeBtn key={r} $a={range === r} onClick={() => setRange(r)}>{r}</RangeBtn>
+          <button key={r} onClick={() => setRange(r)}
+            className={cn(
+              'h-7 cursor-pointer rounded-md border border-neutral-200 px-3 text-xl hover:border-primary',
+              range === r ? 'bg-primary font-medium text-white hover:text-white' : 'bg-white font-normal text-neutral-900 hover:text-primary',
+            )}
+          >
+            {r}
+          </button>
         ))}
-      </RangeBar>
+      </div>
 
       {/* === 指标卡片 === */}
-      <Grid>
-        <StatCard>
-          <StatLabel>平均执行时间</StatLabel>
-          <StatValue>{(aggregated.avgDurMs / 1000).toFixed(2)}s</StatValue>
-          <StatHint>{aggregated.totalRuns} runs in selected range</StatHint>
-        </StatCard>
-        <StatCard>
-          <StatLabel>平均内存使用</StatLabel>
-          <StatValue>{aggregated.avgMemMb} MB</StatValue>
-          <StatHint>peak ≈ {(aggregated.avgMemMb * 1.5).toFixed(0)} MB</StatHint>
-        </StatCard>
-        <StatCard>
-          <StatLabel>错误率</StatLabel>
-          <StatValue $color={aggregated.errorRate > 10 ? theme.danger : theme.success}>{aggregated.errorRate}%</StatValue>
-          <StatHint>{aggregated.errorRate > 10 ? '⚠️ 高于阈值 10%' : '✓ 健康'}</StatHint>
-        </StatCard>
-        <StatCard>
-          <StatLabel>成功率</StatLabel>
-          <StatValue $color={theme.success}>{aggregated.successRate}%</StatValue>
-          <StatHint>{aggregated.totalRuns} total runs</StatHint>
-        </StatCard>
-      </Grid>
+      <div className="mb-10 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-5">
+        <StatCard label="平均执行时间" value={`${(aggregated.avgDurMs / 1000).toFixed(2)}s`} sub={`${aggregated.totalRuns} runs in selected range`} />
+        <StatCard label="平均内存使用" value={`${aggregated.avgMemMb} MB`} sub={`peak ≈ ${(aggregated.avgMemMb * 1.5).toFixed(0)} MB`} />
+        <StatCard label="错误率" value={`${aggregated.errorRate}%`} sub={aggregated.errorRate > 10 ? '⚠️ 高于阈值 10%' : '✓ 健康'} color={aggregated.errorRate > 10 ? '#e03c31' : '#22b455'} />
+        <StatCard label="成功率" value={`${aggregated.successRate}%`} sub={`${aggregated.totalRuns} total runs`} color="#22b455" />
+      </div>
 
       {/* === 执行时间趋势 === */}
-      <ChartCard>
-        <ChartHeader>Execution time trend (seconds)</ChartHeader>
-        <ChartBody>
+      <CardSection title="Execution time trend (seconds)" size="xl" className="mb-6">
+        <div className="p-5">
           {aggregated.daily.length > 0 ? (
             <Line
               data={aggregated.daily}
@@ -150,22 +117,21 @@ export default function ActorMonitoringPage() {
               yField="avgDur"
               height={220}
               point={{ size: 5, shape: 'circle' }}
-              color={theme.primary}
+              color={'#246dff'}
               yAxis={{ title: { text: 'Duration (s)' } }}
               smooth
             />
           ) : (
-            <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: theme.textMuted }}>
+            <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>
               暂无运行数据
             </div>
           )}
-        </ChartBody>
-      </ChartCard>
+        </div>
+      </CardSection>
 
       {/* === 每日运行数 === */}
-      <ChartCard>
-        <ChartHeader>每日运行数</ChartHeader>
-        <ChartBody>
+      <CardSection title="每日运行数" size="xl" className="mb-6">
+        <div className="p-5">
           {aggregated.daily.length > 0 ? (
             <Column
               data={aggregated.daily.flatMap(d => [{ date: d.date, type: '成功', count: d.runs - d.errors }, { date: d.date, type: '失败', count: d.errors }])}
@@ -173,22 +139,21 @@ export default function ActorMonitoringPage() {
               yField="count"
               seriesField="type"
               height={220}
-              color={[theme.success, theme.danger]}
+              color={['#22b455', '#e03c31']}
               stack
               legend={{ position: 'top' }}
             />
           ) : (
-            <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: theme.textMuted }}>
+            <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>
               暂无运行数据
             </div>
           )}
-        </ChartBody>
-      </ChartCard>
+        </div>
+      </CardSection>
 
       {/* === 错误分布 === */}
-      <ChartCard>
-        <ChartHeader>错误分布</ChartHeader>
-        <ChartBody>
+      <CardSection title="错误分布" size="xl" className="mb-6">
+        <div className="p-5">
           <Pie
             data={aggregated.errorDist}
             angleField="count"
@@ -199,8 +164,8 @@ export default function ActorMonitoringPage() {
             label={{ text: 'type', position: 'outside' }}
             color={['#e03c31', '#d48806', '#1677ff', '#22b455', '#999']}
           />
-        </ChartBody>
-      </ChartCard>
+        </div>
+      </CardSection>
     </div>
   );
 }

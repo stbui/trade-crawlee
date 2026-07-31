@@ -13,14 +13,13 @@
 import { SaveOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useOne, useUpdate } from '@refinedev/core';
 import {
-  Card, Input, InputNumber, Button, Select, message, Form, Segmented,
+  App, Card, Input, InputNumber, Button, Select, Form, Segmented,
   Typography, Divider, Space,
 } from 'antd';
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router';
-import styled from 'styled-components';
 
-import PageLayout from '@/components/page-layout';
+import { ACTOR_STATUS_LABELS as STATUS_LABELS, ContentContainer , DetailSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
@@ -28,31 +27,8 @@ import type { Actor } from '@/types';
    样式
    ================================================================ */
 
-const PageWrap = styled.div`
-  padding: 2.4rem;
-  max-width: 720px;
-`;
 
-const EnvRow = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-bottom: 0.5rem;
-`;
 
-const SectionTitle = styled(Typography.Title)`
-  && {
-    margin-top: 0;
-    margin-bottom: 1.6rem;
-  }
-`;
-
-const STATUS_LABELS: Record<string, string> = {
-  draft: '草稿',
-  active: '启用',
-  paused: '停用',
-  deprecated: '弃用',
-};
 
 /* ================================================================
    环境变量 KV 编辑器
@@ -74,33 +50,33 @@ function EnvEditor({
   return (
     <div>
       {rows.length === 0 && (
-        <Typography.Text type="secondary" className="block mb-[0.8rem] text-[1.2rem]">
+        <Typography.Text type="secondary" className="block mb-3 text-lg">
           暂无环境变量
         </Typography.Text>
       )}
       {rows.map((r, i) => (
-        <EnvRow key={i}>
+        <div key={i} className="mb-2 flex items-center gap-2">
           <Input
             value={r.key}
             onChange={e => update(i, { key: e.target.value })}
             placeholder="KEY"
-            className="flex-1 font-mono text-[1.2rem]"
+            className="flex-1 font-mono text-lg"
           />
           <Input
             value={r.value}
             onChange={e => update(i, { value: e.target.value })}
             placeholder="VALUE"
-            className="flex-1 font-mono text-[1.2rem]"
+            className="flex-1 font-mono text-lg"
           />
           {rows.length > 1 && (
             <Button type="text" size="small" danger icon={<DeleteOutlined />}
               onClick={() => onChange(rows.filter((_, idx) => idx !== i))} />
           )}
-        </EnvRow>
+        </div>
       ))}
       <Button type="dashed" size="small" icon={<PlusOutlined />}
         onClick={() => onChange([...rows, { key: '', value: '' }])}
-        className="text-[1.1rem]">
+        className="text-lg">
         添加变量
       </Button>
     </div>
@@ -112,6 +88,7 @@ function EnvEditor({
    ================================================================ */
 
 export default function ActorSettingsPage() {
+  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
   const { query: _q, result: _r } = useOne<Actor>({ resource: 'actors', id: actorId!, queryOptions: { enabled: !!actorId } });
   const { isLoading, refetch } = _q ?? {};
@@ -189,30 +166,30 @@ export default function ActorSettingsPage() {
     }
   };
 
-  if (loading) return <PageLayout><PageLoader /></PageLayout>;
+  if (loading) return <DetailSkeleton />;
   if (notFound) return (
-    <PageLayout>
+    <>
       <div className="p-20 text-center">
         <Typography.Text type="secondary">Actor 不存在</Typography.Text>
       </div>
-    </PageLayout>
+    </>
   );
-  if (!actor) return <PageLayout><PageLoader /></PageLayout>;
+  if (!actor) return <DetailSkeleton />;
 
   return (
-    <PageLayout>
-      <PageWrap>
-        <SectionTitle level={4}>设置</SectionTitle>
+    <>
+      <ContentContainer><div className="max-w-[720px]">
+        <Typography.Title level={4} className="!mt-0 !mb-6">设置</Typography.Title>
 
         {/* ─── 通用设置 ─── */}
-        <Card title="通用设置" size="small" className="mb-[1.6rem]">
+        <Card title="通用设置" size="small" className="mb-6">
           <Form layout="vertical" className="max-w-[600px]">
             <Form.Item label="名称">
               <Input
                 value={actorName}
                 onChange={e => setActorName(e.target.value)}
                 placeholder="执行器名称"
-                className="text-[1.2rem]"
+                className="text-lg"
               />
             </Form.Item>
             <Form.Item label="描述">
@@ -221,7 +198,7 @@ export default function ActorSettingsPage() {
                 onChange={e => setDescription(e.target.value)}
                 placeholder="添加描述..."
                 rows={3}
-                className="text-[1.2rem]"
+                className="text-lg"
               />
             </Form.Item>
             <Form.Item label="状态">
@@ -238,7 +215,7 @@ export default function ActorSettingsPage() {
         </Card>
 
         {/* ─── 运行配置 ─── */}
-        <Card title="运行配置" size="small" className="mb-[1.6rem]">
+        <Card title="运行配置" size="small" className="mb-6">
           <Form
             form={form}
             layout="vertical"
@@ -270,12 +247,12 @@ export default function ActorSettingsPage() {
         </Card>
 
         {/* ─── 环境变量 ─── */}
-        <Card title="环境变量" size="small" className="mb-[1.6rem]">
+        <Card title="环境变量" size="small" className="mb-6">
           <EnvEditor value={envVars} onChange={setEnvVars} />
         </Card>
 
         {/* ─── 构建配置 ─── */}
-        <Card title="构建配置" size="small" className="mb-[1.6rem]">
+        <Card title="构建配置" size="small" className="mb-6">
           <Form layout="vertical" className="max-w-[400px]">
             <Form.Item label="Node.js 版本">
               <Select
@@ -290,7 +267,7 @@ export default function ActorSettingsPage() {
               />
             </Form.Item>
           </Form>
-          <Typography.Text type="secondary" className="text-[1.1rem]">
+          <Typography.Text type="secondary" className="text-lg">
             当前使用默认 Docker 镜像构建。如需自定义 Dockerfile，请在源代码文件树中添加 Dockerfile。
           </Typography.Text>
         </Card>
@@ -305,7 +282,8 @@ export default function ActorSettingsPage() {
             重置
           </Button>
         </Space>
-      </PageWrap>
-    </PageLayout>
+      </div>
+      </ContentContainer>
+    </>
   );
 }

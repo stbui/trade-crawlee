@@ -103,6 +103,8 @@ export function buildPageNumbers(current: number, total: number): (number | 'ell
   return result;
 }
 
+import type { ReactNode } from 'react';
+
 // ==================== Tab 常量 ====================
 
-export interface TabDef { k: string; label: string; icon: JSX.Element; badge?: number; disabled?: boolean }
+export interface TabDef { k: string; label: string; icon: ReactNode; badge?: number; disabled?: boolean }

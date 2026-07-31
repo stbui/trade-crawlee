@@ -18,7 +18,8 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { BulkAction } from '@/components';
-import { BulkActionBar, RowActions, StatusBadgeIcon, THEME } from '@/components';
+import { BulkActionBar, RowActions, StatusBadgeIcon, THEME , TableSkeleton } from '@/components';
+import { Page } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
@@ -228,25 +229,21 @@ export default function DevelopmentPage() {
     [navigate, handleDeleteActor],
   );
 
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
 
   return (
-    <div className="bg-white min-h-full" style={{ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
-      <div style={{ padding: '1.829rem', borderBottom: `1px solid ${THEME.sep}` }}>
+    <Page
+      bordered
+      title="我的执行器"
+      description="执行器是网页抓取和自动化工具。"
+      actions={(
+        <Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/actors/new')}>新建执行器</Button>
+          <Button>API</Button>
+        </Space>
+      )}
+      toolbar={(
         <Flex justify="space-between" align="center">
-          <Title level={3} className="m-0 font-[650]">我的执行器</Title>
-          <Space>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/actors/new')}>新建执行器</Button>
-            <Button>API</Button>
-          </Space>
-        </Flex>
-        <Text type="secondary" className="mt-1 block">
-          执行器是网页抓取和自动化工具。
-        </Text>
-      </div>
-
-      {/* 筛选栏 */}
-      <Flex justify="space-between" align="center" className="p-[1.2rem_2.4rem_0.8rem]">
         <Space>
           <Input
             prefix={<SearchOutlined />} placeholder="搜索执行器..." allowClear
@@ -269,14 +266,16 @@ export default function DevelopmentPage() {
           {filtered.length} 个执行器
         </Text>
       </Flex>
+      )}
+    >
 
       {/* 批量操作 */}
-      <div className="px-[2.4rem]">
+      <div>
         <BulkActionBar selectedCount={selectedRowKeys.length} onClear={() => setSelectedRowKeys([])} actions={bulkActions} />
       </div>
 
       {/* 表格 */}
-      <div className="mx-[2.4rem]">
+      <div>
         {filtered.length === 0 ? (
           <Card>
             <Empty description={search || statusFilter ? '没有匹配的执行器' : '暂无自定义执行器'} />
@@ -296,6 +295,6 @@ export default function DevelopmentPage() {
           />
         )}
       </div>
-    </div>
+    </Page>
   );
 }

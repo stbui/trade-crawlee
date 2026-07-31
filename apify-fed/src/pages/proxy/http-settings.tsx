@@ -3,12 +3,13 @@
 /** Apify Proxy HTTP 设置页 */
 
 import { SaveOutlined } from '@ant-design/icons';
-import { Card, Input, Button, Switch, Typography, Descriptions, message } from 'antd';
+import { App, Card, Input, Button, Switch, Typography, Descriptions } from 'antd';
 import { useState } from 'react';
 
 const { Title } = Typography;
 
 export default function ProxyHTTPSettingsPage() {
+  const { message } = App.useApp();
   const [proxyUrl, setProxyUrl] = useState('http://auto:password@proxy.apify.com:8000');
   const [customHeaders, setCustomHeaders] = useState('{"X-Custom-Header": "value"}');
 

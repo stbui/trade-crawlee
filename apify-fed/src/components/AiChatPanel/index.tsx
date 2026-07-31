@@ -3,62 +3,8 @@
 import { SendOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Button, Input, Typography, Spin, Empty } from 'antd';
 import { useState, useRef, useEffect } from 'react';
-import styled from 'styled-components';
 
-import { THEME } from '../theme';
-
-const T = THEME;
-
-const Panel = styled.div<{ $open: boolean; $full?: boolean }>`
-  width: ${p => p.$full ? '100%' : p.$open ? '380px' : '0'};
-  overflow: hidden;
-  border-left: ${p => p.$open ? `1px solid ${T.sep}` : 'none'};
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  transition: width 0.2s;
-  flex-shrink: 0;
-`;
-
-const PanelInner = styled.div<{ $full?: boolean }>`
-  width: ${p => p.$full ? '100%' : '380px'};
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-`;
-
-const Header = styled.div`
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 1rem 1.2rem; border-bottom: 1px solid ${T.sep};
-`;
-
-const Messages = styled.div<{ $full?: boolean }>`
-  flex: 1; overflow-y: auto; padding: 1.2rem;
-  display: flex; flex-direction: column; gap: 1rem;
-`;
-
-const MsgBubble = styled.div<{ $role: 'user' | 'ai'; $full?: boolean }>`
-  padding: 0.8rem 1rem; border-radius: 8px;
-  font-size: 1.3rem; line-height: 1.6;
-  background: ${p => p.$role === 'user' ? `${T.primary  }12` : T.bgMuted};
-  align-self: ${p => p.$role === 'user' ? 'flex-end' : 'flex-start'};
-  max-width: ${p => p.$full ? '100%' : '90%'};
-  white-space: pre-wrap;
-  word-break: break-word;
-`;
-
-const CodeBlock = styled.div<{ $full?: boolean }>`
-  background: #1e1e1e; color: #d4d4d4; border-radius: 6px;
-  font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 1.2rem; padding: 0.8rem; margin: 0.4rem 0;
-  overflow-x: auto; white-space: pre; max-height: ${p => p.$full ? '400px' : '300px'};
-  overflow-y: auto;
-`;
-
-const InputArea = styled.div`
-  padding: 0.8rem 1.2rem; border-top: 1px solid ${T.sep}; display: flex; gap: 0.6rem;
-  align-items: flex-end;
-`;
+import { cn } from '../lib/cn';
 
 interface ChatMessage {
   role: 'user' | 'ai'
@@ -77,15 +23,24 @@ interface AiChatPanelProps {
   fullWidth?: boolean
 }
 
-export const AiToggleBtn = styled.button<{ $active?: boolean }>`
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  border: 1px solid ${p => p.$active ? T.primary : T.border};
-  color: ${p => p.$active ? T.primary : T.text};
-  background: ${p => p.$active ? `${T.primary  }0a` : T.bgMuted};
-  font-size: 1.3rem; font-weight: 500; padding: 0.4rem 0.8rem; border-radius: 6px;
-  cursor: pointer;
-  &:hover { border-color: ${T.primary}; color: ${T.primary}; }
-`;
+/** AI 开关按钮（挂在编辑器工具栏上） */
+export const AiToggleBtn = ({
+  $active, children, className, ...rest
+}: { $active?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+  <button
+    type="button"
+    {...rest}
+    className={cn(
+      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-lg font-medium',
+      $active
+        ? 'border-primary bg-primary/5 text-primary'
+        : 'border-neutral-200 bg-neutral-100 text-neutral-900 hover:border-primary hover:text-primary',
+      className,
+    )}
+  >
+    {children}
+  </button>
+);
 
 export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, inputSchema, onApplyCode, fullWidth }: AiChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -140,9 +95,15 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
   const handleClear = () => setMessages([]);
 
   return (
-    <Panel $open={open} $full={fullWidth}>
-      <PanelInner $full={fullWidth}>
-        <Header>
+    <div
+      className={cn(
+        'flex shrink-0 flex-col overflow-hidden bg-white transition-[width] duration-200',
+        fullWidth ? 'w-full' : open ? 'w-[380px]' : 'w-0',
+        open && !fullWidth && 'border-l border-neutral-200',
+      )}
+    >
+      <div className={cn('flex h-full flex-col', fullWidth ? 'w-full' : 'w-[380px]')}>
+        <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
           <Typography.Text strong className="text-base">AI 代码助手</Typography.Text>
           <div className="flex gap-1 items-center">
             {messages.length > 0 && (
@@ -150,8 +111,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
             )}
             <Button type="text" size="small" icon={<CloseOutlined />} onClick={_onToggle} />
           </div>
-        </Header>
-        <Messages $full={fullWidth}>
+        </div>
+        <div className={cn('flex flex-1 flex-col gap-4 overflow-y-auto p-5')}>
           {messages.length === 0 ? (
             <div className="flex-1 flex items-center justify-center">
               <Empty description={
@@ -167,10 +128,25 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
           ) : (
             messages.map((m, i) => (
               <div key={i}>
-                <MsgBubble $role={m.role} $full={fullWidth}>{m.content}</MsgBubble>
+                <div
+                  className={cn(
+                    'whitespace-pre-wrap break-words rounded-lg px-4 py-3 text-xl leading-normal',
+                    m.role === 'user' ? 'self-end bg-primary/7' : 'self-start bg-neutral-100',
+                    fullWidth ? 'max-w-full' : 'max-w-[90%]',
+                  )}
+                >
+                  {m.content}
+                </div>
                 {m.code && (
                   <>
-                    <CodeBlock $full={fullWidth}>{m.code}</CodeBlock>
+                    <pre
+                      className={cn(
+                        'my-1.5 overflow-x-auto overflow-y-auto whitespace-pre rounded-md bg-[#1e1e1e] p-3 font-mono text-lg text-[#d4d4d4]',
+                        fullWidth ? 'max-h-[400px]' : 'max-h-[300px]',
+                      )}
+                    >
+                      {m.code}
+                    </pre>
                     <Button
                       type="primary"
                       size="small"
@@ -191,8 +167,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
             </div>
           )}
           <div ref={msgsEnd} />
-        </Messages>
-        <InputArea>
+        </div>
+        <div className="flex items-end gap-2.5 border-t border-neutral-200 px-5 py-3">
           <Input.TextArea
             value={input}
             onChange={e => setInput(e.target.value)}
@@ -209,8 +185,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
           >
             发送
           </Button>
-        </InputArea>
-      </PanelInner>
-    </Panel>
+        </div>
+      </div>
+    </div>
   );
 }

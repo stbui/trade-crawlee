@@ -6,6 +6,7 @@ import { lazy } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
 import { AuthProvider } from '@/auth/client';
+import { MessageBridge } from '@/providers/message-bridge';
 import apifyRouter from '@/routes';
 
 // 懒加载登录/注册页
@@ -71,7 +72,10 @@ function ThemeConfig({ children }: { children: React.ReactNode }) {
         components: COMPONENT_TOKENS,
       }}
     >
-      <App>{children}</App>
+      <App>
+        <MessageBridge />
+        {children}
+      </App>
     </ConfigProvider>
   );
 }

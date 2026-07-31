@@ -7,44 +7,8 @@
 import { App, Modal, Tooltip } from 'antd';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
-
-const C = THEME;
-
-const Wrapper = styled.div`padding: 2.4rem;`;
-const Header = styled.div`display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;`;
-const Title = styled.h2`font-size:1.6rem;font-weight:600;color:${C.text};margin:0;`;
-const Desc = styled.p`font-size:1.2rem;color:${C.textMuted};margin:0.4rem 0 0;`;
-
-const Timeline = styled.div`position:relative;padding-left:2rem;&::before{content:'';position:absolute;left:7px;top:0;bottom:0;width:2px;background:${C.border};}`;
-const TimelineItem = styled.div<{ $isCurrent: boolean }>`
-  position:relative;padding:1rem 0 1rem 2rem;border-bottom:1px solid ${C.sep};
-  background:${p => p.$isCurrent ? C.infoBg : 'transparent'};border-radius:${p => p.$isCurrent ? '6px' : '0'};
-  padding-left:${p => p.$isCurrent ? '2.4rem' : '2rem'};
-  &::before{
-    content:'';position:absolute;left:-1.8rem;top:1.6rem;width:12px;height:12px;border-radius:50%;
-    background:${p => p.$isCurrent ? C.primary : C.textMuted};border:2px solid #fff;
-  }
-`;
-const VersionHeader = styled.div`display:flex;align-items:center;gap:0.8rem;margin-bottom:0.4rem;`;
-const VersionTag = styled.span`display:inline-flex;align-items:center;padding:0.2rem 0.8rem;border-radius:4px;font-size:1.2rem;font-weight:600;background:${C.primary};color:#fff;`;
-const CurrentTag = styled.span`display:inline-flex;align-items:center;padding:0.1rem 0.6rem;border-radius:4px;font-size:1.1rem;background:${C.successBg};color:${C.successText};font-weight:500;`;
-const Note = styled.span`font-size:1.2rem;color:${C.textMuted};`;
-const Time = styled.span`font-size:1.1rem;color:${C.textMuted};`;
-const Actions = styled.div`display:flex;gap:0.6rem;margin-top:0.6rem;`;
-const BtnS = styled.button`display:inline-flex;align-items:center;justify-content:center;border:1px solid ${C.border};color:${C.text};background:${C.bgMuted};font-size:1.2rem;font-weight:500;height:28px;padding:0 10px;border-radius:6px;cursor:pointer;&:hover{background:#e8e8e8;}&:disabled{opacity:0.4;cursor:default;}`;
-
-const DiffPanel = styled.div`margin-top:1rem;padding:1rem;background:${C.bgMuted};border:1px solid ${C.border};border-radius:6px;max-height:300px;overflow-y:auto;`;
-const DiffLine = styled.div<{ $type: 'add' | 'remove' | 'change' | 'same' }>`
-  padding:0.2rem 0.6rem;font-size:1.2rem;font-family:IBM Plex Mono,monospace;
-  background:${p => p.$type === 'add' ? C.successBg : p.$type === 'remove' ? C.dangerBg : p.$type === 'change' ? C.warnBg : 'transparent'};
-  color:${p => p.$type === 'add' ? C.successText : p.$type === 'remove' ? C.dangerText : p.$type === 'change' ? C.warnText : C.text};
-  margin:0.1rem 0;border-radius:3px;white-space:pre-wrap;word-break:break-all;
-`;
-
-const Empty = styled.div`padding:4rem 0;text-align:center;color:${C.textMuted};font-size:1.4rem;`;
+import { ContentContainer, EmptyState } from '@/components';
+import { cn } from '@/components/lib/cn';
 
 interface Version {
   id: string;
@@ -157,61 +121,72 @@ export default function VersionsPage() {
     setDiffs(d.length ? d : [{ key: '配置', type: 'same', old: '', new: '无变化' }]);
   };
 
-  if (loading) return <Wrapper><div style={{ textAlign: 'center', padding: '4rem', color: C.textMuted }}>加载中…</div></Wrapper>;
+  if (loading) return <ContentContainer><div className="p-16 text-center text-neutral-500">加载中…</div></ContentContainer>;
 
   const maxVer = versions.length > 0 ? versions[0].version : 0;
 
   return (
-    <Wrapper>
-      <Header>
+    <ContentContainer>
+      <div className="mb-8 flex items-center justify-between">
         <div>
-          <Title>版本历史</Title>
-          <Desc>每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</Desc>
+          <h2 className="m-0 text-2xl font-semibold text-neutral-900">版本历史</h2>
+          <p className="mt-1 text-lg text-neutral-500">每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</p>
         </div>
-      </Header>
+      </div>
 
       {versions.length === 0 ? (
-        <Empty>暂无版本记录 — 首次编辑源代码或配置后将自动生成。</Empty>
+        <EmptyState>暂无版本记录 — 首次编辑源代码或配置后将自动生成。</EmptyState>
       ) : (
-        <Timeline>
+        <div className="relative pl-8 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-0.5 before:bg-neutral-200 before:content-['']">
           {versions.map((v, i) => {
             const isCurrent = v.version === maxVer && i === 0;
             return (
-              <TimelineItem key={v.id} $isCurrent={isCurrent}>
-                <VersionHeader>
-                  <VersionTag>v{v.version}</VersionTag>
-                  {isCurrent && <CurrentTag>当前</CurrentTag>}
-                  <Note>{v.change_note}</Note>
-                </VersionHeader>
-                <Time>{new Date(v.created_at).toLocaleString('zh-CN')}</Time>
-                <Actions>
-                  <BtnS onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
+              <div key={v.id} className={cn(
+                "relative border-b border-neutral-200 py-4 before:absolute before:top-6 before:size-3 before:rounded-full before:border-2 before:border-white before:content-['']",
+                isCurrent
+                  ? 'rounded-md bg-running-bg pl-10 before:bg-primary'
+                  : 'pl-8 before:left-[-1.8rem] before:bg-neutral-500',
+              )}>
+                <div className="mb-1 flex items-center gap-3">
+                  <span className="inline-flex items-center rounded-sm bg-primary px-3 py-0.5 text-lg font-semibold text-white">v{v.version}</span>
+                  {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-0.5 text-lg font-medium text-success">当前</span>}
+                  <span className="text-lg text-neutral-500">{v.change_note}</span>
+                </div>
+                <span className="text-lg text-neutral-500">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
+                <div className="mt-2.5 flex gap-2.5">
+                  <button onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
                     查看配置
-                  </BtnS>
-                  <BtnS onClick={() => handleRollback(v.version)} disabled={isCurrent || rollingBack}>
+                  </button>
+                  <button onClick={() => handleRollback(v.version)} disabled={isCurrent || rollingBack}>
                     {rollingBack ? '回滚中…' : '回滚到此版本'}
-                  </BtnS>
-                  <BtnS onClick={() => handleDiff(v)}>
+                  </button>
+                  <button onClick={() => handleDiff(v)}>
                     {diffVer === v.version ? '收起差异' : '对比差异'}
-                  </BtnS>
-                </Actions>
+                  </button>
+                </div>
                 {diffVer === v.version && diffs.length > 0 && (
-                  <DiffPanel>
+                  <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-neutral-200 bg-neutral-100 p-4">
                     {diffs.map((d, di) => (
-                      <DiffLine key={di} $type={d.type}>
+                      <div key={di} className={cn(
+                        'm-0.5 whitespace-pre-wrap break-all rounded-sm px-2.5 py-0.5 font-mono text-lg',
+                        d.type === 'add' && 'bg-success-bg text-success',
+                        d.type === 'remove' && 'bg-failed-bg text-failed',
+                        d.type === 'change' && 'bg-pending-bg text-pending',
+                        d.type === 'same' && 'bg-transparent text-neutral-900',
+                      )}>
                         {d.type === 'add' && `+ ${d.key}: ${d.new}`}
                         {d.type === 'remove' && `- ${d.key}: ${d.old}`}
                         {d.type === 'change' && <>~ {d.key}: <s className="opacity-60">{d.old}</s> → {d.new}</>}
                         {d.type === 'same' && `  ${d.key}: ${d.new}`}
-                      </DiffLine>
+                      </div>
                     ))}
-                  </DiffPanel>
+                  </div>
                 )}
-              </TimelineItem>
+              </div>
             );
           })}
-        </Timeline>
+        </div>
       )}
-    </Wrapper>
+    </ContentContainer>
   );
 }

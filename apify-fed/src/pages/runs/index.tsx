@@ -13,8 +13,9 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar, StatusBadgeIcon } from '@/components';
+import { BulkActionBar, StatusBadgeIcon , TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
+import { Page } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Run } from '@/types';
 
@@ -103,7 +104,7 @@ function renderActorCell(record: Run, onNavigate: (path: string) => void) {
       </Avatar>
       <Typography.Link
         onClick={(e) => { e.stopPropagation(); onNavigate(`/apify/actors/${record.actorId}`); }}
-        className="text-[13px]"
+        className="text-sm"
       >
         {record.actorName || record.actorId}
       </Typography.Link>
@@ -116,7 +117,7 @@ function renderTimeCell(iso?: string) {
   const d = fmtDateTime(iso);
   return (
     <div>
-      <div className="text-[13px] leading-[1.4]">{d.date}</div>
+      <div className="text-sm leading-[1.4]">{d.date}</div>
       <Text type="secondary" className="text-xs leading-[1.3]">{d.time}</Text>
     </div>
   );
@@ -213,10 +214,10 @@ function createRunColumns(
       render: (_, record) => {
         const tags: ReactNode[] = [];
         if (record.buildTag) {
-          tags.push(<Tag key="build" className="text-[11px] leading-[18px] m-0">{record.buildTag}</Tag>);
+          tags.push(<Tag key="build" className="text-xs leading-[18px] m-0">{record.buildTag}</Tag>);
         }
         if (record.origin) {
-          tags.push(<Tag key="origin" color="default" className="text-[11px] leading-[18px] m-0">{record.origin}</Tag>);
+          tags.push(<Tag key="origin" color="default" className="text-xs leading-[18px] m-0">{record.origin}</Tag>);
         }
         return tags.length > 0 ? <Flex gap={4} wrap="wrap">{tags}</Flex> : <Text type="secondary">—</Text>;
       },
@@ -232,15 +233,14 @@ function createRunColumns(
 
 function FetchErrorView({ error, onRetry, onBack }: { error: string; onRetry: () => void; onBack: () => void }) {
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} className="mb-[1.6rem]" />
+    <Page title="运行记录" actions={<Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回</Button>}>
       <Result
         status="error"
         title="加载失败"
         subTitle={error}
         extra={<Button type="primary" onClick={onRetry}>重试</Button>}
       />
-    </Card>
+    </Page>
   );
 }
 
@@ -365,32 +365,34 @@ export default function RunsPage() {
   );
 
   // ── 状态分发 ──
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
   if (isError) return <FetchErrorView error="数据加载异常，请稍后重试" onRetry={() => refetch()} onBack={() => navigate('/apify/actors')} />;
 
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      <Flex justify="space-between" align="center" className="mb-[0.8rem]">
-        <Title level={4} className="font-[650] m-0">运行记录</Title>
-        <Space><Button>API</Button></Space>
-      </Flex>
-      <Paragraph type="secondary" className="mb-[1.6rem]">
-        运行记录展示执行器的执行历史。{' '}
-        <a href="https://docs.apify.com/platform/actors/running" target="_blank" className="text-[#246dff] no-underline" rel="noreferrer">了解更多</a>
-      </Paragraph>
-
-      <Flex justify="space-between" align="center" wrap className="mb-3 gap-2">
-        <Space wrap>
-          <Input.Search
-            prefix={<SearchOutlined />}
-            placeholder="搜索 ID / 执行器名称..." allowClear
-            value={search} onChange={e => handleSearch(e.target.value)}
-            className="w-[260px]"
-          />
-          <BulkActionBar selectedCount={selectedKeys.length} onClear={clearSelection} actions={bulkActions} />
-        </Space>
-        <Text type="secondary" className="font-medium">{filtered.length} 条运行记录</Text>
-      </Flex>
+    <Page
+      title="运行记录"
+      description={(
+        <>
+          运行记录展示执行器的执行历史。{' '}
+          <a href="https://docs.apify.com/platform/actors/running" target="_blank" className="text-primary! no-underline!" rel="noreferrer">了解更多</a>
+        </>
+      )}
+      actions={<Button>API</Button>}
+      toolbar={(
+        <Flex justify="space-between" align="center" wrap className="gap-2">
+          <Space wrap>
+            <Input.Search
+              prefix={<SearchOutlined />}
+              placeholder="搜索 ID / 执行器名称..." allowClear
+              value={search} onChange={e => handleSearch(e.target.value)}
+              className="w-[260px]"
+            />
+            <BulkActionBar selectedCount={selectedKeys.length} onClear={clearSelection} actions={bulkActions} />
+          </Space>
+          <Text type="secondary" className="font-medium">{filtered.length} 条运行记录</Text>
+        </Flex>
+      )}
+    >
 
       {filtered.length === 0 ? (
         <EmptyView searching={!!search} />
@@ -411,6 +413,6 @@ export default function RunsPage() {
           locale={{ emptyText: <Empty description="暂无运行记录" /> }}
         />
       )}
-    </Card>
+    </Page>
   );
 }

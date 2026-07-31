@@ -39,7 +39,7 @@ export default function RegisterPage() {
         <Title level={3} className="text-center mb-2">注册 Apify</Title>
         <Text type="secondary" className="block text-center mb-8">创建一个新账户</Text>
 
-        {error && <Alert message={error} type="error" showIcon className="mb-4" />}
+        {error && <Alert title={error} type="error" showIcon className="mb-4" />}
 
         <div className="mb-4">
           <Text className="block mb-1.5">用户名</Text>

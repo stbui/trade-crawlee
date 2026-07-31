@@ -4,7 +4,6 @@ import { Modal, Checkbox, Input, Select, Button, Tabs as AntTabs, Typography, Fl
 import { useState, useEffect, useMemo } from 'react';
 
 import { C } from './icons';
-import { ModalLabel, ModalSection, CodeBlock, CodeBlockCopy, CodeEl } from './styles';
 
 const { Text, Link } = Typography;
 
@@ -66,8 +65,8 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         </Flex>
       }
     >
-      <ModalSection>
-        <ModalLabel>格式</ModalLabel>
+      <div className="mb-5">
+        <div className="mb-1 text-xl text-neutral-500">格式</div>
         <Select
           value={format}
           onChange={setFormat}
@@ -81,9 +80,9 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
             { value: 'xlsx', label: 'Excel XML (.xlsx) — Excel 可打开' },
           ]}
         />
-      </ModalSection>
-      <ModalSection>
-        <ModalLabel>范围</ModalLabel>
+      </div>
+      <div className="mb-5">
+        <div className="mb-1 text-xl text-neutral-500">范围</div>
         <Select
           value={scope}
           onChange={(v) => setScope(v)}
@@ -93,10 +92,10 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
             { value: 'page', label: `First ${limit} items` },
           ]}
         />
-      </ModalSection>
+      </div>
       {previewFields.length > 0 && (
-        <ModalSection>
-          <ModalLabel>Fields ({fields.length}/{previewFields.length} selected)</ModalLabel>
+        <div className="mb-5">
+          <div className="mb-1 text-xl text-neutral-500">Fields ({fields.length}/{previewFields.length} selected)</div>
           <div style={{ maxHeight: 200, overflowY: 'auto', border: `1px solid ${C.border}`, borderRadius: 6, padding: 8 }}>
             <Checkbox.Group value={fields} onChange={(v) => setFields(v as string[])} className="w-full">
               <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-1">
@@ -106,7 +105,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
               </div>
             </Checkbox.Group>
           </div>
-        </ModalSection>
+        </div>
       )}
     </Modal>
   );
@@ -195,21 +194,21 @@ for item in dataset_items:
       width={760}
       footer={<Button onClick={onClose}>关闭</Button>}
     >
-      <ModalSection>
-        <ModalLabel>API 令牌</ModalLabel>
+      <div className="mb-5">
+        <div className="mb-1 text-xl text-neutral-500">API 令牌</div>
         <Input.Password value={token} onChange={(e) => setToken(e.target.value)} placeholder="YOUR_API_TOKEN" />
-      </ModalSection>
-      <ModalSection>
+      </div>
+      <div className="mb-5">
         <AntTabs activeKey={tabKey} onChange={setTabKey} items={[
           { key: 'curl', label: 'cURL' },
           { key: 'js', label: 'JavaScript' },
           { key: 'python', label: 'Python' },
         ]} />
-        <CodeBlock>
-          <CodeBlockCopy onClick={() => copyText(samples[tabKey])}>Copy</CodeBlockCopy>
+        <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-[#1e1e1e] px-6 py-5 font-mono text-xl leading-normal text-[#d4d4d4]">
+          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-0.5 text-[#d4d4d4] hover:bg-white/20">Copy</button>
           <code>{samples[tabKey]}</code>
-        </CodeBlock>
-      </ModalSection>
+        </pre>
+      </div>
     </Modal>
   );
 }
@@ -287,23 +286,23 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
         <div>
           <Alert
             type="success"
-            message={<>✓ Webhook 已创建 — ID: <CodeEl>{savedId}</CodeEl></>}
+            title={<>✓ Webhook 已创建 — ID: <code className="rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl">{savedId}</code></>}
             showIcon
             className="mb-3"
           />
           <Text type="secondary" className="text-sm">
-            当 Actor 运行完成时，平台会向 <CodeEl>{url}</CodeEl> 发送 {events[0]} 事件。
+            当 Actor 运行完成时，平台会向 <code className="rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl">{url}</code> 发送 {events[0]} 事件。
             可在 <Link onClick={() => onNavigate?.('/apify/actors/integrations')}>Integrations 列表</Link> 中查看。
           </Text>
         </div>
       ) : (
         <>
-          <ModalSection>
-            <ModalLabel>URL</ModalLabel>
+          <div className="mb-5">
+            <div className="mb-1 text-xl text-neutral-500">URL</div>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-server.com/webhook" />
-          </ModalSection>
-          <ModalSection>
-            <ModalLabel>事件</ModalLabel>
+          </div>
+          <div className="mb-5">
+            <div className="mb-1 text-xl text-neutral-500">事件</div>
             <Checkbox.Group value={events} onChange={(v) => setEvents(v as string[])}>
               <Flex vertical gap={4}>
                 <Checkbox value="actor_run_succeeded">运行成功</Checkbox>
@@ -312,20 +311,20 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
                 <Checkbox value="actor_run_started">开始运行</Checkbox>
               </Flex>
             </Checkbox.Group>
-          </ModalSection>
-          <ModalSection>
-            <ModalLabel>方法</ModalLabel>
+          </div>
+          <div className="mb-5">
+            <div className="mb-1 text-xl text-neutral-500">方法</div>
             <Select
               value={method}
               onChange={setMethod}
               className="w-[200px]"
               options={['GET', 'POST', 'PUT'].map(v => ({ value: v, label: v }))}
             />
-          </ModalSection>
-          <ModalSection>
-            <ModalLabel>Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</ModalLabel>
+          </div>
+          <div className="mb-5">
+            <div className="mb-1 text-xl text-neutral-500">Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</div>
             <Input.TextArea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} className="font-mono" />
-          </ModalSection>
+          </div>
         </>
       )}
     </Modal>

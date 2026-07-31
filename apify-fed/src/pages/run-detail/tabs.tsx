@@ -5,7 +5,6 @@ import { Typography, Empty, Flex } from 'antd';
 import type { Run } from '@/types';
 
 import { C } from './icons';
-import { CodeEl } from './styles';
 
 const { Title, Text } = Typography;
 
@@ -30,7 +29,7 @@ export function LiveViewTab({ run }: LiveViewTabProps) {
           />
         </div>
         <Text type="secondary" className="block mt-4 text-xs">
-          Container: <CodeEl>{run.containerUrl}</CodeEl>
+          Container: <code className="rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl">{run.containerUrl}</code>
         </Text>
       </div>
     );

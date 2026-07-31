@@ -5,40 +5,19 @@ import { App, Switch, Dropdown, Modal, Input, Select, Button, Table, Form } from
 import type { MenuProps, TableProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import styled from 'styled-components';
-
-import { THEME } from '@/components';
+import { ContentContainer, StatusChip, TableSkeleton } from '@/components';
+import { CARD_WRAP } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 import { useList } from '@refinedev/core';
 import type { Webhook, Schedule } from '@/types';
 
-const C = THEME;
-
-const Container = styled.div``;
-
-const SectionTitle = styled.div`
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 1.4rem; font-weight: 600; color: ${C.text};
-  margin: 1.6rem 0 0.8rem;
-  &:first-child { margin-top: 0; }
-`;
-
-const TableWrap = styled.div`background: ${C.bg}; border: 1px solid ${C.border}; border-radius: 8px; overflow: hidden;`;
-
-const Tag = styled.span<{ $bg: string; $color: string }>`
-  display: inline-flex; padding: 0.2rem 0.6rem; border-radius: 4px;
-  font-size: 1.1rem; font-weight: 500; background: ${p => p.$bg}; color: ${p => p.$color};
-`;
-
-const UrlEl = styled.div`max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'IBM Plex Mono', monospace; font-size: 1.2rem; color: ${C.primary};`;
-
 /** 事件类型对应的 UI 配色 + 标签 */
 const EVENT_META: Record<string, { label: string; bg: string; color: string }> = {
-  actor_run_succeeded: { label: '成功', bg: C.successBg, color: C.successText },
-  actor_run_failed: { label: '失败', bg: C.dangerBg,  color: C.dangerText  },
-  actor_run_aborted: { label: '已中止', bg: C.warnBg,    color: C.warnText    },
-  actor_run_timed_out: { label: '超时', bg: C.dangerBg,  color: C.dangerText  },
-  actor_run_started: { label: '已启动', bg: C.infoBg,   color: C.infoText   },
+  actor_run_succeeded: { label: '成功', bg: '#e6ffed', color: '#22b455' },
+  actor_run_failed: { label: '失败', bg: '#fff0f0',  color: '#e03c31'  },
+  actor_run_aborted: { label: '已中止', bg: '#fffbe6',    color: '#d48806'    },
+  actor_run_timed_out: { label: '超时', bg: '#fff0f0',  color: '#e03c31'  },
+  actor_run_started: { label: '已启动', bg: '#e6f4ff',   color: '#246dff'   },
 };
 
 export default function ActorIntegrationsPage() {
@@ -92,14 +71,14 @@ export default function ActorIntegrationsPage() {
   const filteredSchedules = useMemo(() =>
     (schedules as Schedule[] || []).filter(s => s.actorId === actorId), [schedules, actorId]);
 
-  if (lh || ls) return <PageLoader />;
+  if (lh || ls) return <TableSkeleton />;
 
   /** Webhook 行内操作菜单 */
   const webhookMenu = (wh: Webhook): MenuProps['items'] => [
     { key: 'edit', label: '编辑 Webhook' },
     { key: 'test', label: '发送测试事件' },
     { type: 'divider' },
-    { key: 'delete', label: <span style={{ color: C.dangerText }}>删除</span>, danger: true },
+    { key: 'delete', label: <span style={{ color: '#e03c31' }}>删除</span>, danger: true },
   ];
 
   const handleWebhookAction = (key: string, wh: Webhook) => {
@@ -139,7 +118,7 @@ export default function ActorIntegrationsPage() {
     { key: 'run-now', label: '立即运行' },
     { key: 'edit', label: '编辑定时' },
     { type: 'divider' },
-    { key: 'delete', label: <span style={{ color: C.dangerText }}>删除</span>, danger: true },
+    { key: 'delete', label: <span style={{ color: '#e03c31' }}>删除</span>, danger: true },
   ];
 
   /** Webhook 表格列定义 */
@@ -158,21 +137,21 @@ export default function ActorIntegrationsPage() {
       width: 100,
       render: (event: string) => {
         const meta = EVENT_META[event] || EVENT_META.actor_run_succeeded;
-        return <Tag $bg={meta.bg} $color={meta.color}>{meta.label}</Tag>;
+        return <StatusChip label={meta.label} bg={meta.bg} color={meta.color} />;
       },
     },
     {
       title: 'URL',
       dataIndex: 'url',
       key: 'url',
-      render: (url: string) => <UrlEl title={url}>{url}</UrlEl>,
+      render: (url: string) => <div title={url} className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap font-mono text-lg text-primary">{url}</div>,
     },
     {
       title: '方法',
       dataIndex: 'method',
       key: 'method',
       width: 80,
-      render: (method: string) => <span style={{ color: C.textMuted }}>{method || 'POST'}</span>,
+      render: (method: string) => <span style={{ color: '#999' }}>{method || 'POST'}</span>,
     },
     {
       title: '上次调用',
@@ -180,7 +159,7 @@ export default function ActorIntegrationsPage() {
       key: 'lastCalledAt',
       width: 160,
       render: (val: string) => (
-        <span style={{ color: C.textMuted }}>
+        <span style={{ color: '#999' }}>
           {val ? new Date(val).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '—'}
         </span>
       ),
@@ -223,7 +202,7 @@ export default function ActorIntegrationsPage() {
       dataIndex: 'name',
       key: 'name',
       render: (name: string, sch: Schedule) => (
-        <span style={{ fontWeight: 500, color: C.primary, cursor: 'pointer' }}
+        <span style={{ fontWeight: 500, color: '#246dff', cursor: 'pointer' }}
           onClick={() => navigate(`/apify/schedules/${sch.id}`)}>
           {name || `Schedule ${sch.id?.slice(0, 8)}`}
         </span>
@@ -242,7 +221,7 @@ export default function ActorIntegrationsPage() {
       dataIndex: 'timezone',
       key: 'timezone',
       width: 100,
-      render: (tz: string) => <span style={{ color: C.textMuted }}>{tz || 'UTC'}</span>,
+      render: (tz: string) => <span style={{ color: '#999' }}>{tz || 'UTC'}</span>,
     },
     {
       title: '上次运行',
@@ -250,7 +229,7 @@ export default function ActorIntegrationsPage() {
       key: 'lastRunAt',
       width: 160,
       render: (val: string) => (
-        <span style={{ color: C.textMuted }}>
+        <span style={{ color: '#999' }}>
           {val ? new Date(val).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '—'}
         </span>
       ),
@@ -261,7 +240,7 @@ export default function ActorIntegrationsPage() {
       key: 'nextRunAt',
       width: 160,
       render: (val: string) => (
-        <span style={{ color: C.textMuted }}>
+        <span style={{ color: '#999' }}>
           {val ? new Date(val).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '—'}
         </span>
       ),
@@ -272,9 +251,8 @@ export default function ActorIntegrationsPage() {
       key: 'enabled',
       width: 80,
       render: (enabled: boolean) => (
-        <Tag $bg={enabled ? C.successBg : C.warnBg} $color={enabled ? C.successText : C.warnText}>
-          {enabled ? 'Active' : 'Paused'}
-        </Tag>
+        <StatusChip label={
+          enabled ? 'Active' : 'Paused'} tone={enabled ? 'success' : 'pending'} />
       ),
     },
     {
@@ -291,14 +269,14 @@ export default function ActorIntegrationsPage() {
   ];
 
   return (
-    <Container>
+    <ContentContainer>
       {/* ===== Webhooks ===== */}
-      <SectionTitle>
+      <div className="mx-0 my-6 flex items-center justify-between text-xl font-semibold text-neutral-900 first:mt-0">
         <span>Webhooks ({filteredWebhooks.length})</span>
         <Button type="primary" onClick={openCreateModal}>+ Add webhook</Button>
-      </SectionTitle>
+      </div>
 
-      <TableWrap>
+      <div className={CARD_WRAP}>
         <Table<Webhook>
           rowKey="id"
           columns={webhookColumns}
@@ -307,17 +285,17 @@ export default function ActorIntegrationsPage() {
           locale={{ emptyText: '未配置 Webhook' }}
           scroll={{ x: 'max-content' }}
         />
-      </TableWrap>
+      </div>
 
       {/* ===== Schedules ===== */}
-      <SectionTitle>
+      <div className="mx-0 my-6 flex items-center justify-between text-xl font-semibold text-neutral-900 first:mt-0">
         <span>Schedules ({filteredSchedules.length})</span>
         <Button type="primary" onClick={() => navigate(`/apify/schedules/new?actorId=${actorId}`)}>
           + Add schedule
         </Button>
-      </SectionTitle>
+      </div>
 
-      <TableWrap>
+      <div className={CARD_WRAP}>
         <Table<Schedule>
           rowKey="id"
           columns={scheduleColumns}
@@ -326,7 +304,7 @@ export default function ActorIntegrationsPage() {
           locale={{ emptyText: '未配置定时任务' }}
           scroll={{ x: 'max-content' }}
         />
-      </TableWrap>
+      </div>
 
       {/* Webhook 创建/编辑弹窗 */}
       <Modal
@@ -361,6 +339,6 @@ export default function ActorIntegrationsPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Container>
+    </ContentContainer>
   );
 }

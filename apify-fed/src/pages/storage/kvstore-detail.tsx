@@ -19,6 +19,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
+import { Page, StatCard , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 
 const { Text, Title } = Typography;
@@ -239,11 +240,11 @@ export default function KvStoreDetailPage() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <PageLoader />;
+  if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} className="mb-[1.6rem]" />
+      <Card variant="borderless" styles={{ body: { padding: '2rem' } }}>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} className="mb-6" />
         <Result
           status="error"
           title="加载失败"
@@ -255,23 +256,11 @@ export default function KvStoreDetailPage() {
   }
 
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      {/* Header */}
-      <Flex justify="space-between" align="flex-start" className="mb-[1.6rem]">
-        <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} type="text" />
-          <div>
-            <Space>
-              <Title level={4} className="m-0">
-                Key-Value Store {id?.slice(0, 12)}...
-              </Title>
-              <Tag icon={<KeyOutlined />} color="purple">默认 KV 存储</Tag>
-            </Space>
-            <div>
-              <Text code className="text-xs">{id}</Text>
-            </div>
-          </div>
-        </Space>
+    <Page
+      title={<>Key-Value Store {id?.slice(0, 12)}... <Tag icon={<KeyOutlined />} color="purple">默认 KV 存储</Tag></>}
+      backTo="/apify/storage/kv-stores"
+      description={<Text code className="text-xs">{id}</Text>}
+      actions={(
         <Space>
           <Button onClick={() => {
             navigator.clipboard?.writeText(`${origin}/api/kv-stores/${id}`);
@@ -287,21 +276,15 @@ export default function KvStoreDetailPage() {
           </Button>
           <Button danger icon={<DeleteOutlined />} onClick={handleDeleteStore}>删除</Button>
         </Space>
-      </Flex>
-
+      )}
+    >
       {/* 统计卡片 */}
-      <Row gutter={[12, 12]} className="mb-[2.4rem]">
+      <Row gutter={[12, 12]} className="mb-10">
         <Col xs={12} sm={6}>
-          <Card size="small">
-            <Text type="secondary" className="text-xs">Keys</Text>
-            <div className="text-2xl font-semibold">{entries.length}</div>
-          </Card>
+          <StatCard label="Keys" value={entries.length} size="2xl" color="#171717" />
         </Col>
         <Col xs={12} sm={6}>
-          <Card size="small">
-            <Text type="secondary" className="text-xs">大小</Text>
-            <div className="text-2xl font-semibold">{fmtBytes(totalBytes)}</div>
-          </Card>
+          <StatCard label="大小" value={fmtBytes(totalBytes)} size="2xl" color="#171717" />
         </Col>
       </Row>
 
@@ -370,6 +353,6 @@ export default function KvStoreDetailPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </Page>
   );
 }

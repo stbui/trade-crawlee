@@ -11,6 +11,8 @@ import { useState, useCallback } from 'react';
 import { Cron } from 'react-js-cron';
 import { useNavigate } from 'react-router';
 
+import { Page } from '@/components';
+
 import 'react-js-cron/dist/styles.css';
 import type { ScheduleAction } from '@/types';
 
@@ -68,15 +70,12 @@ export default function ScheduleNewPage() {
   }, [form, cronValue, actions, navigate, message]);
 
   return (
-    <div className="p-6 max-w-[900px] mx-auto">
-      <div className="mb-6">
-        <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
-        </Space>
-        <Title level={3} className="m-0 mt-3">新建定时任务</Title>
-        <Text type="secondary">配置 cron 表达式和关联的执行动作，定时自动运行。</Text>
-      </div>
-
+    <Page
+      title="新建定时任务"
+      description="配置 cron 表达式和关联的执行动作，定时自动运行。"
+      backTo="/apify/schedules"
+    >
+      <div className="max-w-[900px]">
       <Form
         form={form}
         layout="vertical"
@@ -95,7 +94,7 @@ export default function ScheduleNewPage() {
         {/* 调度时间 */}
         <Card title="调度时间" size="small" className="mb-4">
           <Form.Item label="Cron 表达式" required>
-            <Space direction="vertical" className="w-full">
+            <Space orientation="vertical" className="w-full">
               <Cron value={cronValue} setValue={setCronValue} clearButton={false} className="antd-cron-picker" />
               <CronPresetsBar cronValue={cronValue} onChange={setCronValue} />
             </Space>
@@ -123,7 +122,7 @@ export default function ScheduleNewPage() {
         {/* 提示 */}
         <Alert
           type="info" showIcon
-          message="创建后可通过详情页查看运行记录和统计。你随时可以暂停或修改此定时任务。"
+          title="创建后可通过详情页查看运行记录和统计。你随时可以暂停或修改此定时任务。"
           className="mb-4"
         />
 
@@ -132,6 +131,7 @@ export default function ScheduleNewPage() {
           <Button type="primary" loading={submitting} onClick={handleSubmit}>创建定时任务</Button>
         </Flex>
       </Form>
-    </div>
+      </div>
+    </Page>
   );
 }

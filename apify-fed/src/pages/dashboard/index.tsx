@@ -7,23 +7,12 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
-  THEME, getStatusConf, StrokeIcon, ICONS, CellLink,
-  PageHeader, PageHeaderMain, PageHeaderTopRow, PageHeaderHeading,
-  BtnSecondary, BtnGhost,
+  THEME, getStatusConf, StrokeIcon, ICONS, Page, CardSection, StatusChip, CardGridSkeleton,
 } from '@/components';
+import { cn } from '@/components/lib/cn';
+import { BTN_GHOST, BTN_SECONDARY, TABLE_TH, TABLE_TD, TABLE_TD_MUTED, LINK_PRIMARY } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 import type { Run, Actor } from '@/types';
-
-import {
-  Page, Content, Row, Card, CardHead, CardBody,
-  RVItem, RVIcon, RVText, RVTitle, RVSub,
-  TokenItem, TokenActions,
-  Section, SectionHead, SectionTitle,
-  ActorGrid, ActorCard, ActAvatar, ActAvatarFallback, ActDesc,
-  RunsTabs, RunsTab, RunsTbl, RunsTH, RunsTD,
-  EmptyBox, NoActors,
-  StatusBadge, ActorInfo, ActorAvatarSm, ActorMeta, RunTime,
-} from './styled';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -56,141 +45,161 @@ export default function DashboardPage() {
   const [rt, setRt] = useState('recent');
 
   /** 运行状态对应的样式配置 */
-  const STATUS_STYLE: Record<string, { bg: string; text: string; icon: keyof typeof ICONS }> = {
-    succeeded: { bg: THEME.successBg, text: THEME.successText, icon: 'check' },
-    failed: { bg: THEME.failedBg, text: THEME.failedText, icon: 'cross' },
-    running: { bg: THEME.runningBg, text: THEME.runningText, icon: 'refresh' },
-    pending: { bg: THEME.pendingBg, text: THEME.pendingText, icon: 'loading' },
-    aborted: { bg: THEME.abortedBg, text: THEME.abortedText, icon: 'cross' },
-    timeout: { bg: THEME.failedBg, text: THEME.failedText, icon: 'cross' },
+  const STATUS_STYLE: Record<string, { cls: string; icon: keyof typeof ICONS }> = {
+    succeeded: { cls: 'bg-success-bg text-success', icon: 'check' },
+    failed: { cls: 'bg-failed-bg text-failed', icon: 'cross' },
+    running: { cls: 'bg-running-bg text-running', icon: 'refresh' },
+    pending: { cls: 'bg-pending-bg text-pending', icon: 'loading' },
+    aborted: { cls: 'bg-neutral-100 text-neutral-500', icon: 'cross' },
+    timeout: { cls: 'bg-failed-bg text-failed', icon: 'cross' },
   };
   const getStatusStyle = (status: string) =>
-    STATUS_STYLE[status.toLowerCase()] || { bg: THEME.chipBg, text: THEME.textMuted, icon: 'cross' as const };
+    STATUS_STYLE[status.toLowerCase()] || { cls: 'bg-chip text-neutral-500', icon: 'cross' as const };
 
-  if (loading) return <PageLoader />;
+  if (loading) return <CardGridSkeleton />;
 
   return (
-    <Page>
-      <PageHeader>
-        <PageHeaderMain>
-          <PageHeaderTopRow>
-            <PageHeaderHeading>仪表盘</PageHeaderHeading>
-            <BtnSecondary>
-              创建 <StrokeIcon d={ICONS.chevronDown} />
-            </BtnSecondary>
-          </PageHeaderTopRow>
-        </PageHeaderMain>
-      </PageHeader>
-
-      <Content>
+    <Page
+      title="仪表盘"
+      actions={(
+        <button className={BTN_SECONDARY}>
+          创建 <StrokeIcon d={ICONS.chevronDown} />
+        </button>
+      )}
+    >
         {/* 最近查看 + API 令牌 */}
-        <Row>
-          <Card>
-            <CardHead>最近查看</CardHead>
-            <CardBody>
+        <div className="mb-10 grid grid-cols-2 gap-10 max-[900px]:grid-cols-1">
+          <CardSection title="最近查看">
+            <div className="px-6 py-5">
               {recentViewed.length === 0 ? (
-                <EmptyBox>暂无最近活动</EmptyBox>
+                <div className="p-8 text-center text-lg text-neutral-500">暂无最近活动</div>
               ) : recentViewed.map((r, i) => (
-                <RVItem key={i} href="#" onClick={e => { e.preventDefault(); navigate(r.h); }}>
-                  <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                    <RVIcon><StrokeIcon d={ICONS.storage} /></RVIcon>
-                    <RVText>
-                      <RVTitle>{r.t}</RVTitle>
-                      <RVSub>{r.s}</RVSub>
-                    </RVText>
+                <a key={i} href="#" onClick={e => { e.preventDefault(); navigate(r.h); }} className="flex cursor-pointer items-center justify-between border-b border-neutral-200 py-4 text-neutral-900! no-underline! hover:text-primary! last:border-b-0">
+                  <div className="flex min-w-0 flex-1 items-center">
+                    <div className="mr-4 flex size-9 shrink-0 items-center justify-center rounded-lg bg-chip text-neutral-500"><StrokeIcon d={ICONS.storage} /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xl font-medium">{r.t}</div>
+                      <div className="text-lg text-neutral-500">{r.s}</div>
+                    </div>
                   </div>
                   <StrokeIcon d={ICONS.chevronRight} />
-                </RVItem>
+                </a>
               ))}
-            </CardBody>
-          </Card>
+            </div>
+          </CardSection>
 
-          <Card>
-            <CardHead>
-              <span>API 令牌</span>
-              <TokenActions>
-                <BtnGhost title="创建"><StrokeIcon d={ICONS.plus} /></BtnGhost>
-                <BtnGhost title="查看全部" onClick={() => navigate('/apify/settings/integrations')}>
+          <CardSection title="API 令牌" actions={(
+            <div className="flex gap-1.5">
+                <button title="创建" className={BTN_GHOST}>
+                  <StrokeIcon d={ICONS.plus} />
+                </button>
+                <button title="查看全部" onClick={() => navigate('/apify/settings/integrations')} className={BTN_GHOST}>
                   <StrokeIcon d={ICONS.chevronRight} />
-                </BtnGhost>
-              </TokenActions>
-            </CardHead>
-            <CardBody>
-              <TokenItem>
-                <span style={{ fontSize: '1.4rem', fontWeight: 500 }}>注册时创建的默认 API 令牌。</span>
-                <TokenActions>
-                  <BtnGhost><StrokeIcon d={ICONS.copy} /></BtnGhost>
-                  <BtnGhost><StrokeIcon d={ICONS.edit} /></BtnGhost>
-                </TokenActions>
-              </TokenItem>
-            </CardBody>
-          </Card>
-        </Row>
+                </button>
+              </div>
+            )}
+          >
+            <div className="px-6 py-5">
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-xl font-medium">注册时创建的默认 API 令牌。</span>
+                <div className="flex gap-1.5">
+                  <button className={BTN_GHOST}>
+                    <StrokeIcon d={ICONS.copy} />
+                  </button>
+                  <button className={BTN_GHOST}>
+                    <StrokeIcon d={ICONS.edit} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </CardSection>
+        </div>
 
         {/* 全部执行器 */}
-        <Section>
-          <SectionHead>
-            <SectionTitle>全部执行器</SectionTitle>
-            <CellLink href="#" onClick={e => { e.preventDefault(); navigate('/apify/actors'); }}>
+        <section className="mb-10">
+          <div className="mb-5 flex items-center justify-between">
+            <div className="text-2xl font-semibold">全部执行器</div>
+            <a href="#" onClick={e => { e.preventDefault(); navigate('/apify/actors'); }} className={LINK_PRIMARY}>
               查看全部
-            </CellLink>
-          </SectionHead>
-          <ActorGrid>
+            </a>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
             {suggestedActors.length === 0 ? (
-              <NoActors>暂无执行器</NoActors>
+              <div className="p-8 text-neutral-500">暂无执行器</div>
             ) : suggestedActors.map(a => (
-              <ActorCard
+              <a
                 key={a.id}
                 href="#"
                 onClick={e => { e.preventDefault(); navigate(`/apify/actors/${a.id}`); }}
+                className="flex cursor-pointer flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-6 text-neutral-900! no-underline! hover:border-primary"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <div className="flex items-center gap-4">
                   {a.icon ? (
-                    <ActAvatar src={a.icon} alt={a.name} />
+                    <img src={a.icon} alt={a.name} className="size-10 shrink-0 rounded-lg bg-chip" />
                   ) : (
-                    <ActAvatarFallback as="div">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chip text-3xl text-neutral-500">
                       {a.name?.charAt(0)}
-                    </ActAvatarFallback>
+                    </div>
                   )}
                   <div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 600 }}>{a.name}</div>
-                    <div style={{ fontSize: '1.2rem', color: THEME.textMuted }}>{a.category || '未分类'}</div>
+                    <div className="text-xl font-semibold">{a.name}</div>
+                    <div className="text-lg text-neutral-500">{a.category || '未分类'}</div>
                   </div>
                 </div>
-                <ActDesc>{a.description || '暂无描述'}</ActDesc>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '1.2rem', color: THEME.textMuted }}>
+                <p className="m-0 line-clamp-2 text-lg leading-normal text-neutral-500">{a.description || '暂无描述'}</p>
+                <div className="flex items-center gap-4 text-lg text-neutral-500">
                   <span>{a.totalRuns || 0} 次运行</span>
                 </div>
-              </ActorCard>
+              </a>
             ))}
-          </ActorGrid>
-        </Section>
+          </div>
+        </section>
 
         {/* 运行记录 */}
-        <Section>
-          <SectionHead>
-            <SectionTitle>运行记录</SectionTitle>
-            <CellLink href="#" onClick={e => { e.preventDefault(); navigate('/apify/actors/runs'); }}>
+        <section className="mb-10">
+          <div className="mb-5 flex items-center justify-between">
+            <div className="text-2xl font-semibold">运行记录</div>
+            <a href="#" onClick={e => { e.preventDefault(); navigate('/apify/actors/runs'); }} className={LINK_PRIMARY}>
               查看全部运行记录
-            </CellLink>
-          </SectionHead>
-          <RunsTabs>
-            <RunsTab $a={rt === 'recent'} onClick={() => setRt('recent')}>最近</RunsTab>
-            <RunsTab $a={rt === 'scheduled'} onClick={() => setRt('scheduled')}>定时</RunsTab>
-          </RunsTabs>
-          <Card>
+            </a>
+          </div>
+          <div className="mb-5 flex border-b border-neutral-200">
+            <button
+              onClick={() => setRt('recent')}
+              className={cn(
+                'mb-[-1px] cursor-pointer border-0 border-b-2 bg-transparent px-5 py-3 text-xl',
+                rt === 'recent'
+                  ? 'border-neutral-900 font-semibold text-neutral-900'
+                  : 'border-transparent font-medium text-neutral-500 hover:text-neutral-900',
+              )}
+            >
+              最近
+            </button>
+            <button
+              onClick={() => setRt('scheduled')}
+              className={cn(
+                'mb-[-1px] cursor-pointer border-0 border-b-2 bg-transparent px-5 py-3 text-xl',
+                rt === 'scheduled'
+                  ? 'border-neutral-900 font-semibold text-neutral-900'
+                  : 'border-transparent font-medium text-neutral-500 hover:text-neutral-900',
+              )}
+            >
+              定时
+            </button>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
             {allRuns.length === 0 ? (
-              <EmptyBox>暂无运行记录</EmptyBox>
+              <div className="p-8 text-center text-lg text-neutral-500">暂无运行记录</div>
             ) : (
-              <RunsTbl>
+              <table className="w-full border-separate text-xl">
                 <thead>
                   <tr>
-                    <RunsTH>状态</RunsTH>
-                    <RunsTH>执行器</RunsTH>
-                    <RunsTH>任务</RunsTH>
-                    <RunsTH>结果</RunsTH>
-                    <RunsTH>开始时间</RunsTH>
-                    <RunsTH>耗时</RunsTH>
+                    <th className={TABLE_TH}>状态</th>
+                    <th className={TABLE_TH}>执行器</th>
+                    <th className={TABLE_TH}>任务</th>
+                    <th className={TABLE_TH}>结果</th>
+                    <th className={TABLE_TH}>开始时间</th>
+                    <th className={TABLE_TH}>耗时</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -199,41 +208,37 @@ export default function DashboardPage() {
                     const ss = getStatusStyle(r.status);
                     return (
                       <tr key={r.id}>
-                        <RunsTD>
-                          <StatusBadge $bg={ss.bg} $c={ss.text}>
-                            <StrokeIcon d={ICONS[ss.icon]} size={12} />
-                            {sc.label}
-                          </StatusBadge>
-                        </RunsTD>
-                        <RunsTD>
-                          <ActorInfo>
-                            <ActorAvatarSm>{(r.actorName || r.actorId || '?').charAt(0)}</ActorAvatarSm>
+                        <td className={TABLE_TD}>
+                          <StatusChip label={(<><StrokeIcon d={ICONS[ss.icon]} size={12} /> {sc.label}</>)} className={ss.cls} />
+                        </td>
+                        <td className={TABLE_TD}>
+                          <div className="flex items-center gap-4">
+                            <div className="flex size-7.5 items-center justify-center rounded-md bg-chip text-xl text-neutral-500">{(r.actorName || r.actorId || '?').charAt(0)}</div>
                             <div>
-                              <CellLink href="#" onClick={e => { e.preventDefault(); navigate(`/apify/actors/${r.actorId}`); }}>
+                              <a href="#" onClick={e => { e.preventDefault(); navigate(`/apify/actors/${r.actorId}`); }} className={LINK_PRIMARY}>
                                 {r.actorName || r.actorId}
-                              </CellLink>
-                              <ActorMeta>{(r as { origin?: string }).origin || r.triggerType}</ActorMeta>
+                              </a>
+                              <div className="text-lg text-neutral-500">{(r as { origin?: string }).origin || r.triggerType}</div>
                             </div>
-                          </ActorInfo>
-                        </RunsTD>
-                        <RunsTD className="m">—</RunsTD>
-                        <RunsTD className="m">{r.itemsCount ?? '—'}</RunsTD>
-                        <RunsTD className="m">
-                          <RunTime>
+                          </div>
+                        </td>
+                        <td className={TABLE_TD_MUTED}>—</td>
+                        <td className={TABLE_TD_MUTED}>{r.itemsCount ?? '—'}</td>
+                        <td className={TABLE_TD_MUTED}>
+                          <div className="[&>div:first-child]:text-xl [&>div:last-child]:text-lg">
                             <div>{r.startedAt ? new Date(r.startedAt).toLocaleDateString('sv-SE') : '—'}</div>
                             <div>{r.startedAt ? new Date(r.startedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
-                          </RunTime>
-                        </RunsTD>
-                        <RunsTD className="m">{r.durationMs ? `${Math.round(r.durationMs / 1000)}s` : '—'}</RunsTD>
+                          </div>
+                        </td>
+                        <td className={TABLE_TD_MUTED}>{r.durationMs ? `${Math.round(r.durationMs / 1000)}s` : '—'}</td>
                       </tr>
                     );
                   })}
                 </tbody>
-              </RunsTbl>
+              </table>
             )}
-          </Card>
-        </Section>
-      </Content>
+          </div>
+        </section>
     </Page>
   );
 }

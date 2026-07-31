@@ -18,8 +18,8 @@ import {
 } from 'antd';
 import { Suspense, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import styled from 'styled-components';
 
+import { Page, StatCard } from '@/components';
 import PageLoader from '@/components/page-loader';
 
 
@@ -89,16 +89,10 @@ function OverviewContent() {
       {/* 统计卡片网格 */}
       <Row gutter={[12, 12]} className="mb-6">
         {statsLoading
-          ? <Col span={24}><LoadingCenter><Spin /></LoadingCenter></Col>
+          ? <Col span={24}><div className="py-12 text-center"><Spin /></div></Col>
           : statCards.map(card => (
             <Col xs={12} sm={12} md={6} key={card.label}>
-              <Card size="small" styles={{ body: { padding: '1.2rem 1.6rem' } }}>
-                <StatCardLabel>{card.label}</StatCardLabel>
-                <StatCardValue style={{ color: card.color || '#246dff' }}>
-                  {card.value}
-                </StatCardValue>
-                <StatCardSub>{card.sub}</StatCardSub>
-              </Card>
+              <StatCard label={card.label} value={card.value} sub={card.sub} color={card.color} size="2xl" />
             </Col>
           ))
         }
@@ -111,22 +105,22 @@ function OverviewContent() {
             {dailyLoading ? (
               <Flex justify="center" className="h-[150px] pt-[60px]"><Spin /></Flex>
             ) : dailyRuns.length === 0 ? (
-              <FlexCenter150>暂无运行数据</FlexCenter150>
+              <div className="flex h-[150px] items-center justify-center">暂无运行数据</div>
             ) : (
               <>
-                <BarFlex>
+                <div className="flex h-[150px] items-end gap-1 pt-5">
                   {dailyRuns.map(d => (
                     <Tooltip key={d.date} title={`${d.date}: ${d.count} 次`}>
-                      <BarColumn>
-                        <BarInner style={{ height: `${(d.count / maxVal) * 100}%`, minHeight: d.count > 0 ? 4 : 0, background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80' }} />
-                        <BarDate>{d.date.slice(5)}</BarDate>
-                      </BarColumn>
+                      <div className="flex flex-1 flex-col items-center gap-1">
+                        <div style={{ height: `${(d.count / maxVal) * 100}%`, minHeight: d.count > 0 ? 4 : 0, background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80' }} className="w-full rounded-t-sm transition-[height] duration-300" />
+                        <span className="text-[10px] text-neutral-500">{d.date.slice(5)}</span>
+                      </div>
                     </Tooltip>
                   ))}
-                </BarFlex>
+                </div>
                 <Flex justify="space-between" className="mt-2">
-                  <BarDate>{dailyRuns[0]?.date ?? ''}</BarDate>
-                  <BarDate>{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</BarDate>
+                  <span className="text-[10px] text-neutral-500">{dailyRuns[0]?.date ?? ''}</span>
+                  <span className="text-[10px] text-neutral-500">{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</span>
                 </Flex>
               </>
             )}
@@ -136,13 +130,13 @@ function OverviewContent() {
         <Col xs={24} md={12}>
           <Card size="small" title="运行状态分布">
             {statusData.length === 0 ? (
-              <FlexCenter150>暂无运行数据</FlexCenter150>
+              <div className="flex h-[150px] items-center justify-center">暂无运行数据</div>
             ) : (
               <div className="mt-2">
                 {statusData.map(s => (
-                  <StatusDistBlock key={s.label}>
-                    <StatusFlexRow>
-                      <StatusLabel>{s.label}</StatusLabel>
+                  <div key={s.label} className="mb-3">
+                    <div className="mb-1 flex items-center gap-2">
+                      <span className="inline-block w-12 text-sm text-neutral-600">{s.label}</span>
                       <Progress
                         percent={s.pct}
                         showInfo={false}
@@ -150,10 +144,10 @@ function OverviewContent() {
                         size="small"
                         className="flex-1 m-0"
                       />
-                      <StatusValue>{s.value}</StatusValue>
-                      <StatusPct>{s.pct}%</StatusPct>
-                    </StatusFlexRow>
-                  </StatusDistBlock>
+                      <span className="inline-block w-8 text-right text-sm font-semibold">{s.value}</span>
+                      <span className="inline-block w-12 text-right text-xs text-neutral-500">{s.pct}%</span>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -184,51 +178,20 @@ export default function InsightsPage() {
   };
 
   return (
-    <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      {/* 页面头部 */}
-      <Title level={4} className="font-[650] mb-1">数据洞察</Title>
-      <Paragraph type="secondary" className="mb-6">
-        追踪平台用量、变现和性能指标。
-      </Paragraph>
-
-      {/* Tabs */}
-      <Tabs
-        activeKey={activeTab}
-        onChange={onTabChange}
-        items={TABS_CONFIG.map(tab => ({
-          key: tab.key,
-          label: (
-            <Space size={4}>
-              {tab.icon}
-              <span>{tab.label}</span>
-            </Space>
-          ),
-          children: tab.key === '' ? (
-            <OverviewContent />
-          ) : (
-            <Suspense fallback={<PageLoader />}>
-              <Outlet />
-            </Suspense>
-          ),
-        }))}
-      />
-    </Card>
+    <Page
+      title="数据洞察"
+      description="追踪平台用量、变现和性能指标。"
+      tabs={TABS_CONFIG.map(t => ({ key: t.key, label: t.label, icon: t.icon }))}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+    >
+      {activeTab === '' ? (
+        <OverviewContent />
+      ) : (
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      )}
+    </Page>
   );
 }
-
-// ── Styled components ──
-const StatCardLabel = styled.div`font-size:12px;display:block;margin-bottom:4px;color:#999;`;
-const StatCardValue = styled.div`font-size:22px;font-weight:650;line-height:1.2;`;
-const StatCardSub = styled.div`font-size:11px;color:#999;`;
-const LoadingCenter = styled.div`text-align:center;padding:3rem 0;`;
-const FlexCenter150 = styled.div`display:flex;justify-content:center;align-items:center;height:150px;`;
-const StatusLabel = styled.span`width:48px;font-size:13px;color:#666;display:inline-block;`;
-const StatusValue = styled.span`font-weight:600;width:32px;text-align:right;font-size:13px;display:inline-block;`;
-const StatusPct = styled.span`width:48px;text-align:right;font-size:12px;color:#999;display:inline-block;`;
-const FlexSpacer = styled.div`flex:1;`;
-const BarFlex = styled.div`display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:20px;`;
-const BarColumn = styled.div`flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;`;
-const BarInner = styled.div`width:100%;border-radius:4px 4px 0 0;transition:height .3s;`;
-const BarDate = styled.span`font-size:10px;color:#999;`;
-const StatusDistBlock = styled.div`margin-bottom:12px;`;
-const StatusFlexRow = styled.div`display:flex;align-items:center;gap:8px;margin-bottom:4px;`;
