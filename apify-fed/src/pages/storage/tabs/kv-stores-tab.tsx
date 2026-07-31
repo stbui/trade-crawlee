@@ -188,7 +188,7 @@ export default function KvStoresTab() {
       {/* 描述区 */}
       <Text className="block mb-1">
         键值存储将记录或文件保存在唯一键下，用于存储输入/输出、持久化爬取状态、保存截图等。
-        <a href="https://docs.apify.com/platform/storage/key-value-store" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
+        <a href="https://docs.apify.com/platform/storage/key-value-store" target="_blank" className="text-primary" rel="noreferrer">了解更多</a>
       </Text>
       <Text type="secondary" className="block mb-5">
         未命名的键值存储将在 7 天后自动删除。

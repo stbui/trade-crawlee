@@ -1,7 +1,21 @@
 /**
  * Apify 共享主题 — 颜色、常量
+ *
+ * 亮/暗双套颜色，通过 getTheme(isDark) 读取（配合 useAppThemeColors hook）。
  */
-export const THEME = {
+export interface ThemeColors {
+  bg: string
+  bgMuted: string
+  border: string
+  text: string
+  textMuted: string
+  primary: string
+  chipBg: string
+  sep: string
+  dangerText: string
+}
+
+export const THEME_LIGHT: ThemeColors = {
   bg: '#fff',
   bgMuted: '#f5f5f5',
   border: '#e6e8ea',
@@ -11,7 +25,23 @@ export const THEME = {
   chipBg: '#f0f0f0',
   sep: '#e6e8ea',
   dangerText: '#e03c31',
-} as const;
+};
+
+export const THEME_DARK: ThemeColors = {
+  bg: '#141414',
+  bgMuted: '#1a1a1a',
+  border: 'rgba(255, 255, 255, 0.12)',
+  text: 'rgba(255, 255, 255, 0.85)',
+  textMuted: 'rgba(255, 255, 255, 0.45)',
+  primary: '#4d94ff',
+  chipBg: 'rgba(255, 255, 255, 0.08)',
+  sep: 'rgba(255, 255, 255, 0.12)',
+  dangerText: '#ff6b6b',
+};
+
+export function getTheme(isDark: boolean): ThemeColors {
+  return isDark ? THEME_DARK : THEME_LIGHT;
+}
 
 /** 表格统一配置 */
 export const TABLE_DEFAULTS = {

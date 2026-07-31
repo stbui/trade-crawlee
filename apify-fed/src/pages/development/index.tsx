@@ -18,7 +18,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { BulkAction } from '@/components';
-import { BulkActionBar, RowActions, StatusBadgeIcon, THEME , TableSkeleton } from '@/components';
+import { BulkActionBar, RowActions, StatusBadgeIcon, TableSkeleton } from '@/components';
 import { Page } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
@@ -73,7 +73,7 @@ function renderNameCell(record: Actor, onNavigate: (path: string) => void) {
     <Flex align="center" gap={8}>
       {record.icon
         ? <Avatar src={record.icon} size={28} shape="square" />
-        : <Avatar size={28} shape="square" className="bg-[#e6e8ea] text-[#999]">
+        : <Avatar size={28} shape="square" className="bg-line text-muted">
           {record.name?.charAt(0)?.toUpperCase() || '?'}
         </Avatar>
       }

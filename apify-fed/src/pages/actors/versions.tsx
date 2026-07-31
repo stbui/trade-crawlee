@@ -4,7 +4,7 @@
  * Actor 版本管理 — 版本列表 + 回滚 + 差异对比
  */
 
-import { App, Modal, Tooltip } from 'antd';
+import { App, Button, Modal, Tooltip } from 'antd';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { ContentContainer, EmptyState } from '@/components';
@@ -129,15 +129,15 @@ export default function VersionsPage() {
     <ContentContainer>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h2 className="m-0 text-2xl font-semibold text-neutral-900">版本历史</h2>
-          <p className="mt-1 text-lg text-muted">每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</p>
+          <h2 className="m-0 text-lg font-semibold text-body">版本历史</h2>
+          <p className="mt-1 text-sm text-muted">每次修改源代码、输入 Schema 或运行配置时自动保存版本快照。</p>
         </div>
       </div>
 
       {versions.length === 0 ? (
         <EmptyState>暂无版本记录 — 首次编辑源代码或配置后将自动生成。</EmptyState>
       ) : (
-        <div className="relative pl-8 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-0.5 before:bg-neutral-200 before:content-['']">
+        <div className="relative pl-8 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-0.5 before:bg-chip before:content-['']">
           {versions.map((v, i) => {
             const isCurrent = v.version === maxVer && i === 0;
             return (
@@ -145,34 +145,34 @@ export default function VersionsPage() {
                 "relative border-b border-line py-4 before:absolute before:top-6 before:size-3 before:rounded-full before:border-2 before:border-white before:content-['']",
                 isCurrent
                   ? 'rounded-md bg-running-bg pl-10 before:bg-primary'
-                  : 'pl-8 before:left-[-1.8rem] before:bg-neutral-500',
+                  : 'pl-8 before:left-[-1.8rem] before:bg-muted',
               )}>
                 <div className="mb-1 flex items-center gap-3">
-                  <span className="inline-flex items-center rounded-sm bg-primary px-3 py-0.5 text-lg font-semibold text-white">v{v.version}</span>
-                  {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-0.5 text-lg font-medium text-success">当前</span>}
-                  <span className="text-lg text-muted">{v.change_note}</span>
+                  <span className="inline-flex items-center rounded-sm bg-primary px-3 py-0.5 text-sm font-semibold text-white">v{v.version}</span>
+                  {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-0.5 text-sm font-medium text-success">当前</span>}
+                  <span className="text-sm text-muted">{v.change_note}</span>
                 </div>
-                <span className="text-lg text-muted">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
+                <span className="text-sm text-muted">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
                 <div className="mt-2.5 flex gap-2.5">
-                  <button onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
+                  <Button size="middle" onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
                     查看配置
-                  </button>
-                  <button onClick={() => handleRollback(v.version)} disabled={isCurrent || rollingBack}>
+                  </Button>
+                  <Button size="middle" onClick={() => handleRollback(v.version)} disabled={isCurrent || rollingBack}>
                     {rollingBack ? '回滚中…' : '回滚到此版本'}
-                  </button>
-                  <button onClick={() => handleDiff(v)}>
+                  </Button>
+                  <Button size="middle" onClick={() => handleDiff(v)}>
                     {diffVer === v.version ? '收起差异' : '对比差异'}
-                  </button>
+                  </Button>
                 </div>
                 {diffVer === v.version && diffs.length > 0 && (
-                  <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-line bg-neutral-100 p-4">
+                  <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-line bg-bg-muted p-4">
                     {diffs.map((d, di) => (
                       <div key={di} className={cn(
-                        'm-0.5 whitespace-pre-wrap break-all rounded-sm px-2.5 py-0.5 font-mono text-lg',
+                        'm-0.5 whitespace-pre-wrap break-all rounded-sm px-2.5 py-0.5 font-mono text-sm',
                         d.type === 'add' && 'bg-success-bg text-success',
                         d.type === 'remove' && 'bg-failed-bg text-failed',
                         d.type === 'change' && 'bg-pending-bg text-pending',
-                        d.type === 'same' && 'bg-transparent text-neutral-900',
+                        d.type === 'same' && 'bg-transparent text-body',
                       )}>
                         {d.type === 'add' && `+ ${d.key}: ${d.new}`}
                         {d.type === 'remove' && `- ${d.key}: ${d.old}`}

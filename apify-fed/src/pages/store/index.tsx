@@ -4,7 +4,7 @@
 
 import { SearchOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useList, useCustomMutation } from '@refinedev/core';
-import { App } from 'antd';
+import { App, Button } from 'antd';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -93,12 +93,12 @@ export default function StorePage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
-            <SearchOutlined className="absolute left-[10px] top-[9px] z-[1] text-neutral-400" />
+            <SearchOutlined className="absolute left-[10px] top-[9px] z-[1] text-subtle" />
             <input
               placeholder="搜索执行器..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="h-9 w-[260px] rounded-lg border border-line bg-neutral-100 pl-9 pr-3 text-xl outline-none placeholder:text-neutral-400 focus:border-primary focus:bg-white"
+              className="h-9 w-[260px] rounded-lg border border-line bg-bg-muted pl-9 pr-3 text-sm outline-none placeholder:text-subtle focus:border-primary focus:bg-surface"
             />
           </div>
           {categories.map(c => (
@@ -106,17 +106,17 @@ export default function StorePage() {
               key={c}
               onClick={() => setCat(c)}
               className={cn(
-                'h-8 cursor-pointer whitespace-nowrap rounded-md border px-3.5 text-xl font-medium',
+                'h-8 cursor-pointer whitespace-nowrap rounded-md border px-3.5 text-sm font-medium',
                 cat === c
                   ? 'border-primary bg-primary/5 text-primary'
-                  : 'border-line bg-neutral-100 text-neutral-900 hover:border-primary',
+                  : 'border-line bg-bg-muted text-body hover:border-primary',
               )}
             >
               {CATEGORY_LABELS[c] || c}
             </button>
           ))}
         </div>
-        <select value={sort} onChange={e => setSort(e.target.value)} className="h-8 cursor-pointer rounded-md border border-line bg-neutral-100 px-2 text-xl">
+        <select value={sort} onChange={e => setSort(e.target.value)} className="h-8 cursor-pointer rounded-md border border-line bg-bg-muted px-2 text-sm">
           <option value="updated">最近更新</option>
           <option value="runs">最多运行</option>
           <option value="name">名称 A-Z</option>
@@ -126,22 +126,22 @@ export default function StorePage() {
     >
       <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
         {filtered.length === 0 ? (
-          <div className="col-span-full p-16 text-center text-xl text-muted">
+          <div className="col-span-full p-16 text-center text-sm text-muted">
             {search ? '没有匹配的执行器' : '暂无可用执行器'}
           </div>
         ) : filtered.map(a => (
-          <div key={a.id} onClick={() => navigate(`/apify/actors/${a.id}`)} className="flex cursor-pointer flex-col gap-3 rounded-xl border border-line bg-white p-6 transition-all duration-150 hover:border-primary hover:shadow-[0_2px_8px_rgba(36,109,255,0.06)]">
+          <div key={a.id} onClick={() => navigate(`/apify/actors/${a.id}`)} className="flex cursor-pointer flex-col gap-3 rounded-xl border border-line bg-surface p-6 transition-all duration-150 hover:border-primary hover:shadow-[0_2px_8px_rgba(36,109,255,0.06)]">
             <div className="flex items-start gap-4">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl text-3xl text-white" style={{ background: BADGE_COLORS[a.category] || '#999' }}>
                 {a.name?.charAt(0)?.toUpperCase() || '?'}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-2xl font-semibold">{a.name}</div>
-                <div className="text-lg text-muted">{a.id?.slice(0, 16)}…</div>
+                <div className="text-base font-semibold">{a.name}</div>
+                <div className="text-sm text-muted">{a.id?.slice(0, 16)}…</div>
               </div>
             </div>
 
-            <p className="m-0 line-clamp-2 text-lg leading-normal text-muted">{a.description || '暂无描述'}</p>
+            <p className="m-0 line-clamp-2 text-sm leading-6 text-muted">{a.description || '暂无描述'}</p>
 
             <div className="mt-auto flex items-center justify-between border-t border-line pt-3">
               <div className="flex items-center gap-1.5 text-xs text-muted">
@@ -151,13 +151,17 @@ export default function StorePage() {
               <span className="text-xs text-muted">{a.sourceType || 'script'}</span>
             </div>
 
-            <button
+            <Button
+              type="primary"
+              size="middle"
+              block
+              className="mt-1 h-[34px]"
+              icon={<PlayCircleOutlined />}
               onClick={e => { e.stopPropagation(); handleQuickRun(a); }}
               disabled={runLoading}
-              className="mt-1 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-primary text-xl font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <PlayCircleOutlined /> {runLoading ? '启动中…' : '试运行'}
-            </button>
+              {runLoading ? '启动中…' : '试运行'}
+            </Button>
           </div>
         ))}
       </div>

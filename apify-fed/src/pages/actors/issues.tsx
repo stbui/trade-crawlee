@@ -5,7 +5,7 @@
  */
 
 import { useList, useCreate, useDelete, useCustomMutation } from '@refinedev/core';
-import { App, Dropdown, Modal, Input, Select } from 'antd';
+import { App, Button, Dropdown, Modal, Input, Select } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState, useCallback } from 'react';
 import { useParams } from 'react-router';
@@ -97,8 +97,8 @@ export default function ActorIssuesPage() {
         {(['open', 'resolved', 'closed'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={cn(
-              'mb-[-1px] h-9 cursor-pointer border-0 border-b-2 bg-transparent px-4 text-xl hover:text-neutral-900',
-              tab === t ? 'border-primary font-semibold text-neutral-900' : 'border-transparent font-normal text-muted',
+              'mb-[-1px] h-9 cursor-pointer border-0 border-b-2 bg-transparent px-4 text-sm hover:text-body',
+              tab === t ? 'border-primary font-semibold text-body' : 'border-transparent font-normal text-muted',
             )}
           >
             {t === 'open' ? 'Open' : t === 'resolved' ? 'Resolved' : 'Closed'} ({counts[t] || 0})
@@ -107,14 +107,14 @@ export default function ActorIssuesPage() {
       </div>
 
       <div className="section-title">
-        <div className="text-xl text-muted">
-          Actor: <code style={{ background: '#f5f5f5', padding: '0.1rem 0.4rem', borderRadius: 3 }}>{actorId}</code>
+        <div className="text-sm text-muted">
+          Actor: <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 3 }}>{actorId}</code>
         </div>
-        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-xl font-medium text-white hover:bg-primary-hover">+ Report issue</button>
+        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary-hover">+ Report issue</button>
       </div>
 
       {issues.length === 0 ? (
-        <div className={CARD_WRAP}><div className="px-10 py-16 text-center text-xl text-muted">暂无 {tab} 状态的 Issue</div></div>
+        <div className={CARD_WRAP}><div className="px-10 py-16 text-center text-sm text-muted">暂无 {tab} 状态的 Issue</div></div>
       ) : (
         <div className={CARD_WRAP}>
           <table className="w-full border-separate">
@@ -128,7 +128,7 @@ export default function ActorIssuesPage() {
                 <th className={TABLE_TH_LG}>操作</th>
               </tr>
             </thead>
-            <tbody className="[&_tr:hover]:bg-neutral-50 [&_tr:not(:first-child)_td]:border-t [&_tr:not(:first-child)_td]:border-line">
+            <tbody className="[&_tr:hover]:bg-bg-muted [&_tr:not(:first-child)_td]:border-t [&_tr:not(:first-child)_td]:border-line">
               {issues.map((i) => {
                 const sm = STATUS_META[i.status] || STATUS_META.open;
                 const sev = SEVERITY_META[i.severity] || SEVERITY_META.medium;
@@ -145,16 +145,16 @@ export default function ActorIssuesPage() {
                   ];
                 return (
                   <tr key={i.id}>
-                    <td className="px-3.5 py-3.5 align-middle text-xl font-medium text-neutral-900 first:pl-6 last:pr-6">{i.title}</td>
+                    <td className="px-3.5 py-3.5 align-middle text-sm font-medium text-body first:pl-6 last:pr-6">{i.title}</td>
                     <td className={TD_LG}><StatusChip label={sev.label} bg={sev.bg} color={sev.color} /></td>
                     <td className={TD_LG}><StatusChip label={sm.label} bg={sm.bg} color={sm.color} /></td>
                     <td className={TD_LG_MUTED}>{i.reporter}</td>
                     <td className={TD_LG_MUTED}>
                       {i.createdAt ? new Date(i.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '-'}
                     </td>
-                    <td className="px-3.5 py-3.5 align-middle text-xl text-neutral-900 text-right first:pl-6 last:pr-6">
+                    <td className="px-3.5 py-3.5 align-middle text-sm text-body text-right first:pl-6 last:pr-6">
                       <Dropdown menu={{ items: menu, onClick: ({ key }) => handleAction(key, i) }} trigger={['click']}>
-                        <button className="inline-flex h-[26px] cursor-pointer items-center justify-center rounded-md border border-line bg-neutral-100 px-2.5 text-lg font-medium text-neutral-900 hover:bg-neutral-200"><Dots /></button>
+                        <Button type="default" size="small" icon={<Dots />} />
                       </Dropdown>
                     </td>
                   </tr>

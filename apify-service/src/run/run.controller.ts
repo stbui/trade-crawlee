@@ -62,6 +62,19 @@ export class RunController {
     return { ...run, storage };
   }
 
+  /** POST /api/runs/:runId/output — 写入运行输出（ActorKit.exit 回传） */
+  @Post(':runId/output')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('runs:write')
+  async setOutput(
+    @Param('runId') runId: string,
+    @Body() body: { output?: unknown },
+  ) {
+    const ok = await this.runService.setRunOutput(runId, body?.output ?? null);
+    if (!ok) throw new NotFoundException('运行记录不存在');
+    return null;
+  }
+
   /** POST /api/runs/:runId/abort — 中止运行 */
   @Post(':runId/abort')
   @UseGuards(JwtAuthGuard, PermissionsGuard)

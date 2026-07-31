@@ -273,12 +273,24 @@ export const ActorKit = {
     console.log('[log]', '[ActorKit] 初始化完成');
   },
 
-  exit: async (exitCode = 0) => {
+  /**
+   * 结束执行
+   * @param {Object|number} [output] — 传入对象时作为运行输出回传宿主；传入数字作为退出码
+   */
+  exit: async (output = 0) => {
     if (_exited) return;
     _exited = true;
-    console.log('[log]', '[ActorKit] 正常退出');
+    if (typeof output === 'object' && output !== null) {
+      console.log('[log]', '[ActorKit] 输出结果:', JSON.stringify(output));
+      if (_ctx.runId) {
+        await _apiCall('POST', `/api/runs/${_ctx.runId}/output`, { output });
+      }
+    } else {
+      console.log('[log]', '[ActorKit] 正常退出');
+    }
+    const code = typeof output === 'number' ? output : 0;
     if (typeof process !== 'undefined') {
-      process.exit(exitCode);
+      process.exit(code);
     }
   },
 
@@ -296,7 +308,8 @@ export const ActorKit = {
     await ActorKit.init();
     try {
       const result = await callback();
-      await ActorKit.exit();
+      // 回调返回对象 → 作为运行输出回传宿主；返回数字 → 退出码；undefined → 退出 0
+      await ActorKit.exit(result ?? 0);
       return result;
     } catch (err) {
       await ActorKit.fail(err);
@@ -312,7 +325,10 @@ export const ActorKit = {
       return;
     }
     const payload = typeof data === 'object' ? data : { value: data };
-    await _apiCall('POST', `/api/datasets/${datasetId}/items`, { data: payload });
+    await _apiCall('POST', `/api/datasets/${datasetId}/items`, {
+      data: payload,
+      runId: _ctx.runId,
+    });
   },
 
   getValue: async (key, options = {}) => {
@@ -415,7 +431,12 @@ export const ActorKit = {
    * @returns {Promise<RequestQueue>}
    */
   openRequestQueue: async (name = 'default', options = {}) => {
-    const queueId = options.queueId || `run_${_ctx.runId}_${name}`;
+    // 默认队列复用宿主创建的 per-run 队列（queue_run_<runId>），命名队列为 queue_run_<runId>_<name>
+    const queueId = options.queueId || (
+      name === 'default'
+        ? (_ctx.requestQueueId || `queue_run_${_ctx.runId}`)
+        : `queue_run_${_ctx.runId}_${name}`
+    );
     await _apiCall('POST', '/api/request-queues', { name, queueId });
     return new RequestQueue(queueId, name);
   },

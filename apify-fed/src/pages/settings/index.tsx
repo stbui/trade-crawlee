@@ -160,7 +160,7 @@ function SecurityTab() {
     <div className="max-w-[600px]">
       <Title level={5} className="font-semibold mt-6">安全</Title>
       <Card size="small" className="mb-4">
-        <Flex justify="space-between" align="center" className="py-2 border-b border-[#f0f0f0]">
+        <Flex justify="space-between" align="center" className="py-2 border-b border-chip">
           <div>
             <Text strong>双因素认证 (2FA)</Text>
             <br /><Text type="secondary" className="text-xs">使用 Authenticator App 增强安全</Text>
@@ -192,16 +192,16 @@ function SecurityTab() {
           <Empty description="暂无 Token" />
         ) : (
           tokens.map((t: any) => (
-            <Card key={t.id} size="small" className="mb-2 bg-neutral-50">
+            <Card key={t.id} size="small" className="mb-2 bg-bg-muted">
               <Flex align="center" gap={12}>
-                <KeyOutlined className="text-lg text-[#999]" />
+                <KeyOutlined className="text-base text-muted" />
                 <div className="flex-1">
                   <Text strong className="text-sm">{t.name || 'Default Token'}</Text>
                   <br />
                   <Tag color="green" className="text-[10px]">启用</Tag>
                   <Text type="secondary" className="text-xs ml-2">ID: {t.id}</Text>
                 </div>
-                <div className="max-w-[200px] overflow-hidden whitespace-nowrap rounded-md bg-[#f0f0f0] px-2 py-1 font-mono text-xs text-ellipsis">
+                <div className="max-w-[200px] overflow-hidden whitespace-nowrap rounded-md bg-chip px-2 py-1 font-mono text-xs text-ellipsis">
                   {t.token ?? 'apify_api_••••••'}
                 </div>
                 <Space size="small">
@@ -230,7 +230,7 @@ function SecurityTab() {
         ]}
       >
         <Paragraph type="secondary">请立即复制该 Token，关闭后将无法再次查看完整内容。</Paragraph>
-        <div className="break-all rounded-md bg-neutral-100 px-4 py-3 font-mono text-sm">
+        <div className="break-all rounded-md bg-bg-muted px-4 py-3 font-mono text-sm">
           {createdToken}
         </div>
       </Modal>

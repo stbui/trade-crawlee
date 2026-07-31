@@ -74,10 +74,10 @@ export function Page({
               type="button"
               onClick={() => onTabChange?.(t.key)}
               className={cn(
-                'mb-[-1px] flex cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-5 py-3 text-xl transition-colors duration-100',
+                'mb-[-1px] flex cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-5 py-3 text-sm transition-colors duration-100',
                 activeTab === t.key
-                  ? 'border-primary font-semibold text-neutral-900'
-                  : 'border-transparent font-medium text-muted hover:text-neutral-900',
+                  ? 'border-primary font-semibold text-body'
+                  : 'border-transparent font-medium text-muted hover:text-body',
               )}
             >
               {t.icon}

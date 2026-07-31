@@ -4,6 +4,8 @@ import { SearchOutlined, CopyOutlined, DownloadOutlined } from '@ant-design/icon
 import { Typography, Empty, Input, Button, Space, Flex, Switch, Tag, Tooltip, theme } from 'antd';
 import { memo, useMemo, useState, useCallback, useEffect, type ReactNode } from 'react';
 
+import { useAppTheme } from '@/components';
+
 import type { LogEntry } from './hooks';
 
 const { Text } = Typography;
@@ -125,7 +127,7 @@ const LogRow = memo(function LogRow({ entry, index, search, isDark }: {
 
 export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
   const { token } = useToken();
-  const isDark = token.colorBgContainer === '#141414';
+  const { isDark } = useAppTheme();
   const [search, setSearch] = useState('');
   const [showOnly, setShowOnly] = useState<string | null>(null);
   const [autoScroll, setAutoScroll] = useState(true);

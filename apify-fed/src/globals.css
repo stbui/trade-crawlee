@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* 暗色模式：class 控制（<html class="dark">），FOUC 脚本在 index.html 先行设置 */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* 品牌色 — 映射 src/components/theme.ts 的 THEME token */
   --color-primary: #246dff;
@@ -24,29 +27,85 @@
   --color-code-bg: #1e1e1e;
   --color-code-text: #d4d4d4;
 
+  /* 表面/文字 — 页面背景与主文字（暗色由 .dark 覆盖） */
+  --color-surface: #ffffff;
+  --color-body: #171717;
+  --color-body-secondary: #525252;
+
   /* 字体 */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 圆角语义档位 — 组件层统一语义，未来可整体调整 */
+  --radius-card: 8px;         /* = rounded-lg：.card/.card-padded */
+  --radius-control: 6px;      /* = rounded-md：.btn/.inline-code 等控件 */
+  --radius-tag: 4px;          /* = rounded-sm：徽标/骨架 */
+
+  /* ── 单位统一：间距/字号/行距基元全部以 px 表达（4px 基准节奏）── */
+  --spacing: 4px;                         /* 间距类 px-* / py-* / gap-* / size-* 均 = 4px × N */
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 24px;   /* 正文基准：1.71 行距比，CJK ≥1.6 */
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 30px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+  --text-4xl: 36px; --text-4xl--line-height: 44px;
+  --leading-3: 12px; --leading-4: 16px; --leading-5: 20px;
+  --leading-6: 24px; --leading-7: 28px; --leading-8: 32px;
+  --leading-9: 36px; --leading-10: 40px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px;
+  --radius-xl: 12px; --radius-2xl: 16px; --radius-3xl: 24px;
+}
+
+/* ── 暗色 token 覆盖 — 与 <html class="dark"> 联动 ── */
+@layer theme {
+  :root { color-scheme: light; }
+  .dark {
+    color-scheme: dark;   /* 原生滚动条/表单控件同步暗色 */
+    --color-surface: #141414;                    /* = antd darkAlgorithm colorBgContainer */
+    --color-body: rgba(255, 255, 255, 0.85);     /* = antd colorText */
+    --color-body-secondary: rgba(255, 255, 255, 0.65); /* = antd colorTextSecondary */
+    --color-muted: rgba(255, 255, 255, 0.45);    /* = antd colorTextTertiary */
+    --color-subtle: rgba(255, 255, 255, 0.30);
+    --color-line: rgba(255, 255, 255, 0.12);     /* ≈ antd colorBorderSecondary */
+    --color-hover: #1f1f1f;                      /* 行 hover */
+    --color-bg-muted: #1a1a1a;                   /* 表头/填充区 */
+    --color-chip: rgba(255, 255, 255, 0.08);
+    --color-primary: #4d94ff;                    /* 暗色下提亮的品牌蓝 */
+    --color-primary-hover: #7ab2ff;
+    --color-code-bg: #262626;                    /* 代码块暗色下仍有边界 */
+    --color-code-text: #d4d4d4;
+    --color-success: #3dd68c;
+    --color-success-bg: rgba(34, 180, 85, 0.15);
+    --color-failed: #ff6b6b;
+    --color-failed-bg: rgba(224, 62, 62, 0.15);
+    --color-running: #4d94ff;
+    --color-running-bg: rgba(36, 109, 255, 0.15);
+    --color-pending: #eac54f;
+    --color-pending-bg: rgba(234, 197, 79, 0.12);
+    /* --color-star: #ffc53d 双主题保持一致 */
+  }
 }
 
 @layer components {
   /* 按钮 */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50;
   }
   .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
-  .btn-secondary { @apply border border-line bg-neutral-100 text-neutral-900 hover:bg-neutral-200; }
-  .btn-ghost { @apply border border-transparent text-neutral-900 hover:bg-chip; }
+  .btn-secondary { @apply border border-line bg-bg-muted text-body hover:bg-chip; }
+  .btn-ghost { @apply border border-transparent text-body hover:bg-chip; }
 
   /* 卡片 */
-  .card { @apply overflow-hidden rounded-lg border border-line bg-white; }
-  .card-padded { @apply rounded-lg border border-line bg-white p-6; }
+  .card { @apply overflow-hidden rounded-card border border-line bg-surface; }
+  .card-padded { @apply rounded-card border border-line bg-surface p-6; }
 
   /* 链接（! 覆盖 antd 无 layer 的 a 重置） */
   .link-primary { @apply text-primary! no-underline! hover:text-primary-hover!; }
 
   /* 表格 */
-  .th { @apply bg-neutral-100 px-3 py-3.5 text-left font-normal text-muted first:pl-6 first:rounded-tl-lg last:pr-6 last:rounded-tr-lg; }
+  .th { @apply bg-bg-muted px-3 py-3.5 text-left font-normal text-muted first:pl-6 first:rounded-tl-lg last:pr-6 last:rounded-tr-lg; }
   .td { @apply border-b border-line px-3 py-3.5 first:pl-6 last:pr-6; }
   .td-muted { @apply border-b border-line px-3 py-3.5 text-muted first:pl-6 last:pr-6; }
 
@@ -54,51 +113,52 @@
   .section-title { @apply mb-5 flex items-center justify-between; }
   .label { @apply text-xs font-medium text-muted; }
   .form-label { @apply mb-1 block text-sm font-medium; }
-  .page-title { @apply m-0 truncate text-4xl leading-[44px] text-neutral-900; }
-  .inline-code { @apply rounded-sm bg-neutral-100 px-1.5 py-0.5 font-mono text-xl; }
-  .page { @apply min-h-full bg-white font-sans text-base text-neutral-900; }
-  .layout-shell { @apply flex h-screen w-full min-w-0 bg-white font-sans text-neutral-900; }
-  .main { @apply min-w-0 flex-1 overflow-y-auto bg-white; }
+  .page-title { @apply m-0 truncate text-2xl leading-8 text-body; }
+  .inline-code { @apply rounded-tag bg-bg-muted px-1.5 py-0.5 font-mono text-sm; }
+  .page { @apply min-h-full bg-surface font-sans text-sm text-body; }
+  .layout-shell { @apply flex h-screen w-full min-w-0 bg-surface font-sans text-sm leading-6 text-body; }
+  .main { @apply min-w-0 flex-1 overflow-y-auto bg-surface; }
 }
 
 /* Markdown 渲染正文（markdown-body）— 由 actors/information 的 README/变更日志渲染 */
+/* 全部颜色走 CSS 变量，暗色模式下由 .dark 覆盖自动接管；尺寸统一 px */
 .markdown-body {
   flex: 1;
   min-width: 0;
-  font-size: 1.5rem;
+  font-size: 14px;
   line-height: 1.8;
-  color: #333;
+  color: var(--color-body);
 }
 .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
-  color: #171717;
-  margin-top: 2.4rem;
-  margin-bottom: 1rem;
+  color: var(--color-body);
+  margin-top: 40px;
+  margin-bottom: 16px;
   font-weight: 600;
-  scroll-margin-top: 1.6rem;
+  scroll-margin-top: 24px;
 }
-.markdown-body h1 { font-size: 2.4rem; border-bottom: 1px solid #e6e8ea; padding-bottom: 0.6rem; }
-.markdown-body h2 { font-size: 1.8rem; }
-.markdown-body h3 { font-size: 1.6rem; }
-.markdown-body p { margin-bottom: 1.2rem; }
-.markdown-body a { color: #246dff; text-decoration: none; }
+.markdown-body h1 { font-size: 24px; border-bottom: 1px solid var(--color-line); padding-bottom: 8px; }
+.markdown-body h2 { font-size: 20px; }
+.markdown-body h3 { font-size: 18px; }
+.markdown-body p { margin-bottom: 20px; }
+.markdown-body a { color: var(--color-primary); text-decoration: none; }
 .markdown-body a:hover { text-decoration: underline; }
-.markdown-body code { background: #f5f5f5; padding: 0.2rem 0.5rem; border-radius: 3px; font-size: 1.3rem; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.markdown-body code { background: var(--color-bg-muted); padding: 2px 8px; border-radius: 4px; font-size: 14px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
 .markdown-body pre {
-  background: #1e1e1e; color: #d4d4d4; padding: 1.2rem; border-radius: 6px;
-  overflow-x: auto; margin-bottom: 1.2rem;
+  background: var(--color-code-bg); color: var(--color-code-text); padding: 20px; border-radius: 8px;
+  overflow-x: auto; margin-bottom: 20px;
 }
-.markdown-body pre code { background: transparent; padding: 0; color: inherit; font-size: 1.3rem; }
+.markdown-body pre code { background: transparent; padding: 0; color: inherit; font-size: 14px; }
 .markdown-body blockquote {
-  border-left: 3px solid #246dff; padding: 0.5rem 1.2rem; margin: 1.2rem 0;
-  color: #999; background: #f5f5f5; border-radius: 0 6px 6px 0;
+  border-left: 3px solid var(--color-primary); padding: 8px 20px; margin: 20px 0;
+  color: var(--color-muted); background: var(--color-bg-muted); border-radius: 0 6px 6px 0;
 }
-.markdown-body ul, .markdown-body ol { padding-left: 2.4rem; margin-bottom: 1.2rem; }
-.markdown-body li { margin-bottom: 0.4rem; }
-.markdown-body img { max-width: 100%; border-radius: 6px; margin: 1.2rem 0; }
-.markdown-body table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: 1.3rem; }
-.markdown-body th { background: #f5f5f5; padding: 0.6rem 1rem; border: 1px solid #e6e8ea; text-align: left; font-weight: 600; }
-.markdown-body td { padding: 0.6rem 1rem; border: 1px solid #e6e8ea; }
-.markdown-body hr { border: none; border-top: 1px solid #e6e8ea; margin: 2rem 0; }
+.markdown-body ul, .markdown-body ol { padding-left: 40px; margin-bottom: 20px; }
+.markdown-body li { margin-bottom: 8px; }
+.markdown-body img { max-width: 100%; border-radius: 6px; margin: 20px 0; }
+.markdown-body table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+.markdown-body th { background: var(--color-bg-muted); padding: 8px 16px; border: 1px solid var(--color-line); text-align: left; font-weight: 600; }
+.markdown-body td { padding: 8px 16px; border: 1px solid var(--color-line); }
+.markdown-body hr { border: none; border-top: 1px solid var(--color-line); margin: 32px 0; }
 .markdown-body strong { font-weight: 600; }
 
 *, *::before, *::after {
@@ -114,8 +174,13 @@ html, body, #root {
 
 body {
   font-family: var(--font-sans);
+  /* 全局正文基线：14px / 24px（1.71 行距比，CJK ≥1.6） */
+  font-size: 14px;
+  line-height: 24px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* 页面边缘/overscroll 区域底色随主题 */
+  background-color: var(--color-surface);
 }
 
 /* ================================================================
@@ -130,7 +195,7 @@ button:focus-visible,
   border-radius: 4px;
 }
 
-/* antd 表格行 hover 高亮（与中性色系一致） */
+/* antd 表格行 hover 高亮（与中性色系一致，随主题） */
 .ant-table-tbody > tr:hover > td {
-  background: #f9f9fb !important;
+  background: var(--color-hover) !important;
 }

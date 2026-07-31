@@ -165,6 +165,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
 
       <div style={{ display: activeTab === 'output' ? 'flex' : 'none', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <Output
+          run={run}
           datasetId={datasetId}
           datasetItems={datasetItems || []}
           datasetTotal={datasetTotal}

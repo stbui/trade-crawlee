@@ -18,18 +18,20 @@
  */
 
 import {
-  StarOutlined, StarFilled, SearchOutlined, CodeOutlined, ReloadOutlined,
+  StarOutlined, StarFilled, SearchOutlined, CodeOutlined, ReloadOutlined, CloseOutlined,
 } from '@ant-design/icons';
 import { useTable, useList, useCreate, useDelete, useInvalidate } from '@refinedev/core';
 import {
-  App, Table, Tabs, Typography, Tag, Button, Space, Flex,
+  App, Table, Typography, Tag, Button, Space, Flex,
   Empty, Input, Avatar, Select, Switch, Card, Badge,
 } from 'antd';
+import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar, Page, StatusBadgeIcon, getStatusConf } from '@/components';
+import { Page } from '@/components';
+import type { PageTab } from '@/components';
 import type { Actor } from '@/types';
 
 import IssuesTab from './IssuesTab';
@@ -59,6 +61,20 @@ function sourceTypeColor(t: string): string {
     script: 'blue', http: 'green', browser: 'purple', crawlee: 'orange',
   };
   return map[t] || 'default';
+}
+
+/** 运行状态 → antd Badge 语义色 */
+const STATUS_CONF: Record<string, { status: BadgeProps['status']; label: string }> = {
+  succeeded: { status: 'success', label: '成功' },
+  failed: { status: 'error', label: '失败' },
+  running: { status: 'processing', label: '运行中' },
+  pending: { status: 'warning', label: '等待中' },
+  aborted: { status: 'default', label: '已中止' },
+  timeout: { status: 'error', label: '超时' },
+};
+
+function statusConf(status: string): { status: BadgeProps['status']; label: string } {
+  return STATUS_CONF[status.toLowerCase()] ?? { status: 'default', label: status };
 }
 
 // ─── Hook：筛选/分页/选择 状态管理 ───
@@ -124,7 +140,7 @@ function renderNameCell(
     <Flex align="center" gap={8}>
       <Button
         type="text" size="small"
-        icon={isBookmarked ? <StarFilled className="text-[#faad14]" /> : <StarOutlined />}
+        icon={isBookmarked ? <StarFilled className="text-star" /> : <StarOutlined />}
         onClick={(e) => { e.stopPropagation(); onToggle(record.id); }}
         className="p-0 min-w-[20px]"
       />
@@ -158,7 +174,8 @@ function renderLastRunCell(t: string) {
 /** 运行状态 */
 function renderStatusCell(status: string) {
   if (!status) return <Text type="secondary">—</Text>;
-  return <StatusBadgeIcon status={status} />;
+  const conf = statusConf(status);
+  return <Badge status={conf.status} text={conf.label} />;
 }
 
 // ─── 列配置工厂 ───
@@ -225,11 +242,10 @@ function RecentlyUsedTab() {
   const actors = (tableData?.data ?? []) as Actor[];
 
   // ── 2) Refine useList：获取书签列表 ──
-  const { query: bmQuery, result: bmResult } = useList({
+  const { result: bmResult } = useList({
     resource: 'bookmarks',
     pagination: { mode: 'off' },
   });
-  const refreshBm = bmQuery?.refetch ?? (() => {});
   const bmSet = useMemo(() => {
     const items = (bmResult?.data ?? []) as { actorId: string }[];
     return new Set(items.map(item => item.actorId));
@@ -248,12 +264,16 @@ function RecentlyUsedTab() {
   } = useActorFilters(actors, bmSet);
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  /** 书签切换进行中标记 — 防止快速双击产生重复书签（后端无唯一约束） */
+  const bmPendingRef = useRef<Set<string>>(new Set());
 
   /** 活跃筛选条件数 */
   const activeFilterCount = [search, statusFilter, sourceTypeFilter, bmFilter].filter(Boolean).length;
 
   /** 切换书签 */
   const toggleBookmark = useCallback(async (id: string) => {
+    if (bmPendingRef.current.has(id)) return;
+    bmPendingRef.current.add(id);
     try {
       if (bmSet.has(id)) {
         await deleteBm({ resource: 'bookmarks', id });
@@ -263,6 +283,8 @@ function RecentlyUsedTab() {
       invalidate({ resource: 'bookmarks', invalidates: ['list'] });
     } catch {
       message.error('操作失败');
+    } finally {
+      bmPendingRef.current.delete(id);
     }
   }, [bmSet, deleteBm, createBm, invalidate, message]);
 
@@ -282,10 +304,13 @@ function RecentlyUsedTab() {
         }
         message.success(`已删除 ${success} 个执行器`);
         setSelectedRowKeys([]);
+        // 删除后回收页码：当前页被删空时回退到最后一页
+        const lastPage = Math.max(1, Math.ceil((filtered.length - success) / pageSize));
+        if (pageNum > lastPage) setPageNum(lastPage);
         refetch();
       },
     });
-  }, [selectedRowKeys, deleteActor, modal, message, refetch]);
+  }, [selectedRowKeys, deleteActor, modal, message, refetch, filtered.length, pageNum, pageSize]);
 
   const columns = useMemo(
     () => createActorColumns(navigate, bmSet, toggleBookmark),
@@ -308,7 +333,7 @@ function RecentlyUsedTab() {
             value={statusFilter} onChange={setStatusFilter}
             className="w-[140px]"
             options={['succeeded', 'failed', 'running', 'pending', 'aborted', 'timeout']
-              .map(s => ({ value: s, label: getStatusConf(s).label }))}
+              .map(s => ({ value: s, label: statusConf(s).label }))}
           />
           <Select
             placeholder="类型" allowClear
@@ -334,18 +359,23 @@ function RecentlyUsedTab() {
             title="刷新数据"
           />
 
-          <BulkActionBar
-            selectedCount={selectedRowKeys.length}
-            onClear={() => setSelectedRowKeys([])}
-            actions={[
-              { label: '批量删除', onClick: handleBatchDelete, danger: true },
-            ]}
-          />
+          {selectedRowKeys.length > 0 && (
+            <Space size={4} wrap>
+              <Button
+                type="text" size="small"
+                icon={<CloseOutlined />}
+                onClick={() => setSelectedRowKeys([])}
+                title="清空选择"
+              />
+              <Text type="secondary">已选 {selectedRowKeys.length} 项</Text>
+              <Button danger size="small" onClick={handleBatchDelete}>批量删除</Button>
+            </Space>
+          )}
         </Space>
 
         <Space>
           {activeFilterCount > 0 ? (
-            <Badge count={activeFilterCount} size="small" className="bg-[#246dff]">
+            <Badge count={activeFilterCount} size="small" className="bg-primary">
               <Text type="secondary" className="font-medium whitespace-nowrap px-2">
                 {filtered.length} 个执行器
               </Text>
@@ -389,7 +419,11 @@ function RecentlyUsedTab() {
         }}
         onRow={(record) => ({
           className: 'cursor-pointer',
-          onClick: () => navigate(`/apify/actors/${record.id}`),
+          onClick: (e) => {
+            // 复选框/书签/链接等交互元素不触发整行导航（复选框点击会冒泡到行）
+            if ((e.target as HTMLElement).closest('.ant-table-selection-column, a, button, input, .ant-checkbox')) return;
+            navigate(`/apify/actors/${record.id}`);
+          },
         })}
         locale={{
           emptyText: (
@@ -416,6 +450,11 @@ function RecentlyUsedTab() {
 
 // ─── 主页面 ───
 
+const TAB_ITEMS: PageTab[] = [
+  { key: 'recently-used', label: '最近使用与收藏' },
+  { key: 'issues', label: '问题' },
+];
+
 export default function ActorsListPage() {
   const navigate = useNavigate();
 
@@ -431,13 +470,9 @@ export default function ActorsListPage() {
           <Button>API</Button>
         </Space>
       )}
-      tabs={[
-        { key: 'recently-used', label: '最近使用与收藏' },
-        { key: 'issues', label: '问题' },
-      ]}
+      tabs={TAB_ITEMS}
       activeTab={tab}
       onTabChange={setTab}
-      fullHeight
     >
       {tab === 'issues' ? <IssuesTab /> : <RecentlyUsedTab />}
     </Page>

@@ -14,7 +14,6 @@ import { ActorService, AuthUser } from './actor.service';
 import { IssueService } from './issue.service';
 import { ReviewService } from './review.service';
 import { RunService } from '../run/run.service';
-import { KvStoreService } from '../kv-stores/kv-stores.service';
 import { CreateActorDto, UpdateActorDto, BuildActorDto } from './actor.dtos';
 import { ExecuteActorDto } from '../run/dto/execute-actor.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -31,7 +30,6 @@ export class ActorsController {
     private readonly issueService: IssueService,
     private readonly reviewService: ReviewService,
     private readonly runService: RunService,
-    private readonly kvStoreService: KvStoreService,
   ) {}
 
   // ================================================================
@@ -268,7 +266,7 @@ export class ActorsController {
     return { ...run, storage };
   }
 
-  /** POST /api/actors/:id/runs/:runId — 中止 / 重试 / 恢复运行 */
+  /** POST /api/actors/:id/runs/:runId — 中止 / 重试运行 */
   @Post(':id/runs/:runId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('actors:write')
@@ -280,14 +278,6 @@ export class ActorsController {
       if (!run) throw new NotFoundException('运行记录不存在');
       const newRunId = await this.runService.executeActor(id, run.input, 'manual', user.userId);
       return { runId: newRunId, status: 'running' };
-    }
-    if (action === 'resurrect') {
-      const run = await this.runService.getRunById(runId);
-      if (!run) throw new NotFoundException('运行记录不存在');
-      const checkpoint = await this.kvStoreService.getKvEntry(`run_state_${runId}`, 'checkpoint');
-      const input = checkpoint ? (checkpoint as any).value || run.input : run.input;
-      const newRunId = await this.runService.executeActor(id, input, 'manual', user.userId);
-      return { runId: newRunId, status: 'running', resurrected: true };
     }
     throw new BadRequestException(`未知操作: ${action}`);
   }

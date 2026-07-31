@@ -26,7 +26,7 @@ const PAGE_SIZE = 20;
 
 function renderCellValue(v: unknown) {
   if (v === null || v === undefined)
-    return <Text type="secondary" className="text-[#eaeaea]">—</Text>;
+    return <Text type="secondary" className="text-subtle">—</Text>;
   const str = typeof v === 'object' ? JSON.stringify(v) : String(v);
   return <Tooltip title={str}><span>{str.slice(0, 150)}</span></Tooltip>;
 }
@@ -149,7 +149,7 @@ export default function DatasetDetailPage() {
     ...visibleFields.map(f => ({
       title: (
         <div>
-          {fieldLabels[f] || f.split('.').pop() || f} <span className="text-xs text-[#999]">{f}</span>
+          {fieldLabels[f] || f.split('.').pop() || f} <span className="text-xs text-muted">{f}</span>
         </div>
 
       ),
@@ -232,7 +232,7 @@ export default function DatasetDetailPage() {
   if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '2.4rem 3.2rem' } }}>
+      <Card variant="borderless" styles={{ body: { padding: '40px 48px' } }}>
         <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Result
           status="error"
@@ -245,7 +245,7 @@ export default function DatasetDetailPage() {
   }
   if (!meta && items.length === 0) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '2.4rem 3.2rem' } }}>
+      <Card variant="borderless" styles={{ body: { padding: '40px 48px' } }}>
         <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Empty description="数据集不存在或已被删除" />
       </Card>
@@ -283,7 +283,7 @@ export default function DatasetDetailPage() {
       <Space>
         <Typography.Link href={`/api/datasets/${id}`} target="_blank">#{id}</Typography.Link>
         <Text type="secondary">
-          所有者 <Text strong className="text-[#171717]">{meta?.username || '当前用户'}</Text>
+          所有者 <Text strong className="text-body">{meta?.username || '当前用户'}</Text>
         </Text>
         <Button type="link" size="small" onClick={() => setShowDetails(v => !v)}>
           详情<DownOutlined style={{ transform: showDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 4, }} />

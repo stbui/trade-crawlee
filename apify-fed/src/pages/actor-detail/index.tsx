@@ -19,7 +19,7 @@ import type { MenuProps, TabsProps } from 'antd';
 import { Suspense, useState } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 
-import { ACTOR_STATUS_LABELS as STATUS_LABELS, THEME , DetailSkeleton } from '@/components';
+import { ACTOR_STATUS_LABELS as STATUS_LABELS, DetailSkeleton, useAppThemeColors } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 
@@ -116,6 +116,7 @@ function isRunDetailPath(segments: string[]): boolean {
 function CreateActorView() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const theme = useAppThemeColors();
   const [newType, setNewType] = useState('crawlee');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -157,13 +158,13 @@ function CreateActorView() {
               <Card
                 size="small"
                 style={{
-                  border: `2px solid ${newType === t.type ? THEME.primary : THEME.border}`,
+                  border: `2px solid ${newType === t.type ? theme.primary : theme.border}`,
                   background: newType === t.type ? '#f0f5ff' : undefined,
                   cursor: 'pointer',
                 }}
                 onClick={() => setNewType(t.type)}
               >
-                <div className="text-xl mb-1">{t.icon}</div>
+                <div className="text-base mb-1">{t.icon}</div>
                 <Text strong className="text-sm">{t.label}</Text>
                 <Text type="secondary" className="block text-xs leading-[1.4]">
                   {t.desc}
@@ -259,6 +260,7 @@ function ActorRunDetailShell() {
 function ActorTabsBar({
   tabs, currentTab, actorId, actor, onNavigate, onStart, running,
 }: {
+
   tabs: TabDef[]
   currentTab: string
   actorId: string
@@ -276,6 +278,7 @@ function ActorTabsBar({
   running?: boolean
 }) {
   const { message } = App.useApp();
+  const theme = useAppThemeColors();
   const slug = actor?.name ? actor.name.toLowerCase().replace(/\s+/g, '-') : actorId;
   const owner = actor?.createdBy || 'system';
   const { mutateAsync: updateActor } = useUpdate();
@@ -332,7 +335,7 @@ function ActorTabsBar({
             size={24}
             shape="square"
             src={actor.icon}
-            style={{ borderRadius: 6, flexShrink: 0, background: THEME.chipBg, color: THEME.textMuted, fontSize: 16 }}
+            style={{ borderRadius: 6, flexShrink: 0, background: theme.chipBg, color: theme.textMuted, fontSize: 16 }}
           >
             {actor.name?.charAt(0) || 'A'}
           </Avatar>
@@ -363,7 +366,7 @@ function ActorTabsBar({
         </Flex>
 
         <Flex align="center" gap={8} wrap="wrap" className="min-h-6">
-          <Text style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, color: THEME.textMuted }}>
+          <Text style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, color: theme.textMuted }}>
             {owner}/{slug}
           </Text>
           <Button
@@ -371,7 +374,7 @@ function ActorTabsBar({
             size="small"
             icon={<CopyOutlined />}
             onClick={() => navigator.clipboard?.writeText(`${owner}/${slug}`)}
-            style={{ color: THEME.textMuted }}
+            style={{ color: theme.textMuted }}
           />
           <Text type="secondary">· 创建者：{owner}</Text>
         </Flex>
@@ -382,7 +385,7 @@ function ActorTabsBar({
       </div>
 
       {/* 标签栏 */}
-      <div className="border-y border-line bg-neutral-100 px-4">
+      <div className="border-y border-line bg-bg-muted px-4">
         <Tabs
           activeKey={currentTab}
           onChange={(key) => onNavigate(`/apify/actors/${actorId}/${key}`)}

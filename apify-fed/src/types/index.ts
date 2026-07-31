@@ -58,6 +58,20 @@ export interface Run {
   kvStoreId?: string;
   /** Request Queue ID */
   requestQueueId?: string;
+  /** 运行关联存储信息（GET /api/runs/:id 附带返回） */
+  storage?: {
+    datasetItemCount: number;
+    datasetStorageBytes: number;
+    datasetReads: number;
+    datasetWrites: number;
+    datasetCreatedAt: string;
+    kvStoreKeyCount: number;
+    kvStoreKeys: Array<{ key: string; contentType: string }>;
+    requestQueuePending: number;
+    requestQueueHandled: number;
+    requestQueueFailed: number;
+    requestQueueTotal: number;
+  };
   itemsCount: number;
   requestsCount: number;
   retryCount: number;
@@ -85,7 +99,6 @@ export interface Run {
   netRxBytes?: number;
   netTxBytes?: number;
   computeUnits?: number;
-  resurrectCount?: number;
   restartCount?: number;
   platformBillingModel?: string;
 }

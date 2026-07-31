@@ -34,8 +34,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-[#f5f5f5]">
-      <div className="w-[400px] p-10 bg-white rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+    <div className="flex justify-center items-center min-h-screen bg-bg-muted">
+      <div className="w-[400px] p-10 bg-surface rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
         <Title level={3} className="text-center mb-2">登录 Apify</Title>
         <Text type="secondary" className="block text-center mb-8">登录你的账户以继续</Text>
 

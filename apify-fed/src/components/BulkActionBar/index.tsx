@@ -25,7 +25,7 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
   if (selectedCount === 0) return null;
 
   return (
-    <div className="flex items-center gap-3 bg-white">
+    <div className="flex items-center gap-3 bg-surface">
       <Button type="text" onClick={onClear} title="Clear selection" size="small"
         icon={<StrokeIcon d={ICONS.cross} />} style={{ width: 28, height: 28 }} />
       <div>已选 {selectedCount} 项</div>

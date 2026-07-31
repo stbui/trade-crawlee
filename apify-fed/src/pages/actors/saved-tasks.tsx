@@ -123,7 +123,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.lastRunAt || 0).getTime() - new Date(b.lastRunAt || 0).getTime(),
-      render: (v: string) => <span className="text-lg text-muted">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-sm text-muted">{fmtDate(v)}</span>,
     },
     {
       title: '创建时间',
@@ -132,7 +132,7 @@ export default function ActorSavedTasksPage() {
       width: 170,
       sorter: (a: Task, b: Task) =>
         new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
-      render: (v: string) => <span className="text-lg text-muted">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-sm text-muted">{fmtDate(v)}</span>,
     },
     {
       title: '操作',
@@ -181,7 +181,7 @@ export default function ActorSavedTasksPage() {
   return (
     <ContentContainer>
       <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h2 className="m-0 text-3xl font-semibold text-neutral-900">已保存的任务</h2>
+        <h2 className="m-0 text-3xl font-semibold text-body">已保存的任务</h2>
         <Input
           placeholder="搜索任务名称..."
           prefix={<SearchOutlined />}

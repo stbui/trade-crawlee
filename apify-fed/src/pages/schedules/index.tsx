@@ -25,8 +25,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
-import { ContentContainer, PageHeader , TableSkeleton } from '@/components';
-import PageLoader from '@/components/page-loader';
+import { Page, TableSkeleton } from '@/components';
 import type { Schedule, ScheduleAction } from '@/types';
 
 const { Text } = Typography;
@@ -253,7 +252,7 @@ function BatchActionBar({
   if (selectedCount === 0) return null;
 
   return (
-    <Card size="small" className="mb-3 bg-neutral-50" variant="outlined">
+    <Card size="small" className="mb-3 bg-bg-muted" variant="outlined">
       <Flex justify="space-between" align="center">
         <Text>已选 {selectedCount} 项</Text>
         <Space>
@@ -421,15 +420,12 @@ export default function SchedulesPage() {
   if (loading && schedules.length === 0) return <TableSkeleton />;
 
   return (
-    <div className="flex h-full flex-col">
-      {/* 页面头部 */}
-      <PageHeader
-        title="定时任务"
-        description="设置定期自动运行，使用 cron 表达式管理数据提取工作流。"
-        actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/schedules/new')}>新建定时任务</Button>}
-      />
-      <ContentContainer className="flex min-h-0 flex-1 flex-col">
-
+    <Page
+      title="定时任务"
+      description="设置定期自动运行，使用 cron 表达式管理数据提取工作流。"
+      actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/schedules/new')}>新建定时任务</Button>}
+      fullHeight
+    >
       {/* 筛选栏 */}
       <Flex justify="space-between" align="center" className="mb-3">
         <Space>
@@ -479,7 +475,6 @@ export default function SchedulesPage() {
           size="middle"
         />
       </Card>
-      </ContentContainer>
-    </div>
+    </Page>
   );
 }

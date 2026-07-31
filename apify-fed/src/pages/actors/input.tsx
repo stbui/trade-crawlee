@@ -200,7 +200,7 @@ export default function ActorInputPage() {
   const syncOutputFieldsToJson = (outFields: OutputField[]) => {
     if (syncing) return;
     setSyncing(true);
-    let base: Record<string, unknown> = {
+    const base: Record<string, unknown> = {
       actorOutputSchemaVersion: 1,
       title: 'Output schema',
     };

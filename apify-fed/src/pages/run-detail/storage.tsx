@@ -46,9 +46,11 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
   const [format, setFormat] = useState('json');
   const { message } = App.useApp();
 
-  const storage = (run as any)?.storage || {};
-  const dsStorageBytes = (storage.datasetStorageBytes as number) ?? 0;
-  const dsReads = (storage.datasetReads as number) ?? 0;
+  const storage: NonNullable<Run['storage']> =
+    run?.storage ?? ({} as NonNullable<Run['storage']>);
+  const dsStorageBytes = storage.datasetStorageBytes ?? 0;
+  const dsReads = storage.datasetReads ?? 0;
+  const dsWrites = storage.datasetWrites ?? 0;
   const kvKeyCount = (storage.kvStoreKeyCount as number) ?? 0;
   const kvKeys = (storage.kvStoreKeys as Array<{ key: string; contentType: string }>) || [];
   const rqPending = (storage.requestQueuePending as number) ?? 0;
@@ -120,7 +122,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
               {dsReads.toLocaleString()}
             </Descriptions.Item>
             <Descriptions.Item label="写入次数">
-              {datasetTotal.toLocaleString()}
+              {dsWrites.toLocaleString()}
             </Descriptions.Item>
             <Descriptions.Item label="存储大小">
               {formatBytes(dsStorageBytes)}
@@ -139,7 +141,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           </Descriptions>
 
           {/* 导出区域 */}
-          <Card size="small" title="导出数据集" styles={{ body: { padding: '1.2rem 1.6rem' } }}>
+          <Card size="small" title="导出数据集" styles={{ body: { padding: '20px 24px' } }}>
             {/* 视图切换 */}
             <Flex align="center" gap={8} className="mb-4">
               <Text type="secondary" className="text-xs font-medium">视图</Text>

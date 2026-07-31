@@ -8,7 +8,7 @@ import { useState, Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import {
-  THEME, StrokeIcon, ICONS, Page,
+  StrokeIcon, ICONS, Page, useAppThemeColors,
 } from '@/components';
 import PageLoader from '@/components/page-loader';
 import { useList } from '@refinedev/core';
@@ -29,11 +29,12 @@ function UsageContent() {
   const proxies = (r?.data ?? []) as Proxy[];
   const [variant, setVariant] = useState('datacenter');
   const [subTab, setSubTab] = useState('datacenter');
+  const theme = useAppThemeColors();
 
   return (
     <>
       {/* 日期选择 */}
-      <div className="mb-8 flex items-center gap-3 pt-8">
+      <div className="mb-8 flex items-center gap-3">
         <DatePicker.RangePicker
           className="h-[34px]"
           value={[
@@ -56,15 +57,15 @@ function UsageContent() {
             size="small"
             style={{
               flex: 1, textAlign: 'center', cursor: 'pointer',
-              borderColor: variant === v.key ? THEME.primary : undefined,
+              borderColor: variant === v.key ? theme.primary : undefined,
               borderWidth: variant === v.key ? 2 : 1,
             }}
             onClick={() => setVariant(v.key)}
           >
             <Space orientation="vertical" size={8} align="center">
               {v.icon}
-              <Text className="text-lg font-medium">{v.label}</Text>
-              <Text strong className="text-[2rem]">
+              <Text className="text-sm font-medium">{v.label}</Text>
+              <Text strong className="text-3xl">
                 {proxies.length > 0 ? proxies.length : '–'}
               </Text>
             </Space>
@@ -129,6 +130,7 @@ function UsageContent() {
 export default function ProxyPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const theme = useAppThemeColors();
   const matchedTab = pathname.endsWith('/groups') ? 'groups' : pathname.endsWith('/http-settings') ? 'http-settings' : 'usage';
 
   const handleTabChange = (key: string) => {
@@ -147,10 +149,10 @@ export default function ProxyPage() {
       actions={<Button type="text" icon={<LinkOutlined />}>使用说明</Button>}
       nav={(
         <div style={{
-          padding: '0.914rem 1.6rem',
-          borderTop: `1px solid ${THEME.sep}`,
-          borderBottom: `1px solid ${THEME.sep}`,
-          background: THEME.bgMuted,
+          padding: '16px 24px',
+          borderTop: `1px solid ${theme.sep}`,
+          borderBottom: `1px solid ${theme.sep}`,
+          background: theme.bgMuted,
         }}>
           <Segmented
             value={matchedTab}

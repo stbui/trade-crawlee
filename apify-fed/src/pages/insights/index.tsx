@@ -136,7 +136,7 @@ function OverviewContent() {
                 {statusData.map(s => (
                   <div key={s.label} className="mb-3">
                     <div className="mb-1 flex items-center gap-2">
-                      <span className="inline-block w-12 text-sm text-neutral-600">{s.label}</span>
+                      <span className="inline-block w-12 text-sm text-body-secondary">{s.label}</span>
                       <Progress
                         percent={s.pct}
                         showInfo={false}

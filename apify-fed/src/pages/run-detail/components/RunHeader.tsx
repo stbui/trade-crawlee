@@ -76,7 +76,7 @@ export function RunHeader({
             >
               {run.actorName || run.actorId}
             </Typography.Link>
-            <Tag className="m-0 text-lg rounded">执行器</Tag>
+            <Tag className="m-0 text-sm rounded">执行器</Tag>
           </Flex>
 
           <Flex gap="small" className="ml-4">
@@ -213,14 +213,14 @@ function DetailsPanelContent({ run }: { run: Run }) {
     { key: 'mem', label: '内存 平均 / 峰值', children: `${fmtBytes(run.memAvgBytes ?? 0)} / ${fmtBytes(run.memMaxBytes ?? 0)}` },
     { key: 'net', label: '网络 接收 / 发送', children: `${fmtBytes(run.netRxBytes ?? 0)} / ${fmtBytes(run.netTxBytes ?? 0)}` },
     { key: 'cu', label: '计算单元', children: (run.computeUnits ?? 0).toFixed(4) },
-    { key: 'restart', label: '复活 / 重启', children: `${run.resurrectCount ?? 0} / ${run.restartCount ?? 0}` },
+    { key: 'restart', label: '重启', children: `${run.restartCount ?? 0}` },
   ], [run]);
 
   const priceColumns: TableColumnsType = useMemo(() => [
     { title: '事件', dataIndex: 'event', key: 'event', render: (_, record) => (
       <div>
         <Text strong>{record.eventTitle}</Text>
-        {record.eventDescription && <Text type="secondary" className="block text-lg">{record.eventDescription}</Text>}
+        {record.eventDescription && <Text type="secondary" className="block text-sm">{record.eventDescription}</Text>}
       </div>
     ) },
     { title: '单价', dataIndex: 'eventPriceUsd', key: 'unitPrice', align: 'right', render: (v: number) => `$${v.toFixed(4)}` },
@@ -229,7 +229,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
       <Text className="tabular-nums">${(record.eventPriceUsd * record.count).toFixed(4)}</Text>
     ) },
     { title: 'Type', dataIndex: 'type', key: 'type', render: (_, record) => (
-      <Text type="secondary" className="text-lg">
+      <Text type="secondary" className="text-sm">
         {record.isPrimaryEvent && <Text type="warning" className="mr-1">★</Text>}
         {record.isOneTimeEvent ? 'one-time' : 'recurring'}
       </Text>
@@ -277,7 +277,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
                 ) : null}
               />
             ) : (
-              <Text type="secondary" className="text-xl">无定价事件</Text>
+              <Text type="secondary" className="text-sm">无定价事件</Text>
             )}
           </div>
         )}

@@ -81,6 +81,7 @@ export const apifyRunTable = sqliteTable('apify_run', {
   user_id: text('user_id').default(''),
   config_snapshot: text('config_snapshot').default('{}'),
   created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull().default(''),
 });
 
 // ==================== Apify Dataset ====================

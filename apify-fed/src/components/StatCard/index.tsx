@@ -23,14 +23,14 @@ interface StatCardProps {
 export function StatCard({ label, value, sub, color, size = 'xl', className }: StatCardProps) {
   return (
     <div className={cn('card-padded transition-shadow duration-200 hover:shadow-[0_2px_12px_rgba(0,0,0,0.06)]', className)}>
-      <div className="mb-3 text-lg text-muted">{label}</div>
+      <div className="mb-3 text-sm text-muted">{label}</div>
       <div
-        className={cn('font-semibold leading-tight', size === 'xl' ? 'text-4xl' : 'text-2xl')}
+        className={cn('font-semibold leading-tight', size === 'xl' ? 'text-2xl' : 'text-3xl')}
         style={{ color: color || '#246dff' }}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 text-lg text-muted">{sub}</div>}
+      {sub && <div className="mt-1 text-sm text-muted">{sub}</div>}
     </div>
   );
 }

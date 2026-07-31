@@ -201,7 +201,7 @@ export default function DatasetsTab() {
       {/* 描述区 */}
       <Text className="block mb-1">
         数据集用于存储结构化数据，可导出为 JSON、JSONL、CSV、Excel 或 HTML 等格式。{' '}
-        <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
+        <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" className="text-primary" rel="noreferrer">了解更多</a>
       </Text>
       <Text type="secondary" className="block mb-5">
         未命名的数据集将在 7 天后自动删除。{' '}

@@ -3,7 +3,7 @@
 import { Modal, Checkbox, Input, Select, Button, Tabs as AntTabs, Typography, Flex, Alert, App } from 'antd';
 import { useState, useEffect, useMemo } from 'react';
 
-import { C } from './icons';
+import { useColors } from './icons';
 
 const { Text, Link } = Typography;
 
@@ -15,6 +15,7 @@ interface ExportModalProps {
 }
 
 export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
+  const C = useColors();
   const [format, setFormat] = useState('csv');
   const [scope, setScope] = useState<'all' | 'page'>('all');
   const [limit] = useState(1000);
@@ -66,7 +67,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
       }
     >
       <div className="mb-5">
-        <div className="mb-1 text-xl text-muted">格式</div>
+        <div className="mb-1 text-sm text-muted">格式</div>
         <Select
           value={format}
           onChange={setFormat}
@@ -82,7 +83,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         />
       </div>
       <div className="mb-5">
-        <div className="mb-1 text-xl text-muted">范围</div>
+        <div className="mb-1 text-sm text-muted">范围</div>
         <Select
           value={scope}
           onChange={(v) => setScope(v)}
@@ -95,7 +96,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
       </div>
       {previewFields.length > 0 && (
         <div className="mb-5">
-          <div className="mb-1 text-xl text-muted">Fields ({fields.length}/{previewFields.length} selected)</div>
+          <div className="mb-1 text-sm text-muted">Fields ({fields.length}/{previewFields.length} selected)</div>
           <div style={{ maxHeight: 200, overflowY: 'auto', border: `1px solid ${C.border}`, borderRadius: 6, padding: 8 }}>
             <Checkbox.Group value={fields} onChange={(v) => setFields(v as string[])} className="w-full">
               <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-1">
@@ -159,7 +160,7 @@ const data = await response.json();
 
 // Get dataset items
 const items = await fetch(
-  \`https://api.apify.com/v2/datasets/\${data.data.defaultDatasetId}/items?token=${token || 'YOUR_API_TOKEN'}\`
+  \`https://api.apify.com/v2/datasets/\${data.data.datasetId}/items?token=${token || 'YOUR_API_TOKEN'}\`
 );
 const list = await items.json();
 // console.log(list);`,
@@ -173,7 +174,7 @@ run = apify.run("${run.id}").get()
 print(run)
 
 # Get dataset items
-dataset_items = apify.dataset(run["defaultDatasetId"]).list_items().items
+dataset_items = apify.dataset(run["datasetId"]).list_items().items
 for item in dataset_items:
     print(item)`,
   };
@@ -195,7 +196,7 @@ for item in dataset_items:
       footer={<Button onClick={onClose}>关闭</Button>}
     >
       <div className="mb-5">
-        <div className="mb-1 text-xl text-muted">API 令牌</div>
+        <div className="mb-1 text-sm text-muted">API 令牌</div>
         <Input.Password value={token} onChange={(e) => setToken(e.target.value)} placeholder="YOUR_API_TOKEN" />
       </div>
       <div className="mb-5">
@@ -204,8 +205,8 @@ for item in dataset_items:
           { key: 'js', label: 'JavaScript' },
           { key: 'python', label: 'Python' },
         ]} />
-        <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-[#1e1e1e] px-6 py-5 font-mono text-xl leading-normal text-[#d4d4d4]">
-          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-0.5 text-[#d4d4d4] hover:bg-white/20">Copy</button>
+        <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-code-bg px-6 py-5 font-mono text-sm leading-relaxed text-code-text">
+          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-0.5 text-code-text hover:bg-white/20">Copy</button>
           <code>{samples[tabKey]}</code>
         </pre>
       </div>
@@ -298,11 +299,11 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
       ) : (
         <>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-muted">URL</div>
+            <div className="mb-1 text-sm text-muted">URL</div>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-server.com/webhook" />
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-muted">事件</div>
+            <div className="mb-1 text-sm text-muted">事件</div>
             <Checkbox.Group value={events} onChange={(v) => setEvents(v as string[])}>
               <Flex vertical gap={4}>
                 <Checkbox value="actor_run_succeeded">运行成功</Checkbox>
@@ -313,7 +314,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             </Checkbox.Group>
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-muted">方法</div>
+            <div className="mb-1 text-sm text-muted">方法</div>
             <Select
               value={method}
               onChange={setMethod}
@@ -322,7 +323,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             />
           </div>
           <div className="mb-5">
-            <div className="mb-1 text-xl text-muted">Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</div>
+            <div className="mb-1 text-sm text-muted">Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</div>
             <Input.TextArea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} className="font-mono" />
           </div>
         </>

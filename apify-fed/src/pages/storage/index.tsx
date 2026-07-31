@@ -1,12 +1,11 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { App, Card, Flex, Typography, Space, Button, Tabs } from 'antd';
+import { App, Space, Button } from 'antd';
 import { lazy, Suspense, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 
-import { PageHeader } from '@/components';
+import { Page } from '@/components';
+import type { PageTab } from '@/components';
 import PageLoader from '@/components/page-loader';
-
-const { Title, Paragraph } = Typography;
 
 /* ================================================================
    Tab 懒加载
@@ -20,11 +19,11 @@ const RequestQueuesTab = lazy(() => import('./tabs/request-queues-tab'));
    Tab 配置
    ================================================================ */
 
-const TABS = [
-  { key: 'datasets', label: '数据集', Component: DatasetsTab },
-  { key: 'kv-stores', label: 'Key-value stores', Component: KvStoresTab },
-  { key: 'queues', label: '请求队列', Component: RequestQueuesTab },
-] as const;
+const TABS: PageTab[] = [
+  { key: 'datasets', label: '数据集' },
+  { key: 'kv-stores', label: 'Key-value stores' },
+  { key: 'queues', label: '请求队列' },
+];
 
 /* ================================================================
    主页面组件
@@ -49,39 +48,33 @@ export default function StoragePage() {
   }, [modal]);
 
   return (
-    <Card >
-      <PageHeader
-        title="存储"
-        description={(
-          <>
-            通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
-            <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-primary! no-underline!">了解更多存储信息</a>
-          </>
+    <Page
+      title="存储"
+      description={(
+        <>
+          通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
+          <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-primary! no-underline!">了解更多存储信息</a>
+        </>
+      )}
+      actions={(
+        <Space>
+          <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
+          <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
+        </Space>
+      )}
+      tabs={TABS}
+      activeTab={activeTab}
+      onTabChange={(key) => navigate(key === 'datasets' ? '/apify/storage' : `/apify/storage/${key}`, { replace: true })}
+    >
+      <Suspense fallback={<PageLoader />}>
+        {activeTab === 'datasets' ? (
+          <DatasetsTab />
+        ) : activeTab === 'kv-stores' ? (
+          <KvStoresTab />
+        ) : (
+          <RequestQueuesTab />
         )}
-        actions={(
-          <Space>
-            <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
-            <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
-          </Space>
-        )}
-      />
-
-      <Tabs
-        activeKey={activeTab}
-        onChange={(key) => {
-          const path = key === 'datasets' ? '/apify/storage' : `/apify/storage/${key}`;
-          navigate(path, { replace: true });
-        }}
-        items={TABS.map(t => ({
-          key: t.key,
-          label: t.label,
-          children: (
-            <Suspense fallback={<PageLoader />}>
-              <t.Component />
-            </Suspense>
-          ),
-        }))}
-      />
-    </Card>
+      </Suspense>
+    </Page>
   );
 }

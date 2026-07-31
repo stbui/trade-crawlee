@@ -11,14 +11,24 @@ import PageLoader from '@/components/page-loader';
 import { useList } from '@refinedev/core';
 import type { Webhook, Schedule } from '@/types';
 
-/** 事件类型对应的 UI 配色 + 标签 */
+/** 事件类型对应的 UI 配色 + 标签（含旧事件名兜底，兼容历史数据） */
 const EVENT_META: Record<string, { label: string; bg: string; color: string }> = {
+  'RUN.FINISHED': { label: '运行完成', bg: '#e6f4ff', color: '#246dff' },
+  'RUN.SUCCEEDED': { label: '成功', bg: '#e6ffed', color: '#22b455' },
+  'RUN.FAILED': { label: '失败', bg: '#fff0f0', color: '#e03c31' },
   actor_run_succeeded: { label: '成功', bg: '#e6ffed', color: '#22b455' },
   actor_run_failed: { label: '失败', bg: '#fff0f0',  color: '#e03c31'  },
   actor_run_aborted: { label: '已中止', bg: '#fffbe6',    color: '#d48806'    },
   actor_run_timed_out: { label: '超时', bg: '#fff0f0',  color: '#e03c31'  },
   actor_run_started: { label: '已启动', bg: '#e6f4ff',   color: '#246dff'   },
 };
+
+/** 创建 Webhook 可选的事件选项（与后端 DTO 对齐） */
+const EVENT_OPTIONS = [
+  { value: 'RUN.FINISHED', label: '运行完成时' },
+  { value: 'RUN.SUCCEEDED', label: '运行成功时' },
+  { value: 'RUN.FAILED', label: '运行失败时' },
+];
 
 export default function ActorIntegrationsPage() {
   const { actorId } = useParams<{ actorId: string }>();
@@ -35,19 +45,20 @@ export default function ActorIntegrationsPage() {
   const refreshSchedules = qs?.refetch ?? (() => {});
 
   const [whModal, setWhModal] = useState<{ open: boolean; edit?: Webhook }>({ open: false });
+  const [whName, setWhName] = useState('Actor 集成');
   const [whUrl, setWhUrl] = useState('');
-  const [whEvent, setWhEvent] = useState('actor_run_succeeded');
+  const [whEvent, setWhEvent] = useState('RUN.FINISHED');
   const [whMethod, setWhMethod] = useState('POST');
   const [whSaving, setWhSaving] = useState(false);
 
-  const openCreateModal = () => { setWhUrl(''); setWhEvent('actor_run_succeeded'); setWhMethod('POST'); setWhModal({ open: true }); };
-  const openEditModal = (wh: Webhook) => { setWhUrl(wh.url || ''); setWhEvent(wh.event || 'actor_run_succeeded'); setWhMethod(wh.method || 'POST'); setWhModal({ open: true, edit: wh }); };
+  const openCreateModal = () => { setWhName('Actor 集成'); setWhUrl(''); setWhEvent('RUN.FINISHED'); setWhMethod('POST'); setWhModal({ open: true }); };
+  const openEditModal = (wh: Webhook) => { setWhName(wh.name || 'Actor 集成'); setWhUrl(wh.requestUrl || wh.url || ''); setWhEvent(wh.eventType || wh.event || 'RUN.FINISHED'); setWhMethod(wh.requestMethod || wh.method || 'POST'); setWhModal({ open: true, edit: wh }); };
 
   const handleWhSave = async () => {
     if (!whUrl.trim()) { message.warning('请输入 URL'); return; }
     setWhSaving(true);
     try {
-      const body = { actorId, url: whUrl.trim(), event: whEvent, method: whMethod };
+      const body = { name: whName.trim() || 'Actor 集成', actorId, eventType: whEvent, requestUrl: whUrl.trim(), requestMethod: whMethod };
       if (whModal.edit) {
         const r = await fetch(`/api/webhooks/${whModal.edit.id}`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -125,31 +136,31 @@ export default function ActorIntegrationsPage() {
   const webhookColumns: TableProps<Webhook>['columns'] = [
     {
       title: '名称',
-      dataIndex: 'id',
-      key: 'id',
+      dataIndex: 'name',
+      key: 'name',
       width: 180,
-      render: (id: string) => <span className="font-medium">{id?.slice(0, 16) || 'webhook'}</span>,
+      render: (name: string, wh: Webhook) => <span className="font-medium">{name || wh.id?.slice(0, 16) || 'webhook'}</span>,
     },
     {
       title: '触发方式',
-      dataIndex: 'event',
-      key: 'event',
-      width: 100,
-      render: (event: string) => {
-        const meta = EVENT_META[event] || EVENT_META.actor_run_succeeded;
+      dataIndex: 'eventType',
+      key: 'eventType',
+      width: 120,
+      render: (eventType: string) => {
+        const meta = EVENT_META[eventType] || EVENT_META['RUN.FINISHED'];
         return <StatusChip label={meta.label} bg={meta.bg} color={meta.color} />;
       },
     },
     {
       title: 'URL',
-      dataIndex: 'url',
-      key: 'url',
-      render: (url: string) => <div title={url} className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap font-mono text-lg text-primary">{url}</div>,
+      dataIndex: 'requestUrl',
+      key: 'requestUrl',
+      render: (url: string) => <div title={url} className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap font-mono text-sm text-primary">{url}</div>,
     },
     {
       title: '方法',
-      dataIndex: 'method',
-      key: 'method',
+      dataIndex: 'requestMethod',
+      key: 'requestMethod',
       width: 80,
       render: (method: string) => <span style={{ color: '#999' }}>{method || 'POST'}</span>,
     },
@@ -166,15 +177,15 @@ export default function ActorIntegrationsPage() {
     },
     {
       title: '状态',
-      dataIndex: 'enabled',
-      key: 'enabled',
+      dataIndex: 'isEnabled',
+      key: 'isEnabled',
       width: 80,
-      render: (enabled: boolean, wh: Webhook) => (
-        <Switch size="small" defaultChecked={enabled}
+      render: (isEnabled: boolean, wh: Webhook) => (
+        <Switch size="small" defaultChecked={isEnabled}
           onChange={checked => {
             fetch(`/api/webhooks/${wh.id}`, {
               method: 'PUT', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ enabled: checked }),
+              body: JSON.stringify({ isEnabled: checked }),
             }).then(r => r.json()).then(j => {
               if (j.error_code === 0) message.success(checked ? '已启用' : '已禁用');
               else message.error('更新失败');
@@ -271,7 +282,7 @@ export default function ActorIntegrationsPage() {
   return (
     <ContentContainer>
       {/* ===== Webhooks ===== */}
-      <div className="mx-0 my-6 flex items-center justify-between text-xl font-semibold text-neutral-900 first:mt-0">
+      <div className="mx-0 my-6 flex items-center justify-between text-lg font-semibold text-body first:mt-0">
         <span>Webhooks ({filteredWebhooks.length})</span>
         <Button type="primary" onClick={openCreateModal}>+ Add webhook</Button>
       </div>
@@ -288,7 +299,7 @@ export default function ActorIntegrationsPage() {
       </div>
 
       {/* ===== Schedules ===== */}
-      <div className="mx-0 my-6 flex items-center justify-between text-xl font-semibold text-neutral-900 first:mt-0">
+      <div className="mx-0 my-6 flex items-center justify-between text-lg font-semibold text-body first:mt-0">
         <span>Schedules ({filteredSchedules.length})</span>
         <Button type="primary" onClick={() => navigate(`/apify/schedules/new?actorId=${actorId}`)}>
           + Add schedule
@@ -316,18 +327,14 @@ export default function ActorIntegrationsPage() {
         okText="保存" cancelText="取消"
       >
         <Form layout="vertical" className="pt-2">
+          <Form.Item label="名称">
+            <Input value={whName} onChange={e => setWhName(e.target.value)} placeholder="Actor 集成" />
+          </Form.Item>
           <Form.Item label="目标 URL">
             <Input value={whUrl} onChange={e => setWhUrl(e.target.value)} placeholder="https://example.com/webhook" />
           </Form.Item>
           <Form.Item label="触发事件">
-            <Select value={whEvent} onChange={setWhEvent}
-              options={[
-                { value: 'actor_run_succeeded', label: '成功' },
-                { value: 'actor_run_failed', label: '失败' },
-                { value: 'actor_run_aborted', label: '已中止' },
-                { value: 'actor_run_timed_out', label: 'TIMED-OUT' },
-                { value: 'actor_run_started', label: '已启动' },
-              ]} />
+            <Select value={whEvent} onChange={setWhEvent} options={EVENT_OPTIONS} />
           </Form.Item>
           <Form.Item label="HTTP 方法">
             <Select value={whMethod} onChange={setWhMethod}

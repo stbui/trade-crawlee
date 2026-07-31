@@ -118,7 +118,13 @@ export class RequestQueueService {
   }
 
   /** 创建或打开请求队列（幂等） */
-  async createQueue(name: string, queueId: string): Promise<{ id: string; name: string }> {
+  async createQueue(data: {
+    name: string;
+    queueId: string;
+    actorId?: string;
+    runId?: string;
+  }): Promise<{ id: string; name: string }> {
+    const { name, queueId } = data;
     const drizzle = await this.db.getDb();
     const existing = await drizzle.select()
       .from(apifyRequestQueueTable)
@@ -127,7 +133,9 @@ export class RequestQueueService {
     if (!existing[0]) {
       const tsNow = now();
       await drizzle.insert(apifyRequestQueueTable).values({
-        id: queueId, name, actor_id: '',
+        id: queueId, name,
+        actor_id: data.actorId ?? '',
+        run_id: data.runId ?? '',
         total_request_count: 0, handled_request_count: 0, pending_request_count: 0,
         created_at: tsNow, updated_at: tsNow,
       }).execute();

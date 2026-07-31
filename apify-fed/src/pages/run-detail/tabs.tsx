@@ -4,7 +4,7 @@ import { Typography, Empty, Flex } from 'antd';
 
 import type { Run } from '@/types';
 
-import { C } from './icons';
+import { useColors } from './icons';
 
 const { Title, Text } = Typography;
 
@@ -13,6 +13,7 @@ interface LiveViewTabProps {
 }
 
 export function LiveViewTab({ run }: LiveViewTabProps) {
+  const C = useColors();
   if (run?.status === 'running' && run.containerUrl) {
     return (
       <div>
@@ -24,7 +25,7 @@ export function LiveViewTab({ run }: LiveViewTabProps) {
           <iframe
             src={run.containerUrl}
             title="Actor live view"
-            className="w-full h-[70vh] border-0 bg-white"
+            className="w-full h-[70vh] border-0 bg-surface"
             sandbox="allow-scripts allow-same-origin allow-forms"
           />
         </div>
@@ -42,6 +43,7 @@ interface IntegrationsTabProps {
 }
 
 export function IntegrationsTab({ run }: IntegrationsTabProps) {
+  const C = useColors();
   if (!run) return <Empty description="暂无数据" />;
   const integrations = run.chargedEventCounts ? Object.entries(run.chargedEventCounts) : [];
   return (
@@ -54,7 +56,7 @@ export function IntegrationsTab({ run }: IntegrationsTabProps) {
           {integrations.map(([name, count]) => {
             const event = run.pricingInfo?.pricingPerEvent?.actorChargeEvents?.[name];
             return (
-              <Flex key={name} align="center" gap="1.2rem" style={{ padding: '1.2rem', borderBottom: `1px solid ${C.bgMuted}` }}>
+              <Flex key={name} align="center" gap="20px" style={{ padding: '20px', borderBottom: `1px solid ${C.bgMuted}` }}>
                 <div className="flex-1">
                   <Text strong>{event?.eventTitle || name}</Text>
                   {event?.eventDescription && (

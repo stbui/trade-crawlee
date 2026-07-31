@@ -154,7 +154,6 @@ trade-crawlee/
 - **Refine** (`@refinedev/core`) — 数据层框架
 - **React Router 7** — 路由（`createBrowserRouter` + `RouterProvider`）
 - **TanStack React Query 5** — 数据查询
-- **styled-components** — CSS-in-JS
 - **dayjs** — 日期处理
 - **prismjs** + **react-simple-code-editor** — 代码编辑器
 - **react-js-cron** — Cron 表达式编辑器

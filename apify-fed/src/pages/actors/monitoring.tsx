@@ -90,8 +90,8 @@ export default function ActorMonitoringPage() {
         {(['24h', '7d', '30d', '90d'] as Range[]).map(r => (
           <button key={r} onClick={() => setRange(r)}
             className={cn(
-              'h-7 cursor-pointer rounded-md border border-line px-3 text-xl hover:border-primary',
-              range === r ? 'bg-primary font-medium text-white hover:text-white' : 'bg-white font-normal text-neutral-900 hover:text-primary',
+              'h-7 cursor-pointer rounded-md border border-line px-3 text-sm hover:border-primary',
+              range === r ? 'bg-primary font-medium text-white hover:text-white' : 'bg-surface font-normal text-body hover:text-primary',
             )}
           >
             {r}

@@ -37,13 +37,13 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
         <select
           value={pageSize}
           onChange={e => onPageSizeChange(Number(e.target.value))}
-          className="cursor-pointer rounded-md border border-line bg-neutral-100 px-2 text-neutral-900"
+          className="cursor-pointer rounded-md border border-line bg-bg-muted px-2 text-body"
         >
           {PAGE_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.6rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
         <div className="flex items-center gap-1.5 text-muted">
           跳转到：
           <input
@@ -51,7 +51,7 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
             onChange={e => setGoToVal(e.target.value.replace(/\D/g, ''))}
             onKeyDown={e => { if (e.key === 'Enter') handleGoTo(); }}
             placeholder={`${safePage}`}
-            className="w-16 rounded-md border border-line text-center text-neutral-900 outline-none focus:border-primary"
+            className="w-16 rounded-md border border-line text-center text-body outline-none focus:border-primary"
           />
           <Button size="small" onClick={handleGoTo} disabled={!goToVal}>Go</Button>
         </div>
@@ -73,7 +73,7 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
                   size="small"
                   type={p === safePage ? 'primary' : 'text'}
                   onClick={() => onPageChange(p)}
-                  className={cn(p !== safePage && 'text-neutral-900 hover:bg-chip')}
+                  className={cn(p !== safePage && 'text-body hover:bg-chip')}
                 >
                   {p}
                 </Button>

@@ -7,7 +7,9 @@
  */
 
 // ── 主题 ──
-export { THEME, ACTOR_STATUS_LABELS, PAGE_SIZES, pageRange } from './theme';
+export { ACTOR_STATUS_LABELS, PAGE_SIZES, pageRange } from './theme';
+export { ThemeProvider, useAppTheme, useAppThemeColors } from './theme-provider';
+export type { ThemeMode } from './theme-provider';
 
 // ── 图标 ──
 export { StrokeIcon, ICONS } from './icons';

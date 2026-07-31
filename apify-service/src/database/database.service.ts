@@ -102,7 +102,7 @@ export class DatabaseService implements OnModuleDestroy {
       const TABLE_SQLS = [
         `CREATE TABLE IF NOT EXISTS apify_actor (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', category TEXT NOT NULL DEFAULT 'custom', icon TEXT DEFAULT '', input_schema TEXT NOT NULL DEFAULT '{}', dataset_schema TEXT DEFAULT '{}', output_schema TEXT DEFAULT '{}', run_config TEXT NOT NULL DEFAULT '{}', source_type TEXT NOT NULL DEFAULT 'script', source_code TEXT DEFAULT '', http_template TEXT DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft', version INTEGER NOT NULL DEFAULT 1, default_dataset_id TEXT DEFAULT '', default_kv_store_id TEXT DEFAULT '', default_request_queue_id TEXT DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0, total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_by TEXT DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
-        `CREATE TABLE IF NOT EXISTS apify_run (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, run_number INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', trigger_type TEXT NOT NULL DEFAULT 'manual', input TEXT DEFAULT '{}', output TEXT DEFAULT '{}', started_at TEXT DEFAULT '', finished_at TEXT DEFAULT '', duration_ms INTEGER DEFAULT 0, run_time_secs REAL DEFAULT 0, memory_mb REAL DEFAULT 0, items_count INTEGER DEFAULT 0, requests_count INTEGER DEFAULT 0, retry_count INTEGER DEFAULT 0, dataset_id TEXT DEFAULT '', kv_store_id TEXT DEFAULT '', request_queue_id TEXT DEFAULT '', error TEXT DEFAULT '', status_message TEXT DEFAULT '', user_id TEXT DEFAULT '', config_snapshot TEXT DEFAULT '{}', created_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_run (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, run_number INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', trigger_type TEXT NOT NULL DEFAULT 'manual', input TEXT DEFAULT '{}', output TEXT DEFAULT '{}', started_at TEXT DEFAULT '', finished_at TEXT DEFAULT '', duration_ms INTEGER DEFAULT 0, run_time_secs REAL DEFAULT 0, memory_mb REAL DEFAULT 0, items_count INTEGER DEFAULT 0, requests_count INTEGER DEFAULT 0, retry_count INTEGER DEFAULT 0, dataset_id TEXT DEFAULT '', kv_store_id TEXT DEFAULT '', request_queue_id TEXT DEFAULT '', error TEXT DEFAULT '', status_message TEXT DEFAULT '', user_id TEXT DEFAULT '', config_snapshot TEXT DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
 
         `CREATE TABLE IF NOT EXISTS apify_dataset (id TEXT PRIMARY KEY, name TEXT DEFAULT '', actor_id TEXT NOT NULL, run_id TEXT DEFAULT '', item_count INTEGER DEFAULT 0, cleaned INTEGER DEFAULT 0, created_at TEXT NOT NULL)`,
 
@@ -195,6 +195,40 @@ export class DatabaseService implements OnModuleDestroy {
         } catch {
           /* 索引已存在时忽略 */
         }
+      }
+
+      // 兼容性迁移：为存量表补充缺失列（幂等：先查列是否存在再 ALTER）
+      const ALTER_MIGRATIONS: Array<{
+        table: string;
+        column: string;
+        sql: string;
+      }> = [
+        {
+          table: 'apify_run',
+          column: 'updated_at',
+          sql: `ALTER TABLE apify_run ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+        },
+      ];
+      for (const m of ALTER_MIGRATIONS) {
+        try {
+          const res = await this.client.execute(
+            `SELECT COUNT(*) AS c FROM pragma_table_info('${m.table}') WHERE name = '${m.column}'`,
+          );
+          if (Number(res.rows[0]?.c ?? 1) === 0) {
+            await this.client.execute(m.sql);
+            this.logger.log(`迁移: ${m.table} 补充列 ${m.column}`);
+          }
+        } catch {
+          /* 表不存在或列已存在时忽略（与 MIGRATION_SQLS 同一容错策略） */
+        }
+      }
+      // 回填存量 run 行的 updated_at（等价于创建时间）
+      try {
+        await this.client.execute(
+          `UPDATE apify_run SET updated_at = created_at WHERE updated_at = ''`,
+        );
+      } catch {
+        /* 表不存在时忽略 */
       }
 
       this.logger.log('数据库初始化完成');

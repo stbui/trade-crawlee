@@ -106,7 +106,7 @@ export class DatasetsController {
     if (body.items && Array.isArray(body.items)) {
       const results: any[] = [];
       for (const item of body.items) {
-        const r = await this.svc.appendDatasetItem(id, item);
+        const r = await this.svc.appendDatasetItem(id, item, body.runId);
         results.push(r);
       }
       return results;

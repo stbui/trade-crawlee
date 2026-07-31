@@ -58,6 +58,9 @@ export class WebhookController {
     if (!name || !actorId || !eventType || !requestUrl) {
       throw new BadRequestException('缺少必填字段: name, actorId, eventType, requestUrl');
     }
+    if (!/^https?:\/\//i.test(requestUrl)) {
+      throw new BadRequestException('requestUrl 必须以 http:// 或 https:// 开头');
+    }
     return this.svc.createWebhook({ name, actorId, eventType, requestUrl, requestMethod, requestHeaders, requestBody, isEnabled });
   }
 
@@ -88,5 +91,15 @@ export class WebhookController {
   async delete(@Param('id') id: string) {
     await this.svc.deleteWebhook(id);
     return null;
+  }
+
+  /** POST /api/webhook/:id/test — 发送测试事件（真实发送，返回状态码与响应体摘要） */
+  @Post(':id/test')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('webhooks:write')
+  async test(@Param('id') id: string) {
+    const webhook = await this.svc.getWebhookById(id);
+    if (!webhook) throw new NotFoundException('Webhook 不存在');
+    return this.svc.sendTest(id);
   }
 }

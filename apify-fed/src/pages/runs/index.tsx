@@ -98,7 +98,7 @@ function renderActorCell(record: Run, onNavigate: (path: string) => void) {
       <Avatar
         size={24} shape="square"
         src={actorAvatar(record.actorIcon, record.actorName)}
-        className="rounded flex-shrink-0 bg-[#e6e8ea]"
+        className="rounded flex-shrink-0 bg-line"
       >
         {(record.actorName || '?').charAt(0).toUpperCase()}
       </Avatar>

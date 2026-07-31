@@ -1,7 +1,7 @@
 /**
  * Webhook 领域服务
  *
- * 职责：Webhook CRUD
+ * 职责：Webhook CRUD + Run 结束事件投递（含重试与统计回写）
  */
 
 import { Injectable, Logger } from '@nestjs/common';
@@ -11,11 +11,223 @@ import { eq, and, desc, count } from 'drizzle-orm';
 import { apifyWebhookTable } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
 
+type WebhookRow = typeof apifyWebhookTable.$inferSelect;
+
 @Injectable()
 export class WebhookService {
   private readonly logger = new Logger(WebhookService.name);
 
   constructor(private readonly db: DatabaseService) {}
+
+  // ==================== 投递 ====================
+
+  /** 事件类型与 run 终止状态的匹配 */
+  private eventMatches(eventType: string, status: string): boolean {
+    switch (eventType) {
+      case 'RUN.FINISHED':
+        return ['succeeded', 'failed', 'aborted', 'timeout'].includes(status);
+      case 'RUN.SUCCEEDED':
+        return status === 'succeeded';
+      case 'RUN.FAILED':
+        return status === 'failed';
+      case 'ACTOR.BUILD':
+        return false; // 构建事件本期不投递
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * Run 结束投递（fire-and-forget，不阻塞 run 收尾）
+   *
+   * 由 RunService.finishRun 在发布状态事件后调用；投递失败只记日志，
+   * 统计回写失败同样不影响调用方。
+   */
+  async deliverRunFinished(params: {
+    runId: string;
+    actorId: string;
+    status: string;
+    error?: string;
+    finishedAt: string;
+  }): Promise<void> {
+    try {
+      const drizzle = await this.db.getDb();
+      const conditions: any[] = [eq(apifyWebhookTable.is_enabled, 1)];
+      if (params.actorId)
+        conditions.push(eq(apifyWebhookTable.actor_id, params.actorId));
+      const rows = await drizzle
+        .select()
+        .from(apifyWebhookTable)
+        .where(and(...conditions))
+        .execute();
+
+      for (const row of rows) {
+        if (!this.eventMatches(row.event_type, params.status)) continue;
+        const payload = this.buildPayload(row, params);
+        void this.deliverWebhook(row, payload).catch((err: unknown) => {
+          this.logger.warn(
+            `Webhook 投递失败: id=${row.id}, err=${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
+      }
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Webhook 投递查询失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  /** 构建请求体：request_body 为空 → 默认 JSON payload；非空 → {{变量}} 占位替换 */
+  private buildPayload(
+    row: WebhookRow,
+    params: { runId: string; actorId: string; status: string; error?: string; finishedAt: string },
+  ): string {
+    const vars: Record<string, string> = {
+      runId: params.runId,
+      actorId: params.actorId,
+      status: params.status,
+      error: params.error ?? '',
+      finishedAt: params.finishedAt,
+    };
+    if (row.request_body && row.request_body.trim()) {
+      return row.request_body.replace(/\{\{(\w+)\}\}/g, (_, key: string) => vars[key] ?? '');
+    }
+    return JSON.stringify({
+      runId: params.runId,
+      actorId: params.actorId,
+      status: params.status,
+      error: params.error ?? '',
+      finishedAt: params.finishedAt,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * 单次投递（含重试与统计回写）
+   *
+   * 重试策略：网络错误 / 5xx 重试 3 次（退避 1s/2s/4s），4xx 不重试；
+   * call_count / last_called_at / last_status 无论成败都回写。
+   */
+  private async deliverWebhook(row: WebhookRow, body: string): Promise<void> {
+    const retryDelays = [1000, 2000, 4000];
+    let lastStatus = '';
+
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+      const res = await this.sendOnce(row, body);
+      if (res.ok) {
+        lastStatus = String(res.status);
+        break;
+      }
+      lastStatus =
+        res.status > 0
+          ? `HTTP ${res.status}`
+          : `error: ${res.error ?? '网络错误'}`;
+      // 4xx 不重试；网络错误（status 0）与 5xx 重试
+      if (res.status > 0 && res.status < 500) break;
+      if (attempt < retryDelays.length) {
+        await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+      }
+    }
+
+    await this.recordDelivery(row, lastStatus);
+  }
+
+  /** 发送一次 HTTP 请求（10s 超时；GET 时 payload 转 query 参数） */
+  private async sendOnce(
+    row: WebhookRow,
+    body: string,
+  ): Promise<{ ok: boolean; status: number; error?: string; responseBody?: string }> {
+    try {
+      const headers: Record<string, string> = safeJson(row.request_headers, {});
+      const method = (row.request_method || 'POST').toUpperCase();
+      const init: RequestInit = {
+        method,
+        headers: { 'Content-Type': 'application/json', ...headers },
+        signal: AbortSignal.timeout(10_000),
+      };
+
+      let resp: Response;
+      if (method === 'GET') {
+        let parsed: Record<string, unknown>;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          parsed = {};
+        }
+        const qs = new URLSearchParams();
+        for (const [k, v] of Object.entries(parsed)) {
+          qs.set(k, typeof v === 'string' ? v : JSON.stringify(v));
+        }
+        const separator = row.request_url.includes('?') ? '&' : '?';
+        resp = await fetch(row.request_url + separator + qs.toString(), init);
+      } else {
+        resp = await fetch(row.request_url, { ...init, body });
+      }
+
+      let responseBody = '';
+      try {
+        responseBody = (await resp.text()).slice(0, 500);
+      } catch {
+        // 忽略响应体读取失败
+      }
+      return { ok: resp.ok, status: resp.status, responseBody };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false, status: 0, error: msg.slice(0, 200) };
+    }
+  }
+
+  /** 回写投递统计（无论成败；失败不抛错） */
+  private async recordDelivery(row: WebhookRow, status: string): Promise<void> {
+    try {
+      const drizzle = await this.db.getDb();
+      await drizzle
+        .update(apifyWebhookTable)
+        .set({
+          call_count: (row.call_count ?? 0) + 1,
+          last_called_at: now(),
+          last_status: status,
+        })
+        .where(eq(apifyWebhookTable.id, row.id))
+        .execute();
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Webhook 统计回写失败: id=${row.id}, err=${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  /**
+   * 发送测试事件（单次发送，不重试）
+   *
+   * 返回状态码与响应体摘要，供前端"测试"按钮展示连通性。
+   */
+  async sendTest(id: string): Promise<{ statusCode: number; responseBody: string }> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle
+      .select()
+      .from(apifyWebhookTable)
+      .where(eq(apifyWebhookTable.id, id))
+      .execute();
+    const row = rows[0];
+    if (!row) return { statusCode: 0, responseBody: 'Webhook 不存在' };
+
+    const body = JSON.stringify({
+      test: true,
+      runId: 'test',
+      actorId: row.actor_id,
+      status: 'succeeded',
+      finishedAt: now(),
+      timestamp: new Date().toISOString(),
+    });
+    const res = await this.sendOnce(row, body);
+    // 记录投递统计，便于用户在列表看到连通性
+    await this.recordDelivery(
+      row,
+      res.ok ? String(res.status) : `error: ${res.error ?? ''}`,
+    );
+    return { statusCode: res.status, responseBody: res.responseBody ?? res.error ?? '' };
+  }
 
   async getWebhookList(actorId?: string, opts?: { offset?: number; limit?: number }): Promise<any[]> {
     const drizzle = await this.db.getDb();

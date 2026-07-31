@@ -26,6 +26,7 @@ import type {
   KvPair,
   AntiCrawlConfig,
   LoginConfig,
+  BrowserStep,
 } from './scraper.dtos';
 
 // ==================== JSONPath 简易实现 ====================
@@ -873,6 +874,8 @@ export class ScraperService {
       onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
       onData: (item: Record<string, unknown>) => Promise<void>;
       onProgress?: (itemsCount: number, pagesCount: number) => void;
+      abortSignal?: AbortSignal;
+      onScreenshot?: (buffer: Buffer, meta?: Record<string, unknown>) => Promise<void>;
     },
   ): Promise<ScraperResult> {
     const startTime = Date.now();
@@ -927,13 +930,10 @@ export class ScraperService {
           break;
 
         case 'browser':
-          await options.onLog('warn', '浏览器模式当前为实验性功能，将使用 HTTP 模式回退');
-          await this.executeHttpMode(
-            { ...config, mode: 'http' },
-            options,
-            (i, p) => { itemsCount = i; pagesCount = p; },
-            errors,
-          );
+          await this.executeBrowserMode(config, options, (i, p) => {
+            itemsCount = i;
+            pagesCount = p;
+          }, errors);
           break;
 
         case 'list-detail':
@@ -969,13 +969,283 @@ export class ScraperService {
     };
   }
 
+  // ==================== 浏览器模式（Playwright） ====================
+
+  /** 浏览器实例并发闸门：控制同时运行的无头浏览器数量（单实例约 300MB 内存） */
+  private browserSlots = 0;
+  private readonly MAX_BROWSER_INSTANCES = 2;
+  private readonly BROWSER_SLOT_POLL_MS = 500;
+
+  private async acquireBrowserSlot(): Promise<void> {
+    while (this.browserSlots >= this.MAX_BROWSER_INSTANCES) {
+      await new Promise((r) => setTimeout(r, this.BROWSER_SLOT_POLL_MS));
+    }
+    this.browserSlots++;
+  }
+
+  private releaseBrowserSlot(): void {
+    if (this.browserSlots > 0) this.browserSlots--;
+  }
+
+  /**
+   * 浏览器启动探测级联：PLAYWRIGHT_EXECUTABLE_PATH → 系统 Chrome → Edge
+   *
+   * 全部失败时给出可操作的错误提示（安装 Chrome 或 npx playwright-core install chromium）。
+   */
+  private async launchBrowser(): Promise<{ browser: any; channel: string }> {
+    const { chromium } = await import('playwright-core');
+    const commonArgs = ['--no-sandbox', '--disable-dev-shm-usage'];
+
+    if (process.env.PLAYWRIGHT_EXECUTABLE_PATH) {
+      return {
+        browser: await chromium.launch({
+          headless: true,
+          executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH,
+          args: commonArgs,
+        }),
+        channel: 'PLAYWRIGHT_EXECUTABLE_PATH',
+      };
+    }
+    try {
+      return {
+        browser: await chromium.launch({ headless: true, channel: 'chrome', args: commonArgs }),
+        channel: 'chrome',
+      };
+    } catch {
+      try {
+        return {
+          browser: await chromium.launch({ headless: true, channel: 'msedge', args: commonArgs }),
+          channel: 'msedge',
+        };
+      } catch {
+        throw new Error(
+          '浏览器模式依赖系统 Chrome/Edge（或设置 PLAYWRIGHT_EXECUTABLE_PATH 环境变量），' +
+          '请安装 Chrome 后重试，或在服务器执行 `npx playwright-core install chromium`。',
+        );
+      }
+    }
+  }
+
+  /**
+   * 浏览器自动化采集（Playwright 执行 browser.steps）
+   *
+   * 步骤：goto / click / type / wait / extract / screenshot / scroll；
+   * 每步前检查 abortSignal，abort 时抛错终止；finally 保证关闭浏览器并释放闸门。
+   * 单步失败记 error 继续（首个 goto 失败除外）；extract 结果经 onData 推入 dataset。
+   */
+  private async executeBrowserMode(
+    config: ScraperConfig,
+    options: {
+      onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
+      onData: (item: Record<string, unknown>) => Promise<void>;
+      abortSignal?: AbortSignal;
+      onScreenshot?: (buffer: Buffer, meta?: Record<string, unknown>) => Promise<void>;
+    },
+    setProgress: (items: number, pages: number) => void,
+    errors: string[],
+  ): Promise<void> {
+    const browserCfg = config.browser;
+    if (!browserCfg?.steps?.length) {
+      errors.push('浏览器模式缺少配置 (browser.steps)');
+      await options.onLog('error', '❌ 浏览器模式缺少配置: browser.steps 不能为空');
+      return;
+    }
+
+    await options.onLog('info', '🌐 启动浏览器实例（Playwright）…');
+    await this.acquireBrowserSlot();
+
+    let browser: any;
+    let page: any;
+    try {
+      const launched = await this.launchBrowser();
+      browser = launched.browser;
+      await options.onLog('info', `✅ 浏览器已启动（${launched.channel}）`);
+      page = await browser.newPage();
+      const uaPool = config.antiCrawl?.uaPool ?? [];
+      if (uaPool[0]) await page.setUserAgent(uaPool[0]);
+      await page.setDefaultTimeout(30_000);
+    } catch (err: unknown) {
+      this.releaseBrowserSlot();
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(`浏览器启动失败: ${msg}`);
+      await options.onLog('error', `❌ 浏览器启动失败: ${msg}`);
+      return;
+    }
+
+    let itemsCount = 0;
+    let pagesCount = 0;
+
+    try {
+      for (let i = 0; i < browserCfg.steps.length; i++) {
+        if (options.abortSignal?.aborted) throw new Error('采集已中止');
+        if (itemsCount >= config.advanced.maxItems) break;
+
+        const step = browserCfg.steps[i];
+        const isGoto = step.action === 'goto' && !!step.value;
+        try {
+          const pushed = await this.applyBrowserStep(page, step, options);
+          if (pushed) itemsCount++;
+          if (isGoto) pagesCount++;
+          setProgress(itemsCount, pagesCount);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`步骤 ${step.action} 执行失败: ${msg}`);
+          await options.onLog('warn', `⚠️ 步骤 ${step.action} 失败: ${msg}`);
+          // 首个 goto 失败直接终止；其余步骤失败继续（弹性采集）
+          if (i === 0 && isGoto) throw err;
+        }
+      }
+    } finally {
+      await browser.close().catch(() => {});
+      this.releaseBrowserSlot();
+    }
+
+    setProgress(itemsCount, pagesCount);
+  }
+
+  /**
+   * 执行单个浏览器步骤；返回是否向 dataset 推送了数据
+   *
+   * extract 支持属性：text（默认）/ href / src / outerHTML / value / 任意属性名；
+   * extractAll=true 时取全部匹配元素（数组字段）。
+   */
+  private async applyBrowserStep(
+    page: any,
+    step: BrowserStep,
+    options: {
+      onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
+      onData: (item: Record<string, unknown>) => Promise<void>;
+      onScreenshot?: (buffer: Buffer, meta?: Record<string, unknown>) => Promise<void>;
+      abortSignal?: AbortSignal;
+    },
+  ): Promise<boolean> {
+    const { action, selector, value, timeout, extractAll } = step;
+    const t = timeout ?? 30_000;
+
+    switch (action) {
+      case 'goto':
+        if (!value) return false;
+        await options.onLog('info', `🌐 打开页面: ${value}`);
+        await page.goto(value, { waitUntil: 'domcontentloaded', timeout: t });
+        return false;
+
+      case 'click':
+        if (!selector) return false;
+        await options.onLog('info', `🖱 点击: ${selector}`);
+        await page.click(selector, { timeout: timeout ?? 10_000 });
+        return false;
+
+      case 'type':
+        if (!selector) return false;
+        await options.onLog('info', `⌨️ 输入到: ${selector} = "${value ?? ''}"`);
+        await page.type(selector, value ?? '', { delay: 30 });
+        return false;
+
+      case 'wait': {
+        const waitValue = value ?? '';
+        if (/^\d+$/.test(waitValue)) {
+          await options.onLog('info', `⏳ 等待 ${waitValue}ms`);
+          // 纯 JS 延迟必须可被 abort 中断，否则 abort 时要等整个 wait 结束才关浏览器
+          await this.delayAbortable(Number(waitValue), options.abortSignal);
+        } else if (waitValue) {
+          await options.onLog('info', `⏳ 等待元素出现: ${waitValue}`);
+          await page.waitForSelector(waitValue, { timeout: t });
+        } else {
+          await options.onLog('info', '⏳ 等待 1s');
+          await this.delayAbortable(1000, options.abortSignal);
+        }
+        return false;
+      }
+
+      case 'extract': {
+        if (!selector) return false;
+        const attr = value || 'text';
+        await options.onLog(
+          'info',
+          `📊 提取: ${selector} (${attr}${extractAll ? ', 全部' : ''})`,
+        );
+        // 注意：page.$eval/$$eval 的回调会被序列化到浏览器上下文执行，
+        // 只允许引用自身参数（el/attrName），attrName 经 playwright 的 arg 显式传入
+        const record: Record<string, unknown> = {
+          url: page.url(),
+          [selector]: extractAll
+            ? await page.$$eval(selector, (els: any[], attrName: string) =>
+                els.map((el: any) => {
+                  if (attrName === 'text') return el.textContent?.trim() ?? '';
+                  if (attrName === 'href') return el.getAttribute('href') ?? '';
+                  if (attrName === 'src') return el.getAttribute('src') ?? '';
+                  if (attrName === 'outerHTML') return el.outerHTML ?? '';
+                  if (attrName === 'value') return el.value ?? '';
+                  return el.getAttribute(attrName) ?? '';
+                }), attr)
+            : await page.$eval(selector, (el: any, attrName: string) => {
+                if (attrName === 'text') return el.textContent?.trim() ?? '';
+                if (attrName === 'href') return el.getAttribute('href') ?? '';
+                if (attrName === 'src') return el.getAttribute('src') ?? '';
+                if (attrName === 'outerHTML') return el.outerHTML ?? '';
+                if (attrName === 'value') return el.value ?? '';
+                return el.getAttribute(attrName) ?? '';
+              }, attr),
+          _crawledAt: new Date().toISOString(),
+        };
+        await options.onData(record);
+        return true;
+      }
+
+      case 'screenshot':
+        await options.onLog('info', '📸 截图');
+        if (options.onScreenshot) {
+          const buffer = await page.screenshot({ fullPage: selector === 'full' });
+          await options.onScreenshot(buffer, { step: 'screenshot' });
+        }
+        return false;
+
+      case 'scroll':
+        if (value === 'bottom') {
+          await options.onLog('info', '📜 滚动到底部');
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        } else {
+          await options.onLog('info', '📜 向下滚动一屏');
+          await page.evaluate(() => window.scrollBy(0, window.innerHeight));
+        }
+        return false;
+
+      default:
+        return false;
+    }
+  }
+
   // ==================== HTTP 模式 ====================
+
+  /** 中止检查：采集循环每轮开始时调用，abort 时抛错终止采集 */
+  private throwIfAborted(options: { abortSignal?: AbortSignal }): void {
+    if (options.abortSignal?.aborted) {
+      throw new Error('采集已中止');
+    }
+  }
+
+  /** 可被 abortSignal 中断的延迟（browser 模式 wait 步骤用） */
+  private delayAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+    if (!signal) return new Promise((r) => setTimeout(r, ms));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, ms);
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer);
+          reject(new Error('采集已中止'));
+        },
+        { once: true },
+      );
+    });
+  }
 
   private async executeHttpMode(
     config: ScraperConfig,
     options: {
       onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
       onData: (item: Record<string, unknown>) => Promise<void>;
+      abortSignal?: AbortSignal;
     },
     setProgress: (items: number, pages: number) => void,
     errors: string[],
@@ -989,6 +1259,7 @@ export class ScraperService {
     let hasMorePages = true;
 
     while (hasMorePages && itemsCount < advanced.maxItems) {
+      this.throwIfAborted(options);
       if (!currentUrl) {
         await options.onLog('warn', '⚠️ 缺少 URL，停止采集');
         break;
@@ -1115,6 +1386,7 @@ export class ScraperService {
     options: {
       onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
       onData: (item: Record<string, unknown>) => Promise<void>;
+      abortSignal?: AbortSignal;
     },
     setProgress: (items: number, pages: number) => void,
     errors: string[],
@@ -1127,6 +1399,7 @@ export class ScraperService {
     let hasMorePages = true;
 
     while (hasMorePages && itemsCount < advanced.maxItems) {
+      this.throwIfAborted(options);
       if (!currentUrl) {
         await options.onLog('warn', '⚠️ 缺少 URL，停止采集');
         break;
@@ -1237,6 +1510,7 @@ export class ScraperService {
     options: {
       onLog: (level: string, message: string, detail?: Record<string, unknown>) => Promise<void>;
       onData: (item: Record<string, unknown>) => Promise<void>;
+      abortSignal?: AbortSignal;
     },
     setProgress: (items: number, pages: number) => void,
     errors: string[],
@@ -1268,6 +1542,7 @@ export class ScraperService {
     let hasMorePages = true;
 
     while (hasMorePages && listItems.length < ld.maxDetailItems) {
+      this.throwIfAborted(options);
       if (!currentUrl) {
         await options.onLog('warn', '⚠️ 列表页缺少 URL，停止采集');
         break;
@@ -1385,6 +1660,7 @@ export class ScraperService {
     let detailIndex = 0;
 
     for (const item of listItems) {
+      this.throwIfAborted(options);
       detailIndex++;
       await options.onLog('info', `🔗 详情页 ${detailIndex}/${listItems.length}: ${item.url}`);
 

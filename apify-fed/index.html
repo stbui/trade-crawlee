@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Apify Console</title>
+    <script>
+      /* 防 FOUC：CSS 加载前先按 localStorage 设置 .dark（try/catch 兜底） */
+      (function () {
+        try {
+          if (localStorage.getItem('apify_theme_mode') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

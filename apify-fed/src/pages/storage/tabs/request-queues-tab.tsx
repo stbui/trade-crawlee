@@ -200,7 +200,7 @@ export default function RequestQueuesTab() {
       {/* 描述区 */}
       <Text className="block mb-1">
         请求队列是用于深度爬取的动态 URL 列表，从少量 URL 开始，递归跟进链接。{' '}
-        <a href="https://docs.apify.com/platform/storage/request-queue" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
+        <a href="https://docs.apify.com/platform/storage/request-queue" target="_blank" className="text-primary" rel="noreferrer">了解更多</a>
       </Text>
       <Text type="secondary" className="block mb-5">
         未命名的请求队列将在 7 天后自动删除。队列中的每个请求会在最后一次更新后 7 天过期。{' '}

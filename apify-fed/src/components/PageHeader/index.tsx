@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * PageHeader — 统一页面头部（标题 + 描述 + 操作区）
  *
@@ -13,46 +11,53 @@ import { Button } from 'antd';
 import { StrokeIcon, ICONS } from '../icons';
 import { cn } from '../lib/cn';
 
-interface PageHeaderProps {
+export interface PageHeaderProps {
   title: ReactNode
   description?: ReactNode
   /** 右上角操作区 */
   actions?: ReactNode
   /** 显示返回箭头，点击回退到该路径 */
   backTo?: string
+  /** 返回箭头点击回调，优先于 backTo（如「回到上一页」而非指定路由） */
+  onBack?: () => void
   /** 底部边框变体（如 actor-dev 的条状头部） */
   bordered?: boolean
   className?: string
 }
 
-export function PageHeader({ title, description, actions, backTo, bordered, className }: PageHeaderProps) {
-  const navigate = useNavigate();
-
+export function PageHeader({ title, description, actions, backTo, onBack, bordered, className }: PageHeaderProps) {
   return (
     <div className={cn('px-8 py-7', bordered && 'border-b border-line', className)}>
       <div className="flex flex-col items-start gap-5">
         <div className="flex w-full items-center justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            {backTo && (
-              <Button
-                type="text"
-                size="middle"
-                onClick={() => navigate(backTo)}
-                className="text-muted"
-                aria-label="返回"
-                icon={<StrokeIcon d={ICONS.arrowLeft} size={20} />}
-              />
-            )}
-            <h1 className="page-title">
+          <div className="flex items-center gap-3">
+            {(backTo || onBack) && <BackButton to={backTo} onBack={onBack} />}
+            <div className="text-2xl">
               {title}
-            </h1>
+            </div>
           </div>
           {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
         </div>
         {description && (
-          <div className="text-xl font-medium leading-7 text-muted">{description}</div>
+          <div className="text-sm font-medium leading-6 text-muted">{description}</div>
         )}
       </div>
     </div>
+  );
+}
+
+/** 返回按钮 — 独立子组件：仅需要返回时才挂载，无返回场景不依赖 Router 上下文 */
+function BackButton({ to, onBack }: { to?: string; onBack?: () => void }) {
+  const navigate = useNavigate();
+
+  return (
+    <Button
+      type="text"
+      size="middle"
+      onClick={() => (onBack ? onBack() : to && navigate(to))}
+      className="text-muted hover:bg-hover hover:text-body"
+      aria-label="返回"
+      icon={<StrokeIcon d={ICONS.arrowLeft} size={20} />}
+    />
   );
 }

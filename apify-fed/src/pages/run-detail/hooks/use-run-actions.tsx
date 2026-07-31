@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 
 import type { Run } from '@/types';
 
-import { C } from '../icons';
+import { useColors } from '../icons';
 
 
 interface UseRunActionsOptions {
@@ -18,6 +18,7 @@ interface UseRunActionsOptions {
 }
 
 export function useRunActions({ run, retryRun, abortRun, refetchRun, navigate, modal, message, baseRunPath }: UseRunActionsOptions) {
+  const C = useColors();
   const handleAction = useCallback((key: string) => {
     if (!run) return;
     if (key === 'retry') {

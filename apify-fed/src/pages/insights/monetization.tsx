@@ -20,14 +20,14 @@ export default function MonetizationPage(){
 
     <div className="mb-10 grid grid-cols-2 gap-6 max-[800px]:grid-cols-1">
       <CardSection title="收入趋势">
-        <div className="p-6"><div className="flex min-h-[220px] items-center justify-center rounded-md bg-neutral-100 text-xl text-muted">📈 Integrate @ant-design/charts with revenue data</div></div>
+        <div className="p-6"><div className="flex min-h-[220px] items-center justify-center rounded-md bg-bg-muted text-sm text-muted">📈 Integrate @ant-design/charts with revenue data</div></div>
       </CardSection>
       <CardSection title="收入排行">
-        <div className="p-6"><div className="flex min-h-[220px] items-center justify-center rounded-md bg-neutral-100 text-xl text-muted">🏆 Integrate @ant-design/charts with earning data</div></div>
+        <div className="p-6"><div className="flex min-h-[220px] items-center justify-center rounded-md bg-bg-muted text-sm text-muted">🏆 Integrate @ant-design/charts with earning data</div></div>
       </CardSection>
     </div>
 
-    <h2 className="m-0 mb-6 text-3xl font-semibold text-neutral-900">最近交易</h2>
+    <h2 className="m-0 mb-6 text-3xl font-semibold text-body">最近交易</h2>
     <EmptyState>暂无交易记录</EmptyState>
   </ContentContainer>;
 }

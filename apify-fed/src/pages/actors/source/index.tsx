@@ -140,7 +140,7 @@ return { success: true, title };
         saving={saving}
         building={buildStatus === 'building'}
       />
-      <div className="flex flex-1 overflow-hidden bg-white">
+      <div className="flex flex-1 overflow-hidden bg-surface">
         <CodeEditor
           value={code}
           onChange={setCode}

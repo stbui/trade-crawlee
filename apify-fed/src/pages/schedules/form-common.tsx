@@ -151,7 +151,7 @@ export function ScheduleOptionsFields() {
           <Space>
             <span>排他模式</span>
             <Tooltip title="启用后，若前次运行尚未完成则跳过本次触发，防止任务堆积">
-              <InfoCircleOutlined className="text-[#999]" />
+              <InfoCircleOutlined className="text-muted" />
             </Tooltip>
           </Space>
         }

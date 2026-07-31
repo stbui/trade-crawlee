@@ -165,7 +165,7 @@ export default function RequestQueueDetailPage() {
   if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '2rem' } }}>
+      <Card variant="borderless" styles={{ body: { padding: '32px' } }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} className="mb-6" />
         <Result
           status="error"

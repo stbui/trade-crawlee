@@ -50,7 +50,7 @@ function EnvEditor({
   return (
     <div>
       {rows.length === 0 && (
-        <Typography.Text type="secondary" className="block mb-3 text-lg">
+        <Typography.Text type="secondary" className="block mb-3 text-sm">
           暂无环境变量
         </Typography.Text>
       )}
@@ -60,13 +60,13 @@ function EnvEditor({
             value={r.key}
             onChange={e => update(i, { key: e.target.value })}
             placeholder="KEY"
-            className="flex-1 font-mono text-lg"
+            className="flex-1 font-mono text-sm"
           />
           <Input
             value={r.value}
             onChange={e => update(i, { value: e.target.value })}
             placeholder="VALUE"
-            className="flex-1 font-mono text-lg"
+            className="flex-1 font-mono text-sm"
           />
           {rows.length > 1 && (
             <Button type="text" size="small" danger icon={<DeleteOutlined />}
@@ -76,7 +76,7 @@ function EnvEditor({
       ))}
       <Button type="dashed" size="small" icon={<PlusOutlined />}
         onClick={() => onChange([...rows, { key: '', value: '' }])}
-        className="text-lg">
+        className="text-sm">
         添加变量
       </Button>
     </div>
@@ -189,7 +189,7 @@ export default function ActorSettingsPage() {
                 value={actorName}
                 onChange={e => setActorName(e.target.value)}
                 placeholder="执行器名称"
-                className="text-lg"
+                className="text-sm"
               />
             </Form.Item>
             <Form.Item label="描述">
@@ -198,7 +198,7 @@ export default function ActorSettingsPage() {
                 onChange={e => setDescription(e.target.value)}
                 placeholder="添加描述..."
                 rows={3}
-                className="text-lg"
+                className="text-sm"
               />
             </Form.Item>
             <Form.Item label="状态">
@@ -267,7 +267,7 @@ export default function ActorSettingsPage() {
               />
             </Form.Item>
           </Form>
-          <Typography.Text type="secondary" className="text-lg">
+          <Typography.Text type="secondary" className="text-sm">
             当前使用默认 Docker 镜像构建。如需自定义 Dockerfile，请在源代码文件树中添加 Dockerfile。
           </Typography.Text>
         </Card>

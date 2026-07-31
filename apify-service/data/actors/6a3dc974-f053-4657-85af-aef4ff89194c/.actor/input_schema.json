@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "properties": {
+    "listUrl": {
+      "type": "string",
+      "description": "列表页 URL，默认冷水滩区政府采购公告页面",
+      "default": "/lst/ggzyjy/xbqxzwgk_right.shtml"
+    },
+    "startPage": {
+      "type": "number",
+      "description": "起始页码",
+      "default": 1,
+      "minimum": 1
+    },
+    "endPage": {
+      "type": "number",
+      "description": "结束页码，栏目共 4 页",
+      "default": 4,
+      "minimum": 1
+    },
+    "maxItems": {
+      "type": "number",
+      "description": "最大采集条目数",
+      "default": 100,
+      "minimum": 1
+    },
+    "detailDelay": {
+      "type": "number",
+      "description": "详情页请求间隔（毫秒）",
+      "default": 800,
+      "minimum": 200
+    },
+    "listDelay": {
+      "type": "number",
+      "description": "列表页请求间隔（毫秒）",
+      "default": 1200,
+      "minimum": 500
+    },
+    "timeout": {
+      "type": "number",
+      "description": "HTTP 请求超时（毫秒）",
+      "default": 30000
+    }
+  },
+  "required": []
+}

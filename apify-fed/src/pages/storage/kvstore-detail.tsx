@@ -243,7 +243,7 @@ export default function KvStoreDetailPage() {
   if (loading) return <TableSkeleton />;
   if (error) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '2rem' } }}>
+      <Card variant="borderless" styles={{ body: { padding: '32px' } }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} className="mb-6" />
         <Result
           status="error"
@@ -308,7 +308,7 @@ export default function KvStoreDetailPage() {
                 ? record.value
                 : JSON.stringify(record.value, null, 2);
               return (
-                <pre className="bg-[#f5f5f5] border border-[#e6e8ea] rounded-md p-3 text-xs max-h-[400px] overflow-auto m-0 whitespace-pre-wrap break-words" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
+                <pre className="bg-bg-muted border border-line rounded-md p-3 text-xs max-h-[400px] overflow-auto m-0 whitespace-pre-wrap break-words" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
                   {valStr}
                 </pre>
               );

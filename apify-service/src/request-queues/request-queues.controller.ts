@@ -75,8 +75,8 @@ export class RequestQueuesController {
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('request-queues:write')
-  async createQueue(@Body() body: { name: string; queueId: string }) {
-    return this.svc.createQueue(body.name, body.queueId);
+  async createQueue(@Body() body: { name: string; queueId: string; actorId?: string; runId?: string }) {
+    return this.svc.createQueue(body);
   }
 
   /** POST /api/request-queues/:id/fetch-next — 获取并认领下一个待处理请求 */

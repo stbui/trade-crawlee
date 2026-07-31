@@ -1,0 +1,10 @@
+{
+  "name": "6a3dc974-f053-4657-85af-aef4ff89194c",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0",
+    "iconv-lite": "*"
+  }
+}

@@ -34,7 +34,7 @@ export const AiToggleBtn = ({
       'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-lg font-medium',
       $active
         ? 'border-primary bg-primary/5 text-primary'
-        : 'border-line bg-neutral-100 text-neutral-900 hover:border-primary hover:text-primary',
+        : 'border-line bg-bg-muted text-body hover:border-primary hover:text-primary',
       className,
     )}
   >
@@ -97,7 +97,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-col overflow-hidden bg-white transition-[width] duration-200',
+        'flex shrink-0 flex-col overflow-hidden bg-surface transition-[width] duration-200',
         fullWidth ? 'w-full' : open ? 'w-[380px]' : 'w-0',
         open && !fullWidth && 'border-l border-line',
       )}
@@ -130,8 +130,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
               <div key={i}>
                 <div
                   className={cn(
-                    'whitespace-pre-wrap break-words rounded-lg px-4 py-3 text-xl leading-normal',
-                    m.role === 'user' ? 'self-end bg-primary/7' : 'self-start bg-neutral-100',
+                    'whitespace-pre-wrap break-words rounded-lg px-4 py-3 text-sm leading-6',
+                    m.role === 'user' ? 'self-end bg-primary/7' : 'self-start bg-bg-muted',
                     fullWidth ? 'max-w-full' : 'max-w-[90%]',
                   )}
                 >
@@ -141,7 +141,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
                   <>
                     <pre
                       className={cn(
-                        'my-1.5 overflow-x-auto overflow-y-auto whitespace-pre rounded-md bg-[#1e1e1e] p-3 font-mono text-lg text-[#d4d4d4]',
+                        'my-1.5 overflow-x-auto overflow-y-auto whitespace-pre rounded-md bg-code-bg p-3 font-mono text-lg text-code-text',
                         fullWidth ? 'max-h-[400px]' : 'max-h-[300px]',
                       )}
                     >

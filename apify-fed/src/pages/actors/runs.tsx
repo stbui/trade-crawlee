@@ -173,7 +173,7 @@ export default function ActorRunsPage() {
         const sc = STATUS_CONF[r.status] || STATUS_CONF.pending;
         return <>
           <StatusChip label={sc.label} bg={sc.bg} color={sc.fg} />
-          {r.statusMessage && <div className="text-lg text-muted mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
+          {r.statusMessage && <div className="text-sm text-muted mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
         </>;
       },
     },
@@ -183,7 +183,7 @@ export default function ActorRunsPage() {
       key: 'itemsCount',
       align: 'right' as const,
       sorter: (a: Run, b: Run) => (a.itemsCount || 0) - (b.itemsCount || 0),
-      render: (v: number) => <span className="font-medium text-[#1f2123]">{v ?? 0}</span>,
+      render: (v: number) => <span className="font-medium text-body">{v ?? 0}</span>,
     },
     {
       title: '用量',
@@ -199,12 +199,12 @@ export default function ActorRunsPage() {
       dataIndex: 'startedAt',
       key: 'startedAt',
       sorter: (a: Run, b: Run) => new Date(a.startedAt || 0).getTime() - new Date(b.startedAt || 0).getTime(),
-      render: (v: string) => <span className="text-muted text-lg">{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-muted text-sm">{fmtDate(v)}</span>,
     },
     {
       title: '结束时间',
       key: 'finishedAt',
-      render: (_: unknown, r: Run) => <span className="text-muted text-lg">{fmtDate(r.finishedAt)}</span>,
+      render: (_: unknown, r: Run) => <span className="text-muted text-sm">{fmtDate(r.finishedAt)}</span>,
     },
     {
       title: '耗时',

@@ -1,11 +1,11 @@
 'use client';
 
 import { SettingOutlined, EyeOutlined } from '@ant-design/icons';
-import { Table, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Popover, Checkbox, Button, Drawer, Descriptions, Image } from 'antd';
+import { Table, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Popover, Checkbox, Button, Drawer, Descriptions, Image, Card } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useRef, useEffect, useState } from 'react';
 
-import type { DatasetItem } from '@/types';
+import type { DatasetItem, Run } from '@/types';
 
 import { renderCell } from './cell';
 import { isImageUrl, isLinkUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
@@ -20,6 +20,7 @@ interface ViewGroup {
 }
 
 interface OutputTabProps {
+  run: Run | null
   datasetId: string
   datasetItems: DatasetItem[]
   datasetTotal: number
@@ -147,11 +148,14 @@ function ItemDetail({ item }: { item: DatasetItem }) {
 
 export function Output(props: OutputTabProps) {
   const {
-    datasetId, datasetItems, datasetTotal, dsLoading,
+    run, datasetId, datasetItems, datasetTotal, dsLoading,
     page, pageSize, setPage, setPageSize,
     viewKey, setViewKey, outFormat, setOutFormat,
     visibleFields, allFields, viewGroups, outputSchema,
   } = props;
+
+  // 运行输出对象（ActorKit.exit(output) 回传），存在时展示在数据集上方
+  const runOutput = run?.output;
 
   // 用户手动隐藏的列，在 viewKey 分组基础上进一步定制
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -314,7 +318,7 @@ export function Output(props: OutputTabProps) {
 
     if (outFormat === 'json') {
       return fill(
-        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-line bg-neutral-100 p-6 font-mono text-xl leading-relaxed">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</pre>,
+        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-line bg-bg-muted p-6 font-mono text-sm leading-relaxed">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</pre>,
       );
     }
 
@@ -354,7 +358,15 @@ export function Output(props: OutputTabProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <Flex align="center" gap="1rem" wrap="wrap" >
+      {runOutput && typeof runOutput === 'object' && Object.keys(runOutput).length > 0 && (
+        <Card size="small" title="运行输出" className="mb-3">
+          <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-normal">
+            {JSON.stringify(runOutput, null, 2)}
+          </pre>
+        </Card>
+      )}
+
+      <Flex align="center" gap="16px" wrap="wrap" >
         {viewButtons.length > 1 && (
           <Segmented
             value={viewKey}

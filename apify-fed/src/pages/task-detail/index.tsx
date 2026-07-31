@@ -38,26 +38,26 @@ export default function TaskDetailPage() {
       backTo="/apify/actors/tasks"
       description={(
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-5 text-xl text-muted">
+          <div className="mb-3 flex flex-wrap items-center gap-5 text-sm text-muted">
             {actorId && <span>执行器：{actorId}</span>}
             {task?.lastRunStatus && <span>状态：{task.lastRunStatus}</span>}
             {task?.lastRunAt && <span>上次运行：{new Date(task.lastRunAt).toLocaleString('sv-SE').replace('T', ' ')}</span>}
             {task?.isPublic && <span>公开</span>}
           </div>
-          <p className="m-0 text-xl text-muted">{task?.description || '暂无描述'}</p>
+          <p className="m-0 text-sm leading-6 text-muted">{task?.description || '暂无描述'}</p>
         </>
       )}
       actions={(
         <div className="flex gap-3">
-          <button onClick={async () => {
+          <Button type="primary" size="middle" icon={<StrokeIcon d={ICONS.play} />} onClick={async () => {
             if (!taskId) return;
             try {
               const result = await runTask({ url: `/tasks/${taskId}/run`, method: 'post', values: {} });
               const runId = result?.data as unknown as string;
               if (runId) navigate(`/apify/actors/runs/${runId}#log`);
             } catch { /* ignore */ }
-          }} className={BTN_PRIMARY}><StrokeIcon d={ICONS.play} /> 运行</button>
-          <button className={BTN_SECONDARY}>API <StrokeIcon d={ICONS.chevronDown} /></button>
+          }}>运行</Button>
+          <Button size="middle" iconPlacement="end" icon={<StrokeIcon d={ICONS.chevronDown} />}>API</Button>
         </div>
       )}
       tabs={TABS.map(t => ({ key: t.path, label: t.label, icon: t.icon }))}

@@ -31,8 +31,8 @@ const activeCls = cn(
 /** 菜单项基础类（展开态） */
 const linkBase = cn(
   'relative flex h-9 items-center gap-2.5 rounded-lg px-3',
-  'text-sm font-medium text-neutral-600! no-underline! transition-colors duration-100',
-  '[&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-neutral-100! hover:text-neutral-900!',
+  'text-sm font-medium text-body-secondary! no-underline! transition-colors duration-100',
+  '[&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-bg-muted! hover:text-body!',
   // 左指示条：选中时显示（位于菜单项左缘，侧栏 overflow-hidden 不会裁剪）
   'before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full before:bg-primary before:opacity-0 before:content-[""]',
 );
@@ -120,12 +120,12 @@ export function SideExpandItem({
       <div
         onClick={onToggle}
         title={label}
-        className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-neutral-600 transition-colors duration-100 [&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-neutral-100 hover:text-neutral-900"
+        className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-body-secondary transition-colors duration-100 [&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-bg-muted hover:text-body"
       >
         <span className={iconSlot}>{icon}</span>
         <span className="flex-1 truncate">{label}</span>
         <span
-          className="shrink-0 text-neutral-400 transition-transform duration-150"
+          className="shrink-0 text-subtle transition-transform duration-150"
           style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 20 20">
@@ -147,7 +147,7 @@ export function NavSection({
   if (collapsed) {
     return (
       <div className="my-1 flex flex-col gap-1">
-        <div className="mx-3 h-px bg-neutral-200" />
+        <div className="mx-3 h-px bg-chip" />
         {children}
       </div>
     );
@@ -155,7 +155,7 @@ export function NavSection({
   return (
     <div className="flex flex-col gap-0.5">
       {title && (
-        <div className="px-3 pb-1.5 pt-5 text-xs font-medium uppercase tracking-wider text-neutral-400 first:pt-3">
+        <div className="px-3 pb-1.5 pt-5 text-xs font-medium uppercase tracking-wider text-subtle first:pt-3">
           {title}
         </div>
       )}

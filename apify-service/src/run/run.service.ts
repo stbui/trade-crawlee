@@ -6,9 +6,10 @@
 
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { eq, and, desc, asc, sql, count } from 'drizzle-orm';
+import { eq, and, desc, asc, sql, count, like } from 'drizzle-orm';
 import { ScraperService } from '../scraper/scraper.service';
 import type { ScraperConfig } from '../scraper/scraper.dtos';
+import type { ChildProcess } from 'child_process';
 import * as jwt from 'jsonwebtoken';
 
 import {
@@ -16,6 +17,7 @@ import {
   apifyRunLogTable,
   apifyActorTable,
   apifyDatasetTable,
+  apifyDatasetItemTable,
   apifyKvStoreTable,
   apifyRequestQueueTable,
   apifyRequestQueueItemTable,
@@ -26,6 +28,7 @@ import { DatasetService } from '../datasets/datasets.service';
 import { KvStoreService } from '../kv-stores/kv-stores.service';
 import { RequestQueueService } from '../request-queues/request-queues.service';
 import { WorkspaceService } from '../workspace/workspace.service';
+import { WebhookService } from '../webhook/webhook.service';
 import { generatePackageJson } from '../workspace/package-gen';
 
 // ==================== 类型定义 ====================
@@ -109,6 +112,15 @@ export class RunService {
   private readonly MAX_CONCURRENCY = 3;
   private readonly CONCURRENCY_POLL_MS = 500;
 
+  /** 子进程注册表：runId → 子进程（abort/超时 kill 用） */
+  private readonly childProcesses = new Map<
+    string,
+    { child: ChildProcess; killTimer?: NodeJS.Timeout }
+  >();
+
+  /** 进程内采集模式的中止控制器：runId → AbortController */
+  private readonly abortControllers = new Map<string, AbortController>();
+
   constructor(
     private readonly db: DatabaseService,
     private readonly datasetService: DatasetService,
@@ -116,6 +128,7 @@ export class RunService {
     private readonly requestQueueService: RequestQueueService,
     private readonly workspaceService: WorkspaceService,
     private readonly scraperService: ScraperService,
+    private readonly webhookService: WebhookService,
   ) {}
 
   /** 获取并发执行槽位，超限时等待 */
@@ -257,30 +270,89 @@ export class RunService {
     return storage;
   }
 
+  /**
+   * 中止运行：kill 子进程（若有）+ 落库 aborted 状态 + 同步 actor 状态
+   *
+   * 幂等：非 running/pending 状态直接跳过，避免重复处理。
+   * finishRun 的 "aborted 优先" 保护依赖这里先落库 aborted，
+   * 这样晚到的子进程退出回调不会把状态覆盖回 succeeded/failed/timeout。
+   */
+  private async markAborted(
+    runId: string,
+    reason: string,
+    userFilter?: UserFilter,
+  ): Promise<void> {
+    const drizzle = await this.db.getDb();
+    const run = await this.getRunById(runId, userFilter);
+    if (!run || (run.status !== 'running' && run.status !== 'pending')) return;
+
+    // 1. 终止子进程（脚本型 Actor）或进程内采集（scraper 型 Actor）
+    this.killRunProcess(runId);
+    this.abortControllers.get(runId)?.abort();
+
+    // 2. 落库 aborted 状态
+    const ts = now();
+    await drizzle
+      .update(apifyRunTable)
+      .set({ status: 'aborted', finished_at: ts, error: reason })
+      .where(eq(apifyRunTable.id, runId))
+      .execute();
+
+    // 3. 同步 actor 状态（finishRun 的 aborted 优先保护依赖它不被覆盖）
+    const rows = await drizzle
+      .select({ actorId: apifyRunTable.actor_id })
+      .from(apifyRunTable)
+      .where(eq(apifyRunTable.id, runId))
+      .limit(1)
+      .execute();
+    if (rows[0]?.actorId) {
+      await drizzle
+        .update(apifyActorTable)
+        .set({ last_run_status: 'aborted', updated_at: ts })
+        .where(eq(apifyActorTable.id, rows[0].actorId))
+        .execute();
+    }
+
+    // 4. 推送状态 + 日志
+    try {
+      logBusInstance.publishStatus(runId, 'aborted', { error: reason });
+      await this.appendRunLogInternal(runId, 'warn', `执行已被中止（${reason}）`);
+    } catch {
+      this.logger.warn(`LogBus 推送中止状态失败: runId=${runId}`);
+    }
+  }
+
+  /**
+   * 终止子进程（含进程组，可连孙进程一起杀）
+   *
+   * 子进程以 detached 方式 spawn，成为独立进程组组长；
+   * SIGTERM 后给 3s 宽限，仍未退出则 SIGKILL 强杀。
+   */
+  private killRunProcess(runId: string): boolean {
+    const entry = this.childProcesses.get(runId);
+    if (!entry || entry.child.pid === undefined) return false;
+    const pid = entry.child.pid;
+    try {
+      process.kill(-pid, 'SIGTERM');
+    } catch {
+      entry.child.kill('SIGTERM'); // 兜底：单进程
+    }
+    entry.killTimer = setTimeout(() => {
+      try {
+        process.kill(-pid, 'SIGKILL');
+      } catch {
+        // ESRCH：进程已退出，忽略
+      }
+    }, 3000);
+    return true;
+  }
+
   async abortRun(
     id: string,
     userFilter?: UserFilter,
   ): Promise<RunResult | null> {
-    const drizzle = await this.db.getDb();
-    const run = await this.getRunById(id, userFilter);
-    if (!run || (run.status !== 'running' && run.status !== 'pending'))
-      return run;
-    const ts = now();
-    await drizzle
-      .update(apifyRunTable)
-      .set({
-        status: 'aborted',
-        finished_at: ts,
-        error: 'Aborted by user',
-      })
-      .where(eq(apifyRunTable.id, id))
-      .execute();
-    try {
-      logBusInstance.publishStatus(id, 'aborted', { error: 'Aborted by user' });
-    } catch {
-      this.logger.warn(`LogBus 推送中止状态失败: runId=${id}`);
-    }
-    return this.getRunById(id);
+    await this.markAborted(id, 'Aborted by user', userFilter);
+    return this.getRunById(id, userFilter);
   }
 
   async deleteRun(id: string, userFilter?: UserFilter): Promise<boolean> {
@@ -290,12 +362,80 @@ export class RunService {
       if (!run) return false;
     }
 
-    // 级联删除关联的运行日志
+    // 取该运行的存储关联（per-run 模型下这些存储只属于本次运行）
+    const rows = await drizzle
+      .select({
+        datasetId: apifyRunTable.dataset_id,
+        kvStoreId: apifyRunTable.kv_store_id,
+        requestQueueId: apifyRunTable.request_queue_id,
+      })
+      .from(apifyRunTable)
+      .where(eq(apifyRunTable.id, id))
+      .limit(1)
+      .execute();
+    const r = rows[0];
+
+    // 1. 级联删除关联的运行日志
     await drizzle
       .delete(apifyRunLogTable)
       .where(eq(apifyRunLogTable.run_id, id))
       .execute();
 
+    // 2. 级联删除该运行的数据集（先校验归属，防误删存量共享数据集）
+    if (r?.datasetId) {
+      const dsRows = await drizzle
+        .select({ runId: apifyDatasetTable.run_id })
+        .from(apifyDatasetTable)
+        .where(eq(apifyDatasetTable.id, r.datasetId))
+        .limit(1)
+        .execute();
+      if (dsRows[0]?.runId === id) {
+        await drizzle
+          .delete(apifyDatasetItemTable)
+          .where(eq(apifyDatasetItemTable.dataset_id, r.datasetId))
+          .execute();
+        await drizzle
+          .delete(apifyDatasetTable)
+          .where(eq(apifyDatasetTable.id, r.datasetId))
+          .execute();
+      }
+    }
+
+    // 3. 级联删除该运行的 KV store（kv_run_<runId>）
+    if (r?.kvStoreId) {
+      await drizzle
+        .delete(apifyKvStoreTable)
+        .where(eq(apifyKvStoreTable.id, r.kvStoreId))
+        .execute();
+    }
+    // 防御性清理历史遗留的 checkpoint store（run_state_<runId>，当前无写入方）
+    await drizzle
+      .delete(apifyKvStoreTable)
+      .where(eq(apifyKvStoreTable.id, `run_state_${id}`))
+      .execute();
+
+    // 4. 级联删除该运行的请求队列（默认队列 + SDK 命名队列 queue_run_<runId>_*）
+    if (r?.requestQueueId) {
+      await drizzle
+        .delete(apifyRequestQueueItemTable)
+        .where(eq(apifyRequestQueueItemTable.queue_id, r.requestQueueId))
+        .execute();
+      await drizzle
+        .delete(apifyRequestQueueTable)
+        .where(eq(apifyRequestQueueTable.id, r.requestQueueId))
+        .execute();
+    }
+    const queuePrefix = `queue_run_${id}_%`;
+    await drizzle
+      .delete(apifyRequestQueueItemTable)
+      .where(like(apifyRequestQueueItemTable.queue_id, queuePrefix))
+      .execute();
+    await drizzle
+      .delete(apifyRequestQueueTable)
+      .where(like(apifyRequestQueueTable.id, queuePrefix))
+      .execute();
+
+    // 5. 删除运行记录
     await drizzle
       .delete(apifyRunTable)
       .where(eq(apifyRunTable.id, id))
@@ -400,24 +540,26 @@ export class RunService {
   // ==================== 执行 ====================
 
   async stopActor(runId: string): Promise<any> {
+    await this.markAborted(runId, '手动中止');
+    return { id: runId, status: 'aborted' };
+  }
+
+  /** 写入运行输出（ActorKit.exit(output) 回传） */
+  async setRunOutput(runId: string, output: unknown): Promise<boolean> {
     const drizzle = await this.db.getDb();
-    const ts = now();
+    const rows = await drizzle
+      .select({ id: apifyRunTable.id })
+      .from(apifyRunTable)
+      .where(eq(apifyRunTable.id, runId))
+      .limit(1)
+      .execute();
+    if (!rows[0]) return false;
     await drizzle
       .update(apifyRunTable)
-      .set({
-        status: 'aborted',
-        finished_at: ts,
-        error: '手动中止',
-      })
+      .set({ output: JSON.stringify(output ?? {}) })
       .where(eq(apifyRunTable.id, runId))
       .execute();
-    try {
-      logBusInstance.publishStatus(runId, 'aborted', { error: '手动中止' });
-      await this.appendRunLogInternal(runId, 'warn', '执行已被手动中止');
-    } catch {
-      this.logger.warn(`LogBus 推送中止状态失败: runId=${runId}`);
-    }
-    return { id: runId, status: 'aborted' };
+    return true;
   }
 
   async executeActor(
@@ -455,94 +597,45 @@ export class RunService {
       .execute();
     const runNumber = (maxRunRow[0]?.max ?? 0) + 1;
 
-    // 1. 确定 Dataset
-    let datasetId = actorJson.defaultDatasetId;
-    if (datasetId) {
-      const existing = await drizzle
-        .select()
-        .from(apifyDatasetTable)
-        .where(eq(apifyDatasetTable.id, datasetId))
-        .execute();
-      if (!existing[0] || existing[0].cleaned) datasetId = '';
-    }
-    if (!datasetId) {
-      datasetId = uid();
-      await drizzle
-        .insert(apifyDatasetTable)
-        .values({
-          id: datasetId,
-          name: `results-${actorJson.name || id}`,
-          actor_id: actorId,
-          run_id: id,
-          item_count: 0,
-          cleaned: 0,
-          created_at: ts,
-        })
-        .execute();
-      await drizzle
-        .update(apifyActorTable)
-        .set({
-          default_dataset_id: datasetId,
-          updated_at: ts,
-        })
-        .where(eq(apifyActorTable.id, actorId))
-        .execute();
-    }
+    // 1. 创建本次运行的独立 Dataset（每次运行一个数据集，互不串数据）
+    const datasetId = uid();
+    await drizzle
+      .insert(apifyDatasetTable)
+      .values({
+        id: datasetId,
+        name: `results-${id}`,
+        actor_id: actorId,
+        run_id: id,
+        item_count: 0,
+        cleaned: 0,
+        created_at: ts,
+      })
+      .execute();
 
-    // 2. 确定 KV Store
-    let kvStoreId = actorJson.defaultKvStoreId;
-    if (!kvStoreId) {
-      kvStoreId = uid();
-      await drizzle
-        .insert(apifyKvStoreTable)
-        .values({
-          id: kvStoreId,
-          name: `kv-${actorJson.name || id}`,
-          actor_id: actorId,
-          key: '_meta',
-          value: '{}',
-          content_type: 'json',
-          created_at: ts,
-          updated_at: ts,
-        })
-        .execute();
-      await drizzle
-        .update(apifyActorTable)
-        .set({
-          default_kv_store_id: kvStoreId,
-          updated_at: ts,
-        })
-        .where(eq(apifyActorTable.id, actorId))
-        .execute();
-    }
+    // 2. 创建本次运行的独立 KV Store（kv_run_<runId>）
+    const kvStoreId = `kv_run_${id}`;
+    await drizzle
+      .insert(apifyKvStoreTable)
+      .values({
+        id: kvStoreId,
+        name: 'default',
+        actor_id: actorId,
+        key: '_meta',
+        value: '{}',
+        content_type: 'json',
+        created_at: ts,
+        updated_at: ts,
+      })
+      .execute();
 
-    // 3. 确定 Request Queue
-    let requestQueueId = actorJson.defaultRequestQueueId;
-    if (!requestQueueId) {
-      requestQueueId = uid();
-      await drizzle
-        .insert(apifyRequestQueueTable)
-        .values({
-          id: requestQueueId,
-          name: `queue-${actorJson.name || id}`,
-          actor_id: actorId,
-          run_id: id,
-          total_request_count: 0,
-          handled_request_count: 0,
-          pending_request_count: 0,
-          created_at: ts,
-          updated_at: ts,
-        })
-        .execute();
-      await drizzle
-        .update(apifyActorTable)
-        .set({
-          default_request_queue_id: requestQueueId,
-          updated_at: ts,
-        })
-        .where(eq(apifyActorTable.id, actorId))
-        .execute();
-    }
+    // 3. 创建本次运行的独立 Request Queue（queue_run_<runId>）
+    const requestQueueId = `queue_run_${id}`;
+    await this.requestQueueService.createQueue({
+      name: 'default',
+      queueId: requestQueueId,
+      actorId,
+      runId: id,
+    });
 
     // 4. 创建运行记录
     await drizzle
@@ -711,9 +804,8 @@ export class RunService {
       ACTOR_INPUT: JSON.stringify(input),
       ACTOR_RUN_ID: runId,
       ACTOR_DATASET_ID: datasetId,
-      ACTOR_DEFAULT_KV_STORE_ID: kvStoreId || actor.defaultKvStoreId || '',
-      ACTOR_DEFAULT_REQUEST_QUEUE_ID:
-        requestQueueId || actor.defaultRequestQueueId || '',
+      ACTOR_DEFAULT_KV_STORE_ID: kvStoreId || '',
+      ACTOR_DEFAULT_REQUEST_QUEUE_ID: requestQueueId || '',
       PATH: process.env.PATH || '',
       HOME: process.env.HOME || '',
       USER: process.env.USER || '',
@@ -721,11 +813,14 @@ export class RunService {
       NODE_PATH: path.join(root, 'node_modules'),
     };
 
+    // detached 使子进程成为独立进程组组长，abort/超时可用负 pid 连孙进程一起杀
     const child = spawn('node', [mainJs], {
       cwd: root,
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
+      detached: true,
     });
+    this.childProcesses.set(runId, { child });
 
     let stdoutBuffer = '';
     let stderrBuffer = '';
@@ -740,6 +835,10 @@ export class RunService {
     ) => {
       if (finished) return;
       finished = true;
+      // 清理子进程注册表（exit/error 回调都走这里，不会漏清）
+      const entry = this.childProcesses.get(runId);
+      if (entry?.killTimer) clearTimeout(entry.killTimer);
+      this.childProcesses.delete(runId);
       clearTimeout(finishDelay);
       this.releaseConcurrencySlot(actor.id);
       if (stdoutBuffer.trim()) {
@@ -762,7 +861,7 @@ export class RunService {
     };
 
     const finishDelay = setTimeout(() => {
-      child.kill('SIGTERM');
+      this.killRunProcess(runId);
       this.appendRunLogInternal(runId, 'warn', '运行超时，已终止').catch(
         () => {},
       );
@@ -873,14 +972,52 @@ export class RunService {
   ): Promise<void> {
     const drizzle = await this.db.getDb();
     const ts = now();
+
+    // 先查 run 行（actor_id / dataset_id / status），再做更新——保证更新失败也不影响 actor 状态回写
+    const runRows = await drizzle
+      .select({
+        actorId: apifyRunTable.actor_id,
+        datasetId: apifyRunTable.dataset_id,
+        status: apifyRunTable.status,
+      })
+      .from(apifyRunTable)
+      .where(eq(apifyRunTable.id, runId))
+      .limit(1)
+      .execute();
+    const runRow = runRows[0];
+
+    // aborted 优先：用户已中止的运行不允许被晚到的退出回调覆盖为 succeeded/failed/timeout。
+    // abortRun/stopActor 先落库 'aborted'，这里发现后只补统计字段，状态保持 aborted。
+    let effectiveStatus = status;
+    let effectiveError = error;
+    const preserveAborted =
+      runRow?.status === 'aborted' && status !== 'aborted';
+    if (preserveAborted) {
+      effectiveStatus = 'aborted';
+      effectiveError = undefined;
+    }
+
+    // 校准 items_count：以该运行数据集的真实条目数为准（消除各写路径计数漂移）
+    const calibrated = runRow?.datasetId
+      ? (await drizzle
+          .select({ c: count() })
+          .from(apifyDatasetItemTable)
+          .where(eq(apifyDatasetItemTable.dataset_id, runRow.datasetId))
+          .execute())[0]?.c ?? 0
+      : undefined;
+
     const updateData: Record<string, unknown> = {
-      status,
-      finished_at: ts,
       updated_at: ts,
       duration_ms: durationMs || 0,
       run_time_secs: Math.round((durationMs || 0) / 1000),
-      error: error || '',
     };
+    if (!preserveAborted) {
+      // aborted 状态由 markAborted 写入（含 finished_at/error），此处不覆盖
+      updateData.status = effectiveStatus;
+      updateData.finished_at = ts;
+      updateData.error = effectiveError || '';
+    }
+    if (calibrated !== undefined) updateData.items_count = calibrated;
     if (datasetId) updateData.dataset_id = datasetId;
     await drizzle
       .update(apifyRunTable)
@@ -888,34 +1025,43 @@ export class RunService {
       .where(eq(apifyRunTable.id, runId))
       .execute();
 
-    const runRows = await drizzle
-      .select({ actorId: apifyRunTable.actor_id })
-      .from(apifyRunTable)
-      .where(eq(apifyRunTable.id, runId))
-      .limit(1)
-      .execute();
-    if (runRows[0]) {
+    if (runRow && !preserveAborted) {
       await drizzle
         .update(apifyActorTable)
         .set({
           last_run_at: ts,
-          last_run_status: status,
+          last_run_status: effectiveStatus,
           updated_at: ts,
         })
-        .where(eq(apifyActorTable.id, runRows[0].actorId))
+        .where(eq(apifyActorTable.id, runRow.actorId))
         .execute();
     }
 
-    await this.appendRunLogInternal(
-      runId,
-      'info',
-      `运行${status === 'succeeded' ? '成功' : status === 'failed' ? '失败' : status}`,
-    );
-    logBusInstance.publishStatus(runId, status, {
+    const statusLabel =
+      effectiveStatus === 'succeeded' ? '成功'
+      : effectiveStatus === 'failed' ? '失败'
+      : effectiveStatus === 'timeout' ? '超时'
+      : effectiveStatus === 'aborted' ? '已中止'
+      : effectiveStatus;
+    await this.appendRunLogInternal(runId, 'info', `运行${statusLabel}`);
+    logBusInstance.publishStatus(runId, effectiveStatus, {
       runId,
       finishedAt: ts,
-      error,
+      error: effectiveError,
     });
+
+    // 触发 webhook 投递（fire-and-forget，不阻塞 run 收尾）
+    if (runRow?.actorId) {
+      void this.webhookService
+        .deliverRunFinished({
+          runId,
+          actorId: runRow.actorId,
+          status: effectiveStatus,
+          error: effectiveError,
+          finishedAt: ts,
+        })
+        .catch(() => {});
+    }
   }
 
   // ==================== 通用采集引擎执行 ====================
@@ -934,6 +1080,20 @@ export class RunService {
   ): Promise<void> {
     this.logger.log(`通用采集执行: actorId=${actor.id}, runId=${runId}`);
 
+    // 中止控制器：markAborted 触发 abort，超时定时器兜底
+    const controller = new AbortController();
+    this.abortControllers.set(runId, controller);
+    const timeoutSec = actor.runConfig?.timeoutSec ?? 300;
+    const timeoutTimer =
+      timeoutSec > 0
+        ? setTimeout(() => {
+            this.appendRunLogInternal(runId, 'warn', '运行超时，已终止采集').catch(
+              () => {},
+            );
+            controller.abort();
+          }, timeoutSec * 1000)
+        : undefined;
+
     try {
       // 从 httpTemplate 或 input 构建采集配置
       const template = actor.httpTemplate || {};
@@ -951,6 +1111,9 @@ export class RunService {
         maxItems: scraperConfig.advanced.maxItems,
       });
 
+      // 截图序列号（browser 模式产出）
+      let screenshotCount = 0;
+
       // 执行采集
       const result = await this.scraperService.execute(scraperConfig, {
         onLog: async (level, message, detail) => {
@@ -959,11 +1122,33 @@ export class RunService {
         onData: async (item) => {
           await this.datasetService.appendDatasetItem(datasetId, item, runId);
         },
+        abortSignal: controller.signal,
+        onScreenshot: async (buffer: Buffer) => {
+          screenshotCount++;
+          const key = `screenshot_${screenshotCount}`;
+          await this.kvStoreService.setKvEntry({
+            storeId: `kv_run_${runId}`,
+            storeName: 'default',
+            key,
+            value: buffer.toString('base64'),
+            contentType: 'image/png',
+          });
+          await this.appendRunLogInternal(
+            runId,
+            'info',
+            `📸 截图已保存: kv_run_${runId}/${key}`,
+          );
+        },
       });
 
       // 更新运行结果
       const elapsedMs = Date.now() - new Date(startedAt).getTime();
-      const status = result.success ? 'succeeded' : 'failed';
+      // 超时中止 → timeout；用户中止时 DB 已置 aborted，finishRun 的 aborted 优先保护会保留 aborted
+      const status = controller.signal.aborted
+        ? 'timeout'
+        : result.success
+          ? 'succeeded'
+          : 'failed';
       const error = result.errors.length > 0 ? result.errors.join('; ') : undefined;
 
       await this.finishRun(
@@ -981,13 +1166,18 @@ export class RunService {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       this.logger.error(`通用采集执行失败: ${errMsg}`);
+      // 超时中止 → timeout；用户中止时 DB 已置 aborted，finishRun 的 aborted 优先保护会保留 aborted
+      const status = controller.signal.aborted ? 'timeout' : 'failed';
       await this.finishRun(
         runId,
-        'failed',
+        status,
         errMsg,
         Date.now() - new Date(startedAt).getTime(),
         datasetId,
       );
+    } finally {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      this.abortControllers.delete(runId);
     }
   }
 
@@ -1165,7 +1355,7 @@ export class RunService {
     todayStart.setHours(0, 0, 0, 0);
     const todayStr = todayStart.toISOString();
 
-    const [actorCounts, runStats, datasetStats, kvCount, queueStats] = await Promise.all([
+    const [actorCounts, runStats, datasetStats, itemTotal, kvCount, queueStats] = await Promise.all([
       drizzle.select({
         total: count(),
         active: sql<number>`SUM(CASE WHEN status='active' THEN 1 ELSE 0 END)`,
@@ -1182,18 +1372,18 @@ export class RunService {
       }).from(apifyRunTable).execute(),
       drizzle.select({
         total: count(),
-        totalItems: sql<number>`COALESCE(SUM(item_count), 0)`,
       }).from(apifyDatasetTable).where(eq(apifyDatasetTable.cleaned, 0)).execute(),
+      drizzle.select({ c: count() }).from(apifyDatasetItemTable).execute(),
       drizzle.select({ count: sql<number>`COUNT(DISTINCT id)` }).from(apifyKvStoreTable).execute(),
       drizzle.select({
         total: sql<number>`COUNT(DISTINCT id)`,
-        pending: sql<number>`SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END)`,
+        pending: sql<number>`COALESCE(SUM(pending_request_count), 0)`,
       }).from(apifyRequestQueueTable).execute(),
     ]);
 
     const a = actorCounts[0] || { total: 0, active: 0, paused: 0 };
     const r = runStats[0] || { total: 0, todayCount: 0, succeeded: 0, failed: 0, running: 0, completedCount: 0, totalDuration: 0 };
-    const d = datasetStats[0] || { total: 0, totalItems: 0 };
+    const d = datasetStats[0] || { total: 0 };
     const kv = kvCount[0] || { count: 0 };
     const q = queueStats[0] || { total: 0, pending: 0 };
 
@@ -1205,7 +1395,8 @@ export class RunService {
       totalRuns: Number(r.total), todayRuns: Number(r.todayCount),
       succeededRuns: Number(r.succeeded), failedRuns: Number(r.failed), runningRuns: Number(r.running),
       successRate, avgDurationMs,
-      totalDatasets: Number(d.total), totalDatasetItems: Number(d.totalItems),
+      totalDatasets: Number(d.total),
+      totalDatasetItems: Number(itemTotal[0]?.c ?? 0),
       totalKvStores: Number(kv.count), totalRequestQueues: Number(q.total), pendingRequests: Number(q.pending),
       totalProxies: 0, activeProxies: 0, totalSchedules: 0, activeSchedules: 0, totalWebhooks: 0, schedulerRunning: false,
     };
@@ -1237,7 +1428,7 @@ export class RunService {
   private mapRun(r: typeof apifyRunTable.$inferSelect, actorInfo?: { name?: string; icon?: string }): RunResult {
     const status = r.status;
     const statusMsg = r.status_message || r.error ||
-      (status === 'succeeded' ? '已完成' : status === 'failed' ? '运行失败' : status === 'running' ? '执行中…' : status === 'pending' ? '等待开始…' : undefined);
+      (status === 'succeeded' ? '已完成' : status === 'failed' ? '运行失败' : status === 'running' ? '执行中…' : status === 'pending' ? '等待开始…' : status === 'timeout' ? '运行超时' : status === 'aborted' ? '已中止' : undefined);
     return {
       id: r.id, actorId: r.actor_id, runNumber: r.run_number ?? 0,
       actorName: actorInfo?.name, actorIcon: actorInfo?.icon,

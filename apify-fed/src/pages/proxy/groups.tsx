@@ -37,7 +37,7 @@ export default function ProxyGroupsPage() {
   }
 
   return (
-    <div className="pt-6">
+    <div>
       <Table<Proxy>
         columns={columns}
         dataSource={proxies}
