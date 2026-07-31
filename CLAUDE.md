@@ -2,58 +2,61 @@
 
 ## 项目概述
 
-自托管 Apify Console 替代方案，提供 Actor（执行器）管理、采集任务调度、数据存储、Webhook 通知等完整能力。前端基于 React + Ant Design + Refine，后端基于 NestJS + Drizzle ORM + SQLite/Turso。
+自托管 Apify Console 替代方案，提供 Actor（执行器）管理、采集任务调度、数据存储、Webhook 通知等完整能力。前端基于 React + Ant Design + Tailwind + Refine，后端基于 NestJS + Drizzle ORM + SQLite/Turso。
 
 ## 规则
 
 - **禁止加载 `node_modules` 目录** — 读取或搜索任何文件时跳过 `node_modules`，使用项目的 `ignorePatterns` 配置。
+- **AI 代理协作规范** — 缓存策略、架构规则、编码规范详见根目录 `AGENTS.md`。
 
 ## 项目结构
 
 ```
 trade-crawlee/
+├── AGENTS.md                 # AI 代理工作指南（缓存策略/架构规则/编码规范）
+├── start.sh                  # 一键启动脚本（前后端同时启动）
+│
 ├── apify-fed/               # 前端 — React SPA
 │   └── src/
-│       ├── App.tsx                    # 根组件（路由/主题/Auth）
+│       ├── App.tsx                    # 根组件（AuthProvider + ThemeProvider + ConfigProvider + 路由）
 │       ├── main.tsx                   # 入口
-│       ├── globals.css                # 全局样式
+│       ├── globals.css                # 全局样式（Tailwind + 暗色变量）
 │       ├── env.d.ts                   # 环境类型声明
 │       ├── auth/                      # JWT 认证（/api/auth/*）
 │       │   └── client.tsx             # AuthProvider + useAuth hook
 │       ├── components/                # 共享 UI 组件
-│       │   ├── AiChatPanel/           # AI 聊天面板
+│       │   ├── PageHeader/            # 页面标题 + 操作按钮容器
+│       │   ├── Page/                  # 页面骨架容器（含 Tab 页签）
+│       │   ├── StatCard/              # 统计卡片
+│       │   ├── CardSection/           # 卡片区块
+│       │   ├── ContentContainer/      # 内容容器
+│       │   ├── EmptyState/            # 空状态
+│       │   ├── Skeleton/              # 骨架屏（表格/卡片/统计/详情/列表）
+│       │   ├── StatusBadge/           # 状态图标徽章（running/success/failed/pending）
+│       │   ├── StatusChip/            # 状态标签
 │       │   ├── BulkActionBar/         # 批量操作栏
-│       │   ├── CardlessTabs/          # 无卡片标签页
-│       │   ├── CreateActorForm/       # 创建 Actor 表单
-│       │   ├── FilterBar/             # 筛选栏
-│       │   ├── KVEditor/              # KV 编辑器
-│       │   ├── PageHeader/            # 页面头部
-│       │   ├── Pagination/            # 分页
-│       │   ├── RowActions/            # 行操作
-│       │   ├── SideNav/               # 侧栏导航组件
-│       │   ├── StatusBadge/           # 状态徽章
-│       │   ├── Table/                 # 表格封装
-│       │   ├── hooks/                 # 公共 hooks
-│       │   ├── lib/                   # 工具库
-│       │   ├── page-layout/           # 页面布局
+│       │   ├── RowActions/            # 行操作菜单
+│       │   ├── SideNav/               # 侧栏导航（Item/SubItem/ExpandItem/NavSection）
+│       │   ├── AiChatPanel/           # AI 聊天面板
 │       │   ├── page-loader/           # 加载指示器
+│       │   ├── lib/                   # 工具库（cn.ts 类名合并 / styles.ts 样式）
 │       │   ├── icons.tsx              # SVG 图标集
-│       │   ├── theme.ts               # 组件级主题常数
-│       │   └── index.ts               # 组件统一导出（THEME/StrokeIcon/ICONS）
+│       │   ├── theme.ts               # 设计系统 Token（亮/暗双套颜色、常量）
+│       │   ├── theme-provider.tsx     # ThemeProvider + useAppTheme/useAppThemeColors
+│       │   └── index.ts               # 组件统一 barrel 导出
 │       ├── layouts/                   # 布局组件
-│       │   ├── apify-layout.tsx       # Apify 控制台主布局（侧栏 + 主体）
-│       │   └── styled.tsx             # 布局样式
+│       │   └── apify-layout.tsx       # Apify 控制台主布局（侧栏 + 主体）
 │       ├── pages/                     # 页面组件
 │       │   ├── actor-detail/          # Actor 详情（路由容器）
 │       │   ├── actor-dev/             # 开发模式执行器
 │       │   ├── actor-list/            # Actors 列表
 │       │   ├── actors/                # Actor 详情子页
-│       │   │   ├── source/            #   源码
+│       │   │   ├── source/            #   源码（Editor/Toolbar）
 │       │   │   ├── run.tsx            #   手动运行
 │       │   │   ├── run-inline.tsx     #   内联运行
 │       │   │   ├── settings.tsx       #   设置
 │       │   │   ├── endpoints.tsx      #   端点
-│       │   │   ├── input.tsx          #   输入
+│       │   │   ├── input/             #   输入
 │       │   │   ├── information/       #   信息（readme/stats）
 │       │   │   ├── runs.tsx           #   运行记录
 │       │   │   ├── builds.tsx         #   构建
@@ -79,19 +82,17 @@ trade-crawlee/
 │       │   ├── storage/               # 存储（Dataset/KV Store/Request Queue）
 │       │   ├── store/                 # Apify Store
 │       │   ├── task-detail/           # 任务详情
-│       │   ├── tasks/                 # 任务列表
-│       │   └── components/            # 页面级共享组件
+│       │   └── tasks/                 # 任务列表
 │       ├── providers/                 # Refine Provider 适配层
 │       │   ├── index.tsx              # RefineProvider 入口
 │       │   ├── data-provider.ts       # CRUD 适配器
 │       │   ├── auth-provider.ts       # 认证适配器
 │       │   ├── router-provider.ts     # 路由适配器
 │       │   ├── notification-provider.ts # 通知适配器
+│       │   ├── message-bridge.tsx     # antd message 桥接
 │       │   └── resources.ts           # Refine 资源定义
 │       ├── routes/                    # 路由配置
 │       │   └── index.tsx              # 完整路由树（React Router v7）
-│       ├── theme/                     # 设计系统 Token
-│       │   └── index.ts               # space/color/radius/shadow/fontSize
 │       └── types/                     # TypeScript 类型定义
 │           └── index.ts               # Actor/Run/Dataset/Schedule/Webhook 等
 │
@@ -142,8 +143,6 @@ trade-crawlee/
 │   │       └── decorators/           #   自定义装饰器
 │   ├── seed/actors/                  # 预置 Actor 种子数据
 │   └── data/                         # 运行时数据（数据库/actor 工作区）
-│
-├── start.sh                  # 一键启动脚本（前后端同时启动）
 ```
 
 ## 技术栈
@@ -151,9 +150,10 @@ trade-crawlee/
 ### 前端
 - **React 19.2** + TypeScript + Vite 6
 - **Ant Design 6** + `@ant-design/icons` + `@ant-design/charts`
+- **Tailwind CSS 4** (`@tailwindcss/vite`) — 原子样式，暗色模式通过 `<html class="dark">` 变量覆盖
 - **Refine** (`@refinedev/core`) — 数据层框架
 - **React Router 7** — 路由（`createBrowserRouter` + `RouterProvider`）
-- **TanStack React Query 5** — 数据查询
+- **TanStack React Query 5** — 数据查询（Refine 内置）
 - **dayjs** — 日期处理
 - **prismjs** + **react-simple-code-editor** — 代码编辑器
 - **react-js-cron** — Cron 表达式编辑器
@@ -206,14 +206,16 @@ cd apify-service && npm run db:studio
 1. **源码文件系统化**: Actor 源码存储在 `data/actors/<id>/` 文件系统，数据库只存元数据（`workspace.service.ts`）
 2. **配置驱动采集**: 四种采集模式（http/html/browser/list-detail）完全由 JSON 配置驱动，无需自定义代码
 3. **Refine 适配**: 通过 `providers/data-provider.ts` 将 REST API 适配为 Refine DataProvider，通过 `providers/RefineProvider` 注入 Context，但保留 React Router v7 手写路由
-4. **设计系统 Token**: `theme/index.ts` 定义统一 space/color/radius/shadow/fontSize 常量，全站复用
+4. **设计系统 Token**: `components/theme.ts` 定义亮/暗双套颜色与常量（`getTheme(isDark)` 读取），全站复用
 5. **XPath/CSS 双引擎**: `scraper.service.ts` 内置轻量级 XPath 解析器 + 正则 CSS 选择器，无需依赖 puppeteer/cheerio
-6. **React Router v7 路由**: 在 `routes/index.tsx` 中定义完整路由树，所有页面组件使用 `React.lazy` 懒加载
+6. **React Router v7 路由**: `routes/index.tsx` 定义完整路由树，App.tsx 中 `createBrowserRouter` 组装，所有页面组件使用 `React.lazy` 懒加载
 7. **独立 Auth 模块**: 认证在独立的 `auth/` 模块，通过 `/api/auth/*` 路径与业务 API 分离，前端通过 `auth/client.tsx` 的 `AuthProvider` 统一管理状态
+8. **亮/暗主题双轨联动**: `ThemeProvider`（`components/theme-provider.tsx`）切换 `<html class="dark">`（Tailwind 变量侧）+ antd `ConfigProvider` algorithm（antd 侧），localStorage 持久化
+9. **Tailwind + antd 混用**: `globals.css` 引入 Tailwind，antd 组件级 token 在 App.tsx 的 `getComponentTokens` 中按亮/暗定义
 
 ## 数据库表 (18 张)
 
-- `apify_user` — 用户（新增）
+- `apify_user` — 用户
 - `apify_actor` — 执行器
 - `apify_run` — 运行记录
 - `apify_run_log` — 运行日志
@@ -246,6 +248,7 @@ cd apify-service && npm run db:studio
   ├── endpoints             → 端点
   ├── input                 → 输入
   ├── information           → 信息
+  │   └── information/latest/readme → README 渲染
   ├── runs                  → 运行记录
   ├── runs/:runId           → 运行详情
   ├── builds                → 构建
@@ -285,7 +288,7 @@ cd apify-service && npm run db:studio
 /apify/storage/queues/:id   → 请求队列详情
 
 /apify/billing              → 计费
-/apify/settings             → 设置
+/apify/settings/:tab?       → 设置
 ```
 
 ## 前端 App 架构
@@ -295,14 +298,17 @@ main.tsx
   └─ App.tsx
        ├─ AuthProvider (auth/client.tsx)
        │   └─ /api/auth/me → user state
-       ├─ ConfigProvider (Ant Design theme)
-       └─ RouterProvider (React Router v7)
-            ├─ /login  → LoginPage
-            ├─ /register → RegisterPage
-            └─ /apify → ApifyLayout
-                 ├─ RefineProvider (providers/index.tsx)
-                 ├─ Sidebar (导航)
-                 └─ <Outlet /> → 页面（React.lazy）
+       ├─ ThemeProvider (components/theme-provider.tsx)
+       │   └─ 亮/暗主题切换 + localStorage 持久化
+       └─ ThemeConfig
+            ├─ ConfigProvider (antd theme: algorithm + token + 组件级 token)
+            ├─ App (antd 上下文) + MessageBridge (message 桥接)
+            └─ RouterProvider (React Router v7)
+                 ├─ /login → LoginPage（懒加载）
+                 ├─ /register → RegisterPage（懒加载）
+                 └─ /apify → apifyRouter (routes/index.tsx)
+                      ├─ RefineProvider (providers/index.tsx)
+                      └─ ApifyLayout (侧栏 + <Outlet />)
 ```
 
 ## 开发约定
@@ -310,29 +316,31 @@ main.tsx
 - **文件命名**: React 组件用 `.tsx`，纯逻辑用 `.ts`
 - **路径别名**: `@/` → `apify-fed/src/`（Vite resolve alias）
 - **组件规范**: 遵循 `.claude/rules/react.md`（目录分区/命名/TS 类型）
+- **组件导出**: 公共组件统一通过 `components/index.ts` barrel 导出（组件 + 主题常量 + 图标）
 - **API Hooks**: Refine 组件使用 `useTable`/`useList`/`useCreate`/`useDelete` 等 hooks，非 Refine 组件直接使用 `fetch`
+- **主题**: 亮/暗主题通过 `useAppTheme` 管理，组件颜色使用 `useAppThemeColors` 或 `theme.ts` 常量
 - **错误处理**: 后端统一 `AllExceptionsFilter`，前端通过 `message.error()` 展示
 - **类型定义**: 前端 `types/index.ts` 和后端 `schema.ts` 保持同步
 - **环境变量**: 后端使用 `.env` 文件（PORT, DEEPSEEK_API_KEY, TURSO_DATABASE_URL 等）
 
 ## 共享 UI 组件
 
-所有公共组件位于 `apify-fed/src/components/`，通过 `index.ts` 统一导出 `THEME`/`StrokeIcon`/`ICONS`：
+所有公共组件位于 `apify-fed/src/components/`，通过 `index.ts` barrel 统一导出：
 
 | 组件 | 说明 |
 |------|------|
-| `SideNav` | 侧栏导航（Item/SubItem/ExpandItem/NavSection） |
 | `PageHeader` | 页面标题 + 操作按钮容器 |
-| `Table` | 表格封装（含搜索/筛选/排序） |
-| `Pagination` | 分页组件 |
-| `StatusBadge` | 状态徽章（running/success/failed/pending） |
-| `FilterBar` | 筛选栏 |
-| `RowActions` | 表格行操作（编辑/删除/运行） |
+| `Page` | 页面骨架容器（含 Tab 页签） |
+| `StatCard` | 统计卡片 |
+| `CardSection` | 卡片区块 |
+| `ContentContainer` | 内容容器 |
+| `EmptyState` | 空状态 |
+| `Skeleton` | 骨架屏（TableSkeleton/CardGridSkeleton/StatCardSkeleton/DetailSkeleton/ListSkeleton） |
+| `StatusBadgeIcon` | 状态图标徽章（running/success/failed/pending） |
+| `StatusChip` | 状态标签 |
 | `BulkActionBar` | 批量操作栏 |
-| `Checkbox` | 复选框组件（styled-components） |
-| `CardlessTabs` | 无边框标签页 |
-| `KVEditor` | KV 编辑（键值对动态增删） |
-| `CreateActorForm` | 创建 Actor 引导表单 |
+| `RowActions` | 表格行操作菜单 |
+| `SideNav` | 侧栏导航（SideNavItem/SideSubItem/SideExpandItem/NavSection） |
 | `AiChatPanel` | AI 对话面板 |
-| `page-layout` | 标准页面布局容器 |
 | `page-loader` | 全屏/行级加载指示器 |
+| `theme.ts` / `theme-provider.tsx` | 主题 Token 与主题状态管理 |
