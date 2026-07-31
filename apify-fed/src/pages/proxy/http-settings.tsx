@@ -17,11 +17,11 @@ export default function ProxyHTTPSettingsPage() {
   };
 
   return (
-    <div style={{ maxWidth: 700, paddingTop: '2.4rem' }}>
+    <div className="max-w-[700px] pt-6">
 
       {/* HTTP 代理配置 */}
-      <Title level={4} style={{ marginBottom: '1.2rem' }}>HTTP 代理配置</Title>
-      <Card style={{ marginBottom: '2.4rem' }}>
+      <Title level={4} className="mb-5">HTTP 代理配置</Title>
+      <Card className="mb-6">
         <Descriptions column={1} size="middle" labelStyle={{ color: '#999' }}>
           <Descriptions.Item label="代理主机">proxy.apify.com</Descriptions.Item>
           <Descriptions.Item label="代理端口">8000</Descriptions.Item>
@@ -35,8 +35,8 @@ export default function ProxyHTTPSettingsPage() {
       </Card>
 
       {/* 代理设置 */}
-      <Title level={4} style={{ marginBottom: '1.2rem' }}>代理设置</Title>
-      <Card style={{ marginBottom: '2.4rem' }}>
+      <Title level={4} className="mb-5">代理设置</Title>
+      <Card className="mb-6">
         <Descriptions column={1} size="middle" labelStyle={{ color: '#999' }}>
           <Descriptions.Item label="Auto-rotate IP"><Switch defaultChecked /></Descriptions.Item>
           <Descriptions.Item label="会话持久化"><Switch /></Descriptions.Item>
@@ -46,14 +46,14 @@ export default function ProxyHTTPSettingsPage() {
       </Card>
 
       {/* 自定义配置 */}
-      <Title level={4} style={{ marginBottom: '1.2rem' }}>自定义配置</Title>
-      <Card style={{ marginBottom: '2.4rem' }}>
-        <div style={{ marginBottom: '1.2rem' }}>
-          <div style={{ marginBottom: '0.4rem', color: '#999' }}>代理 URL 模板</div>
+      <Title level={4} className="mb-5">自定义配置</Title>
+      <Card className="mb-6">
+        <div className="mb-5">
+          <div className="mb-1 text-[#999]">代理 URL 模板</div>
           <Input value={proxyUrl} onChange={e => setProxyUrl(e.target.value)} />
         </div>
-        <div style={{ marginBottom: '1.2rem' }}>
-          <div style={{ marginBottom: '0.4rem', color: '#999' }}>自定义 Headers (JSON)</div>
+        <div className="mb-5">
+          <div className="mb-1 text-[#999]">自定义 Headers (JSON)</div>
           <Input value={customHeaders} onChange={e => setCustomHeaders(e.target.value)} />
         </div>
         <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>

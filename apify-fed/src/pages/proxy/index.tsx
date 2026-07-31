@@ -38,7 +38,7 @@ function UsageContent() {
       {/* 日期选择 */}
       <DateRow>
         <DatePicker.RangePicker
-          style={{ height: 34 }}
+          className="h-[34px]"
           value={[
             /* 2026-07-01 */ null,
             /* 2026-07-31 */ null,
@@ -50,7 +50,7 @@ function UsageContent() {
       </DateRow>
 
       {/* 每日用量 */}
-      <Title level={4} style={{ margin: '0 0 0.4rem' }}>每日用量</Title>
+      <Title level={4} className="mb-[0.4rem]">每日用量</Title>
       <VariantRow>
         {VARIANTS.map(v => (
           <Card
@@ -66,8 +66,8 @@ function UsageContent() {
           >
             <Space direction="vertical" size={8} align="center">
               {v.icon}
-              <Text style={{ fontSize: '1.2rem', fontWeight: 500 }}>{v.label}</Text>
-              <Text strong style={{ fontSize: '2rem' }}>
+              <Text className="text-[1.2rem] font-medium">{v.label}</Text>
+              <Text strong className="text-[2rem]">
                 {proxies.length > 0 ? proxies.length : '–'}
               </Text>
             </Space>
@@ -83,45 +83,45 @@ function UsageContent() {
             variant === 'residential' ? '暂无住宅代理用量' :
               '暂无 SERP 代理用量'
         }
-        style={{ margin: '1.6rem 0' }}
+        className="my-[1.6rem]"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>
 
       {/* 已访问域名 */}
-      <Title level={4} style={{ marginTop: '2.4rem', marginBottom: '0.4rem' }}>已访问域名</Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: '1.6rem' }}>
+      <Title level={4} className="mt-[2.4rem] mb-[0.4rem]">已访问域名</Title>
+      <Text type="secondary" className="block mb-[1.6rem]">
         显示所选时间段内通过 Apify 代理访问的主机域名。
       </Text>
       <Segmented
         value={subTab}
         onChange={v => setSubTab(v as string)}
         options={VARIANTS.map(v => ({ label: v.label, value: v.key }))}
-        style={{ marginBottom: '1.2rem' }}
+        className="mb-[1.2rem]"
       />
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="暂无数据中心代理用量"
-        style={{ margin: '1.6rem 0' }}
+        className="my-[1.6rem]"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>
 
       {/* 代理分组 */}
-      <Title level={4} style={{ marginTop: '2.4rem', marginBottom: '0.4rem' }}>代理分组</Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: '1.6rem' }}>
+      <Title level={4} className="mt-[2.4rem] mb-[0.4rem]">代理分组</Title>
+      <Text type="secondary" className="block mb-[1.6rem]">
         所选时间段内使用的 Apify 代理分组列表。
       </Text>
       <Segmented
         value={subTab}
         onChange={v => setSubTab(v as string)}
         options={VARIANTS.map(v => ({ label: v.label, value: v.key }))}
-        style={{ marginBottom: '1.2rem' }}
+        className="mb-[1.2rem]"
       />
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="暂无数据中心代理用量"
-        style={{ margin: '1.6rem 0' }}
+        className="my-[1.6rem]"
       >
         <Typography.Link href="#">了解更多 Apify 代理</Typography.Link>
       </Empty>

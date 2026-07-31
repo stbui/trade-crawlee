@@ -99,12 +99,12 @@ function renderNameCell(
 ) {
   return (
     <Space>
-      <a onClick={() => onNavigate(`/apify/schedules/${record.id}`)} style={{ fontWeight: 500 }}>
+      <a onClick={() => onNavigate(`/apify/schedules/${record.id}`)} className="font-medium">
         {name || `Schedule ${record.id?.slice(0, 8)}`}
       </a>
       {record.isExclusive && (
         <Tooltip title="排他模式：前次运行未完成则跳过">
-          <Tag color="purple" style={{ fontSize: 11, lineHeight: '18px' }}>排他</Tag>
+          <Tag color="purple" className="text-[11px] leading-[18px]">排他</Tag>
         </Tooltip>
       )}
     </Space>
@@ -118,7 +118,7 @@ function renderActionsCell(record: Schedule) {
 function renderCronCell(cron: string) {
   return (
     <Tooltip title={explainCron(cron)}>
-      <Tag icon={<ClockCircleOutlined />} style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12 }}>
+      <Tag icon={<ClockCircleOutlined />} className="text-xs" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
         {cron || '手动'}
       </Tag>
     </Tooltip>
@@ -252,7 +252,7 @@ function BatchActionBar({
   if (selectedCount === 0) return null;
 
   return (
-    <Card size="small" style={{ marginBottom: 12, background: '#fafafa' }} bordered>
+    <Card size="small" className="mb-3 bg-[#fafafa]" bordered>
       <Flex justify="space-between" align="center">
         <Text>已选 {selectedCount} 项</Text>
         <Space>
@@ -420,12 +420,12 @@ export default function SchedulesPage() {
   if (loading && schedules.length === 0) return <PageLoader />;
 
   return (
-    <div style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div className="p-6 h-full flex flex-col">
       {/* 页面头部 */}
-      <Flex justify="space-between" align="flex-start" style={{ marginBottom: 16 }}>
+      <Flex justify="space-between" align="flex-start" className="mb-4">
         <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>定时任务</Typography.Title>
-          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+          <Typography.Title level={3} className="m-0">定时任务</Typography.Title>
+          <Typography.Paragraph type="secondary" className="mt-1">
             设置定期自动运行，使用 cron 表达式管理数据提取工作流。
           </Typography.Paragraph>
         </div>
@@ -435,16 +435,16 @@ export default function SchedulesPage() {
       </Flex>
 
       {/* 筛选栏 */}
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
+      <Flex justify="space-between" align="center" className="mb-3">
         <Space>
           <Input
             prefix={<SearchOutlined />}
             placeholder="搜索定时任务..." allowClear
             value={search} onChange={e => handleSearch(e.target.value)}
-            style={{ width: 280 }}
+            className="w-[280px]"
           />
         </Space>
-        <Text type="secondary" style={{ fontWeight: 500 }}>{filtered.length} 个定时任务</Text>
+        <Text type="secondary" className="font-medium">{filtered.length} 个定时任务</Text>
       </Flex>
 
       {/* 批量操作栏 */}
@@ -457,7 +457,7 @@ export default function SchedulesPage() {
 
       {/* 表格 */}
       <Card
-        style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+        className="flex-1 overflow-hidden flex flex-col"
         styles={{ body: { flex: 1, overflow: 'auto', padding: 0 } }}
       >
         <Table<Schedule>
@@ -476,7 +476,7 @@ export default function SchedulesPage() {
             onChange: (keys) => setSelectedRowKeys(keys),
           }}
           onRow={(record) => ({
-            style: { cursor: 'pointer' },
+            className: 'cursor-pointer',
             onDoubleClick: () => navigate(`/apify/schedules/${record.id}`),
           })}
           locale={{ emptyText: '暂无定时任务' }}

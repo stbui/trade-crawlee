@@ -17,19 +17,19 @@ export function LiveViewTab({ run }: LiveViewTabProps) {
   if (run?.status === 'running' && run.containerUrl) {
     return (
       <div>
-        <Flex align="center" gap="small" style={{ marginBottom: '1.2rem' }}>
-          <Title level={5} style={{ margin: 0 }}>Live view</Title>
-          <Text type="success" style={{ fontSize: '1.2rem' }}>● LIVE</Text>
+        <Flex align="center" gap="small" className="mb-5">
+          <Title level={5} className="m-0">Live view</Title>
+          <Text type="success" className="text-xs">● LIVE</Text>
         </Flex>
         <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: 'hidden', background: C.bgMuted }}>
           <iframe
             src={run.containerUrl}
             title="Actor live view"
-            style={{ width: '100%', height: '70vh', border: 0, background: '#fff' }}
+            className="w-full h-[70vh] border-0 bg-white"
             sandbox="allow-scripts allow-same-origin allow-forms"
           />
         </div>
-        <Text type="secondary" style={{ display: 'block', marginTop: '1rem', fontSize: '1.2rem' }}>
+        <Text type="secondary" className="block mt-4 text-xs">
           Container: <CodeEl>{run.containerUrl}</CodeEl>
         </Text>
       </div>
@@ -47,7 +47,7 @@ export function IntegrationsTab({ run }: IntegrationsTabProps) {
   const integrations = run.chargedEventCounts ? Object.entries(run.chargedEventCounts) : [];
   return (
     <div>
-      <Title level={5} style={{ marginBottom: '1.2rem' }}>Triggered Integrations ({integrations.length})</Title>
+      <Title level={5} className="mb-5">Triggered Integrations ({integrations.length})</Title>
       {integrations.length === 0 ? (
         <Empty description="本次运行未触发任何集成。" />
       ) : (
@@ -56,18 +56,18 @@ export function IntegrationsTab({ run }: IntegrationsTabProps) {
             const event = run.pricingInfo?.pricingPerEvent?.actorChargeEvents?.[name];
             return (
               <Flex key={name} align="center" gap="1.2rem" style={{ padding: '1.2rem', borderBottom: `1px solid ${C.bgMuted}` }}>
-                <div style={{ flex: 1 }}>
+                <div className="flex-1">
                   <Text strong>{event?.eventTitle || name}</Text>
                   {event?.eventDescription && (
-                    <Text type="secondary" style={{ display: 'block', fontSize: '1.2rem', marginTop: 2 }}>
+                    <Text type="secondary" className="block text-xs mt-0.5">
                       {event.eventDescription}
                     </Text>
                   )}
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <Text strong style={{ fontSize: '1.3rem' }}>{count} ×</Text>
+                <div className="text-right">
+                  <Text strong className="text-sm">{count} ×</Text>
                   {event?.eventPriceUsd !== undefined && (
-                    <Text type="secondary" style={{ display: 'block', fontSize: '1.2rem' }}>
+                    <Text type="secondary" className="block text-xs">
                       ${(event.eventPriceUsd * count).toFixed(3)}
                     </Text>
                   )}

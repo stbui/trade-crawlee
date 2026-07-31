@@ -100,7 +100,7 @@ export default function ActorSavedTasksPage() {
       key: 'name',
       width: 220,
       render: (v: string, r: Task) => (
-        <a onClick={() => navigate(`/apify/actors/tasks/${r.id}`)} style={{ fontWeight: 500, cursor: 'pointer' }}>
+        <a onClick={() => navigate(`/apify/actors/tasks/${r.id}`)} className="font-medium cursor-pointer">
           {v}
         </a>
       ),
@@ -192,7 +192,7 @@ export default function ActorSavedTasksPage() {
   if (loading && !list.length) return <PageLoader />;
 
   return (
-    <div style={{ padding: 16 }}>
+    <div className="p-4">
       <ToolRow>
         <PageTitle>已保存的任务</PageTitle>
         <Input
@@ -200,10 +200,10 @@ export default function ActorSavedTasksPage() {
           prefix={<SearchOutlined />}
           value={search}
           onChange={e => setSearch(e.target.value)}
-          style={{ width: 240 }}
+          className="w-[240px]"
           allowClear
         />
-        <div style={{ flex: 1 }} />
+        <div className="flex-1" />
       </ToolRow>
 
       <Table
@@ -219,7 +219,7 @@ export default function ActorSavedTasksPage() {
         }}
         onRow={(record) => ({
           onClick: () => navigate(`/apify/actors/tasks/${record.id}`),
-          style: { cursor: 'pointer' },
+          className: 'cursor-pointer',
         })}
         locale={{ emptyText: '暂无已保存的任务' }}
       />

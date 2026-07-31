@@ -52,8 +52,8 @@ function AccountTab() {
 
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>账户设置</Title>
-      <Card size="small" style={{ marginBottom: 16 }}>
+      <Title level={5} className="font-semibold mt-6">账户设置</Title>
+      <Card size="small" className="mb-4">
         <Form
           form={form}
           layout="vertical"
@@ -78,13 +78,13 @@ function AccountTab() {
         </Form>
       </Card>
 
-      <Title level={5} style={{ fontWeight: 600 }}>危险操作</Title>
+      <Title level={5} className="font-semibold">危险操作</Title>
       <Card size="small">
         <Flex justify="space-between" align="center">
           <div>
             <Text strong>删除账户</Text>
             <br />
-            <Text type="secondary" style={{ fontSize: 12 }}>永久删除账户及所有数据</Text>
+            <Text type="secondary" className="text-xs">永久删除账户及所有数据</Text>
           </div>
           <Button danger onClick={() => Modal.confirm({
             title: '确认删除',
@@ -157,28 +157,28 @@ function SecurityTab() {
 
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>安全</Title>
-      <Card size="small" style={{ marginBottom: 16 }}>
-        <Flex justify="space-between" align="center" style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
+      <Title level={5} className="font-semibold mt-6">安全</Title>
+      <Card size="small" className="mb-4">
+        <Flex justify="space-between" align="center" className="py-2 border-b border-[#f0f0f0]">
           <div>
             <Text strong>双因素认证 (2FA)</Text>
-            <br /><Text type="secondary" style={{ fontSize: 12 }}>使用 Authenticator App 增强安全</Text>
+            <br /><Text type="secondary" className="text-xs">使用 Authenticator App 增强安全</Text>
           </div>
           <Switch onChange={(c) => message.info(c ? '2FA 功能开发中' : '已关闭')} />
         </Flex>
-        <Flex justify="space-between" align="center" style={{ padding: '8px 0' }}>
+        <Flex justify="space-between" align="center" className="py-2">
           <div>
             <Text strong>活跃会话</Text>
-            <br /><Text type="secondary" style={{ fontSize: 12 }}>当前 1 个活跃会话</Text>
+            <br /><Text type="secondary" className="text-xs">当前 1 个活跃会话</Text>
           </div>
           <Button size="small" danger onClick={() => message.warning('功能开发中')}>全部退出</Button>
         </Flex>
       </Card>
 
-      <Title level={5} style={{ fontWeight: 600 }}>API 令牌</Title>
+      <Title level={5} className="font-semibold">API 令牌</Title>
       <Card size="small">
-        <div style={{ marginBottom: 16 }}>
-          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>新建 Token</Text>
+        <div className="mb-4">
+          <Text type="secondary" className="text-xs block mb-1">新建 Token</Text>
           <Flex gap={8}>
             <Input placeholder="令牌名称" value={newTokenName} onChange={e => setNewTokenName(e.target.value)} />
             <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} loading={creating}>生成</Button>
@@ -191,14 +191,14 @@ function SecurityTab() {
           <Empty description="暂无 Token" />
         ) : (
           tokens.map((t: any) => (
-            <Card key={t.id} size="small" style={{ marginBottom: 8, background: '#fafafa' }}>
+            <Card key={t.id} size="small" className="mb-2 bg-[#fafafa]">
               <Flex align="center" gap={12}>
-                <KeyOutlined style={{ fontSize: 18, color: '#999' }} />
-                <div style={{ flex: 1 }}>
-                  <Text strong style={{ fontSize: 13 }}>{t.name || 'Default Token'}</Text>
+                <KeyOutlined className="text-lg text-[#999]" />
+                <div className="flex-1">
+                  <Text strong className="text-[13px]">{t.name || 'Default Token'}</Text>
                   <br />
-                  <Tag color="green" style={{ fontSize: 10 }}>启用</Tag>
-                  <Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>ID: {t.id}</Text>
+                  <Tag color="green" className="text-[10px]">启用</Tag>
+                  <Text type="secondary" className="text-[11px] ml-2">ID: {t.id}</Text>
                 </div>
                 <TokenBox>
                   {t.token ?? 'apify_api_••••••'}
@@ -242,7 +242,7 @@ function SecurityTab() {
 function IntegrationsTab() {
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>已连接集成</Title>
+      <Title level={5} className="font-semibold mt-6">已连接集成</Title>
       <Card size="small">
         <Empty description="暂无集成配置" />
       </Card>
@@ -257,11 +257,11 @@ function OrganizationsTab() {
   const profile = (pq?.data?.data ?? {}) as any;
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>组织</Title>
-      <Card size="small" style={{ marginBottom: 16 }}>
+      <Title level={5} className="font-semibold mt-6">组织</Title>
+      <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center">
           <div>
-            <Text strong style={{ fontSize: 15 }}>个人账户</Text>
+            <Text strong className="text-[15px]">个人账户</Text>
             <br /><Text type="secondary">{profile?.username || '用户'} 的个人工作空间</Text>
           </div>
           <Tag color="blue">个人</Tag>
@@ -269,7 +269,7 @@ function OrganizationsTab() {
       </Card>
       <Card size="small">
         <Text strong>创建新组织</Text>
-        <br /><Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>组织功能开发中</Text>
+        <br /><Text type="secondary" className="text-xs block mb-2">组织功能开发中</Text>
         <Button icon={<TeamOutlined />} disabled>创建组织</Button>
       </Card>
     </MaxWidthWrap>
@@ -306,7 +306,7 @@ function NotificationsTab() {
 
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>通知偏好</Title>
+      <Title level={5} className="font-semibold mt-6">通知偏好</Title>
       <Card size="small">
         {NOTIF_ITEMS.map((item, i, arr) => (
           <Flex
@@ -317,7 +317,7 @@ function NotificationsTab() {
           >
             <div>
               <Text strong>{item.label}</Text>
-              <br /><Text type="secondary" style={{ fontSize: 12 }}>{item.desc}</Text>
+              <br /><Text type="secondary" className="text-xs">{item.desc}</Text>
             </div>
             <Switch
               checked={prefs?.[item.key] ?? false}
@@ -336,7 +336,7 @@ function ReferralsTab() {
   const { message } = App.useApp();
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>推荐计划</Title>
+      <Title level={5} className="font-semibold mt-6">推荐计划</Title>
       <Card size="small">
         <Empty description="自托管版暂不支持推荐计划" />
       </Card>
@@ -377,9 +377,9 @@ function SystemTab() {
 
   return (
     <MaxWidthWrap>
-      <Title level={5} style={{ fontWeight: 600, marginTop: 24 }}>Actor 工作区</Title>
-      <Card size="small" style={{ marginBottom: 16 }}>
-        <Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 16 }}>
+      <Title level={5} className="font-semibold mt-6">Actor 工作区</Title>
+      <Card size="small" className="mb-4">
+        <Paragraph type="secondary" className="text-[13px] mb-4">
           配置 Actor 源码文件系统的存储路径。留空则使用环境变量或默认路径。
         </Paragraph>
         <Form
@@ -438,15 +438,15 @@ export default function SettingsPage() {
   };
 
   return (
-    <div style={{ background: '#fff', minHeight: '100%' }}>
-      <div style={{ padding: '2.4rem 3.2rem 0' }}>
-        <Title level={4} style={{ fontWeight: 650, marginBottom: 4 }}>设置</Title>
-        <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+    <div className="bg-white min-h-full">
+      <div className="pt-[2.4rem] px-[3.2rem]">
+        <Title level={4} className="font-[650] mb-1">设置</Title>
+        <Paragraph type="secondary" className="mb-0">
           管理账户、安全和偏好设置。
         </Paragraph>
       </div>
 
-      <div style={{ padding: '0.8rem 3.2rem 2.4rem' }}>
+      <div className="pt-[0.8rem] px-[3.2rem] pb-[2.4rem]">
         <Tabs
           activeKey={curKey}
           onChange={onTabChange}

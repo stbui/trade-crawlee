@@ -3,8 +3,9 @@
  *
  * 前缀: api/tokens
  */
-import { Controller, Get, Post, Delete, Param, Body, UseGuards, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, UseGuards, Logger, NotFoundException } from '@nestjs/common';
 import { ApiTokenService } from './api-token.service';
+import { CreateApiTokenDto } from './api-token.dtos';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { Permissions } from '../common/guards/permissions.decorator';
@@ -30,8 +31,7 @@ export class ApiTokensController {
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('tokens:write')
-  async create(@User() user: AuthUser, @Body() body: { name: string; scopes?: string; expiresAt?: string }) {
-    if (!body.name) throw new BadRequestException('Token 名称不能为空');
+  async create(@User() user: AuthUser, @Body() body: CreateApiTokenDto) {
     return this.apiTokenService.createApiToken({ name: body.name, userId: user.userId, scopes: body.scopes, expiresAt: body.expiresAt });
   }
 

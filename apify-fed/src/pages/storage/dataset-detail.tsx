@@ -26,7 +26,7 @@ const PAGE_SIZE = 20;
 
 function renderCellValue(v: unknown) {
   if (v === null || v === undefined)
-    return <Text type="secondary" style={{ color: '#eaeaea' }}>—</Text>;
+    return <Text type="secondary" className="text-[#eaeaea]">—</Text>;
   const str = typeof v === 'object' ? JSON.stringify(v) : String(v);
   return <Tooltip title={str}><span>{str.slice(0, 150)}</span></Tooltip>;
 }
@@ -149,7 +149,7 @@ export default function DatasetDetailPage() {
     ...visibleFields.map(f => ({
       title: (
         <div>
-          {fieldLabels[f] || f.split('.').pop() || f} <span style={{ fontSize: 12, color: '#999' }}>{f}</span>
+          {fieldLabels[f] || f.split('.').pop() || f} <span className="text-xs text-[#999]">{f}</span>
         </div>
 
       ),
@@ -233,7 +233,7 @@ export default function DatasetDetailPage() {
   if (error) {
     return (
       <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} style={{ marginBottom: '1.6rem' }} />
+        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-[1.6rem]" />
         <Result
           status="error"
           title="加载失败"
@@ -246,7 +246,7 @@ export default function DatasetDetailPage() {
   if (!meta && items.length === 0) {
     return (
       <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} style={{ marginBottom: '1.6rem' }} />
+        <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-[1.6rem]" />
         <Empty description="数据集不存在或已被删除" />
       </Card>
     );
@@ -256,7 +256,7 @@ export default function DatasetDetailPage() {
      渲染
      ================================================================ */
   return (
-    <div style={{ padding: '12px 24px' }}>
+    <div className="px-6 py-3">
       {/* ===== Header ===== */}
       <Flex justify="space-between" align="flex-start" >
         <Space align="center" size="middle">
@@ -287,7 +287,7 @@ export default function DatasetDetailPage() {
       <Space>
         <Typography.Link href={`/api/datasets/${id}`} target="_blank">#{id}</Typography.Link>
         <Text type="secondary">
-          所有者 <Text strong style={{ color: '#171717' }}>{meta?.username || '当前用户'}</Text>
+          所有者 <Text strong className="text-[#171717]">{meta?.username || '当前用户'}</Text>
         </Text>
         <Button type="link" size="small" onClick={() => setShowDetails(v => !v)}>
           详情<DownOutlined style={{ transform: showDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 4, }} />
@@ -301,7 +301,7 @@ export default function DatasetDetailPage() {
           column={3}
           variant="bordered"
           labelStyle={{ color: '#919191', fontWeight: 500, width: 120 }}
-          style={{ marginBottom: '2rem' }}
+          className="mb-8"
         >
           <Descriptions.Item label="条目数">{(total || 0).toLocaleString()}</Descriptions.Item>
           <Descriptions.Item label="字段">{allFields.length}</Descriptions.Item>
@@ -317,7 +317,7 @@ export default function DatasetDetailPage() {
 
 
       {/* ===== 顶栏：预览链接 + 表格/JSON 切换 ===== */}
-      <Flex align="center" style={{ marginBottom: '1.2rem' }}>
+      <Flex align="center" className="mb-[1.2rem]">
 
         <Segmented
           value={view}
@@ -327,7 +327,7 @@ export default function DatasetDetailPage() {
             { value: 'all', label: '全部字段' },
           ]}
         />
-        <div style={{ flex: 'auto' }}></div>
+        <div className="flex-auto"></div>
         <Button type="link" href={`/api/datasets/${id}/export?format=html`} target="_blank">
           在新标签页中预览
         </Button>
@@ -345,9 +345,9 @@ export default function DatasetDetailPage() {
 
       {/* ===== 隐藏字段提示 ===== */}
       {view === 'all' && !showHidden && hiddenFields.length > 0 && (
-        <Space style={{ marginBottom: '1.2rem' }}>
+        <Space className="mb-[1.2rem]">
           <Text type="secondary">隐藏了 {hiddenFields.length} 个字段。</Text>
-          <Button type="link" size="small" onClick={() => setShowHidden(true)} style={{ padding: 0 }}>
+          <Button type="link" size="small" onClick={() => setShowHidden(true)} className="p-0">
             显示全部
           </Button>
         </Space>

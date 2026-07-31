@@ -94,7 +94,7 @@ export default function ActorReviewsPage() {
   };
 
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div className="max-w-[900px]">
       {/* 统计卡片 */}
       <Grid>
         <StatCard>
@@ -127,7 +127,7 @@ export default function ActorReviewsPage() {
             const pct = total > 0 ? (count / total) * 100 : 0;
             return (
               <DistRow key={stars}>
-                <DistLabel><span style={{ fontWeight: 600 }}>{stars}</span> ★</DistLabel>
+                <DistLabel><span className="font-semibold">{stars}</span> ★</DistLabel>
                 <DistBarWrap><DistBar $pct={pct} /></DistBarWrap>
                 <DistCount>{count} ({pct.toFixed(1)}%)</DistCount>
               </DistRow>
@@ -137,8 +137,8 @@ export default function ActorReviewsPage() {
       </DistCard>
 
       {/* 过滤 + 写评价 */}
-      <div style={{ display: 'flex', gap: 0.4, marginBottom: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="flex gap-[0.4px] mb-3 items-center justify-between">
+        <div className="flex gap-2 flex-wrap">
           {(['all', '5', '4', '3', '2', '1'] as const).map(t => (
             <FilterBtn key={t} $active={tab === t} onClick={() => setTab(t)}>
               {t === 'all' ? '全部' : `${t} 星`}
@@ -157,14 +157,14 @@ export default function ActorReviewsPage() {
             <ReviewHeader>
               <div>
                 <ReviewAuthor>{r.author}</ReviewAuthor>
-                <div style={{ marginTop: 4 }}>
-                  <Rate disabled value={r.rating} style={{ fontSize: 14 }} />
+                <div className="mt-1">
+                  <Rate disabled value={r.rating} className="text-sm" />
                 </div>
               </div>
               <ReviewDate>{r.createdAt ? new Date(r.createdAt).toLocaleDateString('sv-SE') : '-'}</ReviewDate>
             </ReviewHeader>
             <ReviewText>{r.text || '(无评论内容)'}</ReviewText>
-            <div style={{ marginTop: 12 }}>
+            <div className="mt-3">
               <HelpfulBtn>👍 有帮助 ({r.helpfulCount || 0})</HelpfulBtn>
             </div>
           </ReviewCard>
@@ -181,13 +181,13 @@ export default function ActorReviewsPage() {
         okText="提交"
         cancelText="取消"
       >
-        <div style={{ display: 'grid', gap: '1.2rem', paddingTop: '0.8rem' }}>
+        <div className="grid gap-[1.2rem] pt-[0.8rem]">
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontWeight: 500, fontSize: '1.3rem' }}>评分</label>
+            <label className="block mb-1 font-medium text-[1.3rem]">评分</label>
             <Rate value={newRating} onChange={setNewRating} />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontWeight: 500, fontSize: '1.3rem' }}>评价内容 *</label>
+            <label className="block mb-1 font-medium text-[1.3rem]">评价内容 *</label>
             <Input.TextArea
               value={newText}
               onChange={e => setNewText(e.target.value)}

@@ -76,7 +76,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
   return (
     <div>
       {/* 说明文字 */}
-      <Text type="secondary" style={{ display: 'block', marginBottom: '1.2rem', lineHeight: 1.5 }}>
+      <Text type="secondary" className="block mb-[1.2rem] leading-normal">
         执行器使用存储来保存数据。可从此处下载数据或通过 API 访问。{' '}
         <Typography.Link href="https://docs.apify.com/platform/storage" target="_blank">了解更多</Typography.Link>
       </Text>
@@ -90,13 +90,13 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           { value: 'kv', label: '键值存储' },
           { value: 'queue', label: '请求队列' },
         ]}
-        style={{ marginBottom: '2rem' }}
+        className="mb-8"
       />
 
       {/* ===== 数据集面板 ===== */}
       {activeSubTab === 'dataset' && datasetId && (
         <>
-          <Text strong style={{ display: 'block', fontSize: 14, marginBottom: '1rem' }}>
+          <Text strong className="block text-base mb-4">
             Dataset: Default
           </Text>
 
@@ -105,7 +105,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
             column={2}
             variant="bordered"
             labelStyle={{ color: '#666', fontWeight: 500, width: 140 }}
-            style={{ marginBottom: '1.6rem' }}
+            className="mb-[1.6rem]"
           >
             <Descriptions.Item label="名称">
               <Text type="secondary">未命名</Text>
@@ -129,7 +129,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
               <Tooltip title="点击复制">
                 <Text
                   code
-                  style={{ fontSize: 12, cursor: 'pointer' }}
+                  className="text-xs cursor-pointer"
                   onClick={() => copyToClipboard(datasetId)}
                 >
                   {datasetId}
@@ -141,8 +141,8 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
           {/* 导出区域 */}
           <Card size="small" title="导出数据集" styles={{ body: { padding: '1.2rem 1.6rem' } }}>
             {/* 视图切换 */}
-            <Flex align="center" gap={8} style={{ marginBottom: '1rem' }}>
-              <Text type="secondary" style={{ fontSize: 12, fontWeight: 500 }}>视图</Text>
+            <Flex align="center" gap={8} className="mb-4">
+              <Text type="secondary" className="text-xs font-medium">视图</Text>
               <Segmented
                 size="small"
                 value={exportView}
@@ -155,8 +155,8 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
             </Flex>
 
             {/* 格式选择 */}
-            <Flex align="center" gap={8} wrap style={{ marginBottom: '1rem' }}>
-              <Text type="secondary" style={{ fontSize: 12, fontWeight: 500 }}>格式</Text>
+            <Flex align="center" gap={8} wrap className="mb-4">
+              <Text type="secondary" className="text-xs font-medium">格式</Text>
               <Space wrap size={4}>
                 {EXPORT_FORMATS.map(f => (
                   <Button
@@ -164,7 +164,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
                     size="small"
                     type={format === f.toLowerCase() ? 'primary' : 'default'}
                     onClick={() => setFormat(f.toLowerCase())}
-                    style={{ fontSize: 12 }}
+                    className="text-xs"
                   >
                     {f}
                   </Button>
@@ -187,7 +187,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
                 size="small"
                 href={buildExportUrl('html', exportView)}
                 target="_blank"
-                style={{ padding: 0 }}
+                className="p-0"
               >
                 新标签页查看
               </Button>
@@ -196,7 +196,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
                 size="small"
                 href={buildExportUrl('html', exportView)}
                 target="_blank"
-                style={{ padding: 0 }}
+                className="p-0"
               >
                 预览
               </Button>
@@ -205,7 +205,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
                 size="small"
                 icon={<LinkOutlined />}
                 onClick={() => copyToClipboard(`${origin}/api/datasets/${datasetId}/items`)}
-                style={{ padding: 0 }}
+                className="p-0"
               >
                 Copy shareable link
               </Button>
@@ -217,7 +217,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
       {/* ===== 键值存储面板 ===== */}
       {activeSubTab === 'kv' && (
         <>
-          <Text strong style={{ display: 'block', fontSize: 14, marginBottom: '1rem' }}>
+          <Text strong className="block text-base mb-4">
             键值存储
           </Text>
           <Descriptions
@@ -237,7 +237,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
             )}
             {run?.kvStoreId && (
               <Descriptions.Item label="存储 ID">
-                <Text code style={{ fontSize: 12 }}>{run.kvStoreId}</Text>
+                <Text code className="text-xs">{run.kvStoreId}</Text>
               </Descriptions.Item>
             )}
           </Descriptions>
@@ -247,7 +247,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
       {/* ===== 请求队列面板 ===== */}
       {activeSubTab === 'queue' && (
         <>
-          <Text strong style={{ display: 'block', fontSize: 14, marginBottom: '1rem' }}>
+          <Text strong className="block text-base mb-4">
             请求队列
           </Text>
           <Descriptions
@@ -262,7 +262,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
             <Descriptions.Item label="失败">{rqFailed.toLocaleString()}</Descriptions.Item>
             {run?.requestQueueId && (
               <Descriptions.Item label="队列 ID">
-                <Text code style={{ fontSize: 12 }}>{run.requestQueueId}</Text>
+                <Text code className="text-xs">{run.requestQueueId}</Text>
               </Descriptions.Item>
             )}
           </Descriptions>

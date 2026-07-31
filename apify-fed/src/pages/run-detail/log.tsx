@@ -46,10 +46,7 @@ function HighlightText({ text, keyword }: { text: string; keyword: string }): Re
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === keyword.toLowerCase()
-          ? <mark key={i} style={{
-              background: '#fedd49', color: '#1f2328',
-              padding: '1px 3px', borderRadius: 3, fontWeight: 600,
-            }}>{part}</mark>
+          ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-[3px] rounded-[3px] font-semibold">{part}</mark>
           : <>{part}</>,
       )}
     </>
@@ -205,9 +202,9 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
   const fillSecondary = token.colorFillSecondary;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+    <div className="flex flex-col h-full min-h-0">
       {/* 工具栏 */}
-      <Flex wrap gap={6} align="center" justify="space-between" style={{ marginBottom: 8, flexShrink: 0 }}>
+      <Flex wrap gap={6} align="center" justify="space-between" className="mb-2 shrink-0">
         <Space size={6} wrap>
           <Input
             placeholder="搜索日志..."
@@ -215,7 +212,7 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
             value={search}
             onChange={e => setSearch(e.target.value)}
             allowClear
-            style={{ width: 200 }}
+            className="w-[200px]"
             size="small"
             variant="borderless"
           />
@@ -224,7 +221,7 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
               <Tag
                 key={t.key || 'all'}
                 color={showOnly === t.key ? (t.color !== 'default' ? t.color : 'blue') : 'default'}
-                style={{ cursor: 'pointer', margin: 0, fontSize: 12, lineHeight: '20px', paddingInline: 8 }}
+                className="cursor-pointer m-0 text-xs leading-[20px] px-2"
                 onClick={() => setShowOnly(showOnly === t.key ? null : t.key)}
                 bordered={showOnly === t.key}
               >
@@ -278,18 +275,18 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
           <span style={{ width: COL.lineNum, textAlign: 'right', paddingRight: 10, borderRight: `1px solid ${borderColor}` }}>行</span>
           <span style={{ width: COL.time, paddingLeft: 10 }}>时间</span>
           <span style={{ width: COL.type, paddingLeft: 10 }}>类型</span>
-          <span style={{ flex: 1, paddingLeft: 10 }}>日志信息</span>
+          <span className="flex-1 pl-2.5">日志信息</span>
         </Flex>
 
         {/* 内容 */}
         {filtered.length === 0 ? (
-          <div style={{ padding: '6rem 0', textAlign: 'center' }}>
+          <div className="py-24 text-center">
             {search || showOnly ? (
               <Empty description="无匹配日志" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : isTerminal ? (
               <Empty description="运行已结束，无日志输出" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Text type="secondary" style={{ fontSize: 14 }}>⏳ 正在连接日志流…</Text>
+              <Text type="secondary" className="text-sm">⏳ 正在连接日志流…</Text>
             )}
           </div>
         ) : (
@@ -300,9 +297,9 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
       </div>
 
       {/* 底部状态 */}
-      <Flex justify="space-between" align="center" style={{ marginTop: 8, flexShrink: 0 }}>
+      <Flex justify="space-between" align="center" className="mt-2 shrink-0">
         <Space size={12}>
-          <Text type="secondary" style={{ fontSize: 12 }}>
+          <Text type="secondary" className="text-xs">
             {liveLogs.length > 0 ? `${liveLogs.length} 条日志` : ''}
             {search && filtered.length !== liveLogs.length && `（筛选 ${filtered.length} 条）`}
           </Text>

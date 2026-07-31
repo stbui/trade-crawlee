@@ -69,12 +69,7 @@ export default function CodeEditor({ value, onChange, language, readOnly, onSave
           padding={EDITOR_PADDING}
           readOnly={readOnly}
           textareaClassName="code-editor-textarea"
-          style={{
-            fontFamily: "'SF Mono','IBM Plex Mono','Fira Code',monospace",
-            fontSize: FONT_SIZE,
-            lineHeight: LINE_HEIGHT,
-            minHeight: '100%',
-          }}
+          className="text-sm min-h-full leading-[1.6]" style={{ fontFamily: "'SF Mono','IBM Plex Mono','Fira Code',monospace" }}
         />
       </div>
 

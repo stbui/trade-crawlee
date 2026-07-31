@@ -76,35 +76,34 @@ export default function CreateActorForm({ onCreated }: CreateActorFormProps) {
   };
 
   return (
-    <div style={{ padding: '2.4rem', maxWidth: 900 }}>
-      <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '0.8rem', color: theme.text }}>选择模板</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.8rem', marginBottom: '2rem' }}>
+    <div className="p-6 max-w-[900px]">
+      <div className="text-sm font-semibold mb-2" style={{ color: theme.text }}>选择模板</div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2 mb-8">
         {TEMPLATES.map(t => (
           <div
             key={t.type}
             onClick={() => setNewType(t.type)}
+            className="p-5 rounded-lg cursor-pointer"
             style={{
-              padding: '1.2rem',
               border: `2px solid ${newType === t.type ? theme.primary : theme.border}`,
-              borderRadius: 8,
-              cursor: 'pointer',
               background: newType === t.type ? '#f0f5ff' : theme.bg,
               transition: 'all 0.12s',
             }}
           >
-            <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>{t.icon}</div>
-            <div style={{ fontWeight: 600, fontSize: '1.3rem', color: theme.text, marginBottom: '0.2rem' }}>{t.label}</div>
-            <div style={{ fontSize: '1.2rem', color: theme.textMuted, lineHeight: 1.4 }}>{t.desc}</div>
+            <div className="text-[2rem] mb-1">{t.icon}</div>
+            <div className="font-semibold text-sm mb-0.5" style={{ color: theme.text }}>{t.label}</div>
+            <div className="text-xs leading-normal" style={{ color: theme.textMuted }}>{t.desc}</div>
           </div>
         ))}
       </div>
 
-      <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '1rem', color: theme.text }}>基本信息</div>
-      <div style={{ display: 'grid', gap: '1.2rem', maxWidth: 500 }}>
+      <div className="text-sm font-semibold mb-4" style={{ color: theme.text }}>基本信息</div>
+      <div className="grid gap-5 max-w-[500px]">
         <div>
-          <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '1.371rem', color: theme.text }}>名称</label>
+          <label className="block mb-1 font-medium text-sm" style={{ color: theme.text }}>名称</label>
           <input
-            style={{ height: 36, padding: '0 12px', border: `1px solid ${theme.border}`, borderRadius: 6, fontSize: '1.4rem', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter,sans-serif', color: theme.text, outline: 'none' }}
+            className="h-9 px-3 border rounded-md text-sm w-full box-border font-sans outline-none"
+            style={{ border: `1px solid ${theme.border}`, color: theme.text }}
             placeholder="输入执行器名称"
             value={newName}
             onChange={e => setNewName(e.target.value)}
@@ -113,9 +112,10 @@ export default function CreateActorForm({ onCreated }: CreateActorFormProps) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '1.371rem', color: theme.text }}>描述 (可选)</label>
+          <label className="block mb-1 font-medium text-sm" style={{ color: theme.text }}>描述 (可选)</label>
           <textarea
-            style={{ height: 70, padding: '0.8rem 12px', border: `1px solid ${theme.border}`, borderRadius: 6, fontSize: '1.4rem', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter,sans-serif', color: theme.text, outline: 'none', resize: 'vertical' }}
+            className="h-[70px] px-3 py-2 border rounded-md text-sm w-full box-border font-sans outline-none resize-y"
+            style={{ border: `1px solid ${theme.border}`, color: theme.text }}
             placeholder="执行器功能描述..."
             value={newDesc}
             onChange={e => setNewDesc(e.target.value)}
@@ -124,12 +124,9 @@ export default function CreateActorForm({ onCreated }: CreateActorFormProps) {
         <button
           onClick={handleCreate}
           disabled={creating || !newName.trim()}
+          className="inline-flex items-center justify-center mt-1 w-fit border border-solid border-transparent text-white text-base leading-[2.286rem] font-medium h-8 px-3 rounded-md cursor-pointer"
           style={{
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            marginTop: '0.4rem', width: 'fit-content',
-            border: '1px solid transparent', color: '#fff', background: theme.primary,
-            fontSize: '1.6rem', lineHeight: '2.286rem', fontWeight: 500,
-            height: 32, padding: '0 12px', borderRadius: 6, cursor: 'pointer',
+            background: theme.primary,
             opacity: creating || !newName.trim() ? 0.6 : 1,
           }}
         >

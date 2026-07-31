@@ -1,118 +1,171 @@
 /**
  * 永州市医保局 — 通知公告采集器
  *
- * 基于 ActorKit SDK
- * 采集 https://ybj.yzcity.gov.cn/ybj/0201/zwgk_right.shtml
- * 自动遍历列表分页 + 详情页全文
+ * Crawlee v3 CheerioCrawler 框架实现
+ * - 路由: list → 提取详情链接 / detail → 提取元数据与正文
+ * - 自动并发控制 / Session 管理 / 重试 / 去重
+ *
+ * 采集目标: https://ybj.yzcity.gov.cn/ybj/0201/zwgk_right.shtml
  */
 import { ActorKit } from '../sdk/actor-kit.mjs';
-import * as cheerio from 'cheerio';
+import { CheerioCrawler, createCheerioRouter, log } from 'crawlee';
+
+// ================================================================
+// 站点配置
+// ================================================================
 
 const BASE = 'https://ybj.yzcity.gov.cn';
 const LIST_PATH = '/ybj/0201/zwgk_right';
 
-/** 从 info 表格提取字段 */
+function buildListUrl(page) {
+  return page === 1
+    ? `${BASE}${LIST_PATH}.shtml`
+    : `${BASE}${LIST_PATH}_${page}.shtml`;
+}
+
+// ================================================================
+// 字段提取
+// ================================================================
+
+/** 从 info 表格提取字段: <td><strong>Label:</strong></td> → 下一个 <td> */
 function extractMeta($, label) {
-  const th = $(`th:contains("${label}")`);
-  if (!th.length) return '';
-  return th.parent().find('td').eq(0).text().trim();
+  const strong = $(`td strong:contains("${label}")`).first();
+  if (!strong.length) return '';
+  const row = strong.closest('tr');
+  const td = strong.closest('td');
+  const idx = row.find('td').index(td);
+  return row.find('td').eq(idx + 1).text().trim();
 }
 
-/** 提取分页总数 */
-function parsePageCount(html) {
-  const m = html.match(/createPageHTML\s*\([^,]+,\s*(\d+)/);
-  return m ? parseInt(m[1], 10) : 1;
-}
+/** 净化正文 HTML：移除脚本样式 / data-* 属性 / Office 命名空间标签 */
+function sanitizeBody($container) {
+  if (!$container || !$container.length) return '';
 
-/** 获取页面 HTML */
-async function fetchHtml(url) {
-  const resp = await fetch(url);
-  // 直接用 text() — 服务器返回 charset=utf-8
-  return await resp.text();
-}
+  const $clone = $container.clone();
+  $clone.find('style, script, link, meta, noscript, iframe').remove();
 
-// ----------------------------------------------------------------
-// 主入口
-// ----------------------------------------------------------------
-await ActorKit.main(async () => {
-  let totalPushed = 0;
-  const input = ActorKit.getInput();
-  const startPage = input?.startPage || 1;
-  const endPage = input?.endPage || 3;
-  const maxItems = input?.maxItems || 50;
-
-  ActorKit.log.info('采集配置: startPage=%d, endPage=%d, maxItems=%d', startPage, endPage, maxItems);
-
-  // ============================================================
-  // 遍历列表分页
-  // ============================================================
-  for (let page = startPage; page <= endPage; page++) {
-    if (totalPushed >= maxItems) {
-      ActorKit.log.info('已达最大采集数 %d，停止', maxItems);
-      break;
-    }
-
-    const listUrl = page === 1
-      ? `${BASE}${LIST_PATH}.shtml`
-      : `${BASE}${LIST_PATH}_${page}.shtml`;
-
-    ActorKit.log.info('列表页: %s', listUrl);
-    const listHtml = await fetchHtml(listUrl);
-    const $list = cheerio.load(listHtml);
-
-    // ============================================================
-    // 提取本页文章链接
-    // ============================================================
-    const links = [];
-    $list('ul.xbnewlists li a').each((_, el) => {
-      const href = $list(el).attr('href');
-      if (href) links.push(href.startsWith('http') ? href : `${BASE}${href}`);
-    });
-
-    ActorKit.log.info('  发现 %d 条链接', links.length);
-
-    // ============================================================
-    // 抓取详情页
-    // ============================================================
-    for (const url of links) {
-      if (totalPushed >= maxItems) break;
-
-      try {
-        const detailHtml = await fetchHtml(url);
-        const $ = cheerio.load(detailHtml);
-
-        const title = $('meta[name="ArticleTitle"]').attr('content') || $('.title_cen').text().trim() || '';
-        const pubDate = $('meta[name="PubDate"]').attr('content') || '';
-        const source = $('meta[name="ContentSource"]').attr('content') || '';
-        const organ = extractMeta($, '发文机关');
-        const indexNo = extractMeta($, '索引号');
-        const docNo = extractMeta($, '文号');
-
-        let body = '';
-        const $content = $('UCAPCONTENT');
-        if ($content.length) {
-          body = $content.clone().find('style, script').remove().end().html()?.trim() || '';
-        }
-
-        await ActorKit.pushData({
-          url,
-          title,
-          pubDate,
-          source,
-          organ,
-          indexNo,
-          docNo,
-          body,
-          crawledAt: new Date().toISOString(),
-        });
-
-        totalPushed++;
-        ActorKit.log.info('  已采集 [%d] %s', totalPushed, title.slice(0, 30));
-      } catch (err) {
-        ActorKit.log.warn('  采集失败: %s - %s', url, err?.message || String(err));
+  $clone.find('*').each((_, el) => {
+    if (!el.attribs) return;
+    Object.keys(el.attribs).forEach((key) => {
+      if (key.startsWith('data-') || key === 'style' || key === 'lang' || key === 'dir') {
+        delete el.attribs[key];
       }
-    }
-  }
+    });
+  });
 
-  ActorKit.log.info('采集完成，共推送 %d 条', totalPushed);
+  let html = $clone.html()?.trim() || '';
+  html = html
+    .replace(/<\/?(\w+):\w+[^>]*>/g, '') // <o:p>, <w:xxx>
+    .replace(/>\s+</g, '><')
+    .replace(/\s{2,}/g, ' ');
+  return html;
+}
+
+/** 解析详情页，返回结构化数据 */
+function parseDetail($, url) {
+  const title = $('meta[name="ArticleTitle"]').attr('content')
+    || $('meta[name="title"]').attr('content')
+    || $('.title_cen').text().trim()
+    || $('ucaptitle').text().trim()
+    || '';
+
+  const pubDate = $('meta[name="PubDate"]').attr('content')
+    || $('meta[name="Pubdate"]').attr('content')
+    || $('publishtime').first().text().trim()
+    || '';
+
+  const contentEl = $('UCAPCONTENT').length ? $('UCAPCONTENT') : $('.zwgk_comr3.line');
+
+  return {
+    pubDate,
+    title,
+    source: extractMeta($, '发文机关'),
+    content: sanitizeBody(contentEl),
+    crawledAt: new Date().toISOString(),
+    url,
+  };
+}
+
+// ================================================================
+// 路由
+// ================================================================
+
+const router = createCheerioRouter();
+
+let _pushed = 0;
+let _limit = Infinity;
+
+router.addHandler('list', async ({ enqueueLinks, log }) => {
+  if (_pushed >= _limit) return;
+  const result = await enqueueLinks({
+    selector: 'ul.xbnewlists li a',
+    label: 'detail',
+  });
+  log.info(`列表页: 入队 ${result.processedRequests.length} 条详情链接`);
+});
+
+router.addHandler('detail', async ({ $, request, log }) => {
+  // 原子递增 — 在 await 之前完成，杜绝并发越界
+  const data = parseDetail($, request.url);
+  if (_pushed >= _limit) return;
+  const idx = _pushed;
+  _pushed = idx + 1;
+
+  await ActorKit.pushData(data);
+  log.info(`✓ [${idx + 1}/${_limit}] ${data.title.slice(0, 40)}`);
+});
+
+// ================================================================
+// 主入口
+// ================================================================
+
+await ActorKit.main(async () => {
+  const input = ActorKit.getInput() || {};
+  const startPage = input.startPage ?? 1;
+  const endPage = input.endPage ?? 2;
+  const maxItems = input.maxItems ?? 100;
+  const maxConcurrency = input.maxConcurrency ?? 5;
+
+  log.info(`采集配置: pages=[${startPage}..${endPage}] maxItems=${maxItems} concurrency=${maxConcurrency}`);
+
+  _limit = maxItems;
+
+  // 种子请求: 列表页
+  const initialRequests = [];
+  for (let page = startPage; page <= endPage; page++) {
+    initialRequests.push({
+      url: buildListUrl(page),
+      userData: { label: 'list' },
+    });
+  }
+  log.info(`种子请求: ${initialRequests.length} 个列表页`);
+
+  // 爬虫
+  const crawler = new CheerioCrawler({
+    requestHandler: router,
+    maxConcurrency,
+    maxRequestsPerCrawl: (maxItems + initialRequests.length) * 2,
+    maxRequestRetries: 3,
+    retryOnBlocked: true,
+    useSessionPool: true,
+    sessionPoolOptions: {
+      maxPoolSize: 10,
+      sessionOptions: { maxUsageCount: 50 },
+    },
+    requestHandlerTimeoutSecs: 30,
+  });
+
+  await crawler.run(initialRequests);
+
+  // KV Store 统计
+  await ActorKit.setValue('crawl:summary', JSON.stringify({
+    name: '永州市医保局-通知公告',
+    startPage, endPage, maxItems, maxConcurrency,
+    crawledAt: new Date().toISOString(),
+  }, null, 2));
+
+  // 运行计数
+  const { value: n, update } = await ActorKit.useState('runCounter', 0);
+  await update((n || 0) + 1);
+  log.info(`运行完成 #${(n || 0) + 1}`);
 });

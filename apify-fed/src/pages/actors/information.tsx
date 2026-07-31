@@ -81,20 +81,28 @@ export default function ActorInformationPage() {
     );
     return (
       <div>
-        {versions.map((v: any, i: number) => (
-          <ChangelogCard key={v.id || i}>
-            <ChangelogVersion>v{v.version}</ChangelogVersion>
-            <ChangelogMeta>
-              {v.createdAt ? new Date(v.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : ''}
-              {v.changeNote ? ` · ${v.changeNote}` : ''}
-            </ChangelogMeta>
-            {v.sourceCode && (
-              <pre style={{ background: '#1e1e1e', color: '#d4d4d4', padding: '1rem', borderRadius: 6, overflow: 'auto', fontSize: '1.2rem', maxHeight: 200 }}>
-                <code>{v.sourceCode.slice(0, 500)}{v.sourceCode.length > 500 ? '\n... (截断)' : ''}</code>
-              </pre>
-            )}
-          </ChangelogCard>
-        ))}
+        {versions.map((v: any, i: number) => {
+          // 后端返回 snake_case 字段（created_at / change_note / input_schema）
+          let inputFields: string[] = [];
+          try {
+            const schema = typeof v.input_schema === 'string' ? JSON.parse(v.input_schema) : v.input_schema;
+            inputFields = Object.keys(schema?.properties ?? {});
+          } catch { /* 忽略解析失败 */ }
+          return (
+            <ChangelogCard key={v.id || i}>
+              <ChangelogVersion>v{v.version}</ChangelogVersion>
+              <ChangelogMeta>
+                {v.created_at ? new Date(v.created_at).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : ''}
+                {v.change_note ? ` · ${v.change_note}` : ''}
+              </ChangelogMeta>
+              {inputFields.length > 0 && (
+                <div className="text-xs text-[#999] mt-1">
+                  输入字段: {inputFields.join(', ').slice(0, 200)}
+                </div>
+              )}
+            </ChangelogCard>
+          );
+        })}
       </div>
     );
   };
@@ -110,7 +118,7 @@ export default function ActorInformationPage() {
     );
     return (
       <div>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '1.3rem' }}>
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr style={{ background: STYLED_C.bgMuted }}>
               <th style={{ padding: '0.8rem 1rem', border: `1px solid ${STYLED_C.border}`, textAlign: 'left' }}>字段</th>
@@ -153,7 +161,7 @@ export default function ActorInformationPage() {
         <p style={{ fontSize: '1.3rem', color: STYLED_C.textMuted, marginBottom: '1.2rem' }}>
           此 Actor 的输出字段定义：
         </p>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '1.3rem' }}>
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr style={{ background: STYLED_C.bgMuted }}>
               <th style={{ padding: '0.8rem 1rem', border: `1px solid ${STYLED_C.border}`, textAlign: 'left' }}>字段</th>

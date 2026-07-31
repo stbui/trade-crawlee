@@ -8,6 +8,7 @@ import {
   Controller, Get, Put, Body, UseGuards, ForbiddenException, Logger,
 } from '@nestjs/common';
 import { SettingsService } from './settings.service';
+import { UpdateWorkspaceConfigDto } from './settings.dtos';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { User, AuthUser } from '../common/decorators/user.decorator';
 
@@ -29,7 +30,7 @@ export class SettingsController {
   @UseGuards(JwtAuthGuard)
   async updateWorkspaceConfig(
     @User() user: AuthUser,
-    @Body() body: { workspaceDir?: string; sdkPath?: string },
+    @Body() body: UpdateWorkspaceConfigDto,
   ) {
     if (user.role !== 'admin') {
       throw new ForbiddenException('仅管理员可修改系统配置');

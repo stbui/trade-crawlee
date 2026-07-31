@@ -247,7 +247,7 @@ export default function ActorEndpointsPage() {
   return (
     <PageWrap>
       <SectionTitle level={4}>API 接口</SectionTitle>
-      <Typography.Paragraph type="secondary" style={{ fontSize: '1.2rem', marginBottom: '1.6rem' }}>
+      <Typography.Paragraph type="secondary" className="text-xs mb-6">
         点击端点展开请求编辑器，直接发送测试请求
       </Typography.Paragraph>
 

@@ -1,21 +1,38 @@
 /**
  * 调度领域服务
  *
- * 职责：调度 CRUD
+ * 职责：调度 CRUD + 定时执行器
+ *
+ * 执行器机制：
+ * - 应用启动后每分钟 tick 一次
+ * - 扫描所有 enabled 的 schedule，用 cron 表达式匹配当前分钟
+ * - 匹配则触发 run_actor action 执行对应 Actor
+ * - 防重：同一 schedule 同一分钟只触发一次（内存 Set + 数据库 last_run_at 兜底）
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { eq, desc, count } from 'drizzle-orm';
 
 import { apifyScheduleTable } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
+import { parseCron, cronMatches, nextCronRun } from '../common/cron';
+import { RunService } from '../run/run.service';
 
 @Injectable()
-export class ScheduleService {
+export class ScheduleService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ScheduleService.name);
 
-  constructor(private readonly db: DatabaseService) {}
+  /** 调度循环定时器 */
+  private ticker: NodeJS.Timeout | null = null;
+  private running = false;
+  /** 已触发的 (scheduleId: 分钟戳) 防重 */
+  private firedAt = new Map<string, string>();
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly runService: RunService,
+  ) {}
 
   async getScheduleList(filter?: {
     offset?: number;
@@ -45,13 +62,16 @@ export class ScheduleService {
     const drizzle = await this.db.getDb();
     const id = uid();
     const ts = now();
+    const cron = data.cronExpression ?? '';
+    const parsed = parseCron(cron);
+    const nextRun = parsed ? nextCronRun(parsed) : null;
     await drizzle
       .insert(apifyScheduleTable)
       .values({
         id,
         name: data.name ?? '',
         description: data.description ?? '',
-        cron_expression: data.cronExpression ?? '',
+        cron_expression: cron,
         timezone: data.timezone ?? 'UTC',
         is_enabled: data.isEnabled !== false ? 1 : 0,
         is_exclusive: data.isExclusive ? 1 : 0,
@@ -61,7 +81,7 @@ export class ScheduleService {
           input: data.input ?? {},
         }] : [])),
         last_run_at: data.lastRunAt ?? '',
-        next_run_at: data.nextRunAt ?? '',
+        next_run_at: data.nextRunAt ?? (nextRun ? nextRun.toISOString() : ''),
         created_by: data.createdBy ?? '',
         created_at: ts,
         updated_at: ts,
@@ -130,8 +150,104 @@ export class ScheduleService {
     return true;
   }
 
+  // ==================== 调度执行器 ====================
+
+  async onModuleInit(): Promise<void> {
+    this.startScheduler();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.stopScheduler();
+  }
+
+  /** 启动调度循环（每分钟 tick） */
+  startScheduler(): void {
+    if (this.ticker) return;
+    this.running = true;
+    this.logger.log('调度执行器已启动（每分钟检查一次）');
+    // 先立即跑一次，再进入周期
+    this.tick().catch((err) =>
+      this.logger.error(`调度 tick 执行失败: ${err?.message ?? err}`),
+    );
+    this.ticker = setInterval(() => {
+      this.tick().catch((err) =>
+        this.logger.error(`调度 tick 执行失败: ${err?.message ?? err}`),
+      );
+    }, 60_000);
+  }
+
+  /** 停止调度循环 */
+  stopScheduler(): void {
+    if (this.ticker) {
+      clearInterval(this.ticker);
+      this.ticker = null;
+    }
+    this.running = false;
+    this.logger.log('调度执行器已停止');
+  }
+
+  /** 单次 tick：扫描并触发匹配的 schedule */
+  private async tick(): Promise<void> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle
+      .select()
+      .from(apifyScheduleTable)
+      .where(eq(apifyScheduleTable.is_enabled, 1))
+      .execute();
+
+    const minuteKey = new Date().toISOString().slice(0, 16);
+    for (const row of rows) {
+      const cron = row.cron_expression ?? '';
+      const parsed = parseCron(cron);
+      if (!parsed) continue;
+
+      const nowDate = new Date();
+      if (!cronMatches(parsed, nowDate)) continue;
+
+      // 防重：同一 schedule 同一分钟不重复触发
+      if (this.firedAt.get(row.id) === minuteKey) continue;
+
+      const actions = safeJson<any[]>(row.actions, []);
+      const runAction = actions.find((a: any) => a?.type === 'run_actor');
+      if (!runAction?.actorId) continue;
+
+      this.firedAt.set(row.id, minuteKey);
+      // 防止内存无限增长：超过 500 条清理旧记录
+      if (this.firedAt.size > 500) {
+        const oldest = this.firedAt.keys().next().value;
+        if (oldest) this.firedAt.delete(oldest);
+      }
+
+      const ts = now();
+      const nextRun = nextCronRun(parsed, nowDate);
+      this.logger.log(
+        `⏰ 调度触发: ${row.name} (${row.id}) → actor ${runAction.actorId}, cron=${cron}`,
+      );
+      try {
+        const runId = await this.runService.executeActor(
+          runAction.actorId,
+          runAction.input ?? {},
+          'schedule',
+          row.created_by || undefined,
+        );
+        this.logger.log(`调度触发成功: runId=${runId}`);
+      } catch (err: any) {
+        this.logger.error(`调度触发失败: ${row.id}, ${err?.message ?? err}`);
+      }
+      await drizzle
+        .update(apifyScheduleTable)
+        .set({
+          last_run_at: ts,
+          next_run_at: nextRun ? nextRun.toISOString() : row.next_run_at,
+          updated_at: ts,
+        })
+        .where(eq(apifyScheduleTable.id, row.id))
+        .execute();
+    }
+  }
+
   isSchedulerRunning(): boolean {
-    return false;
+    return this.running;
   }
 
   private mapSchedule(r: any): any {

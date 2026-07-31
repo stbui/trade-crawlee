@@ -71,7 +71,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         <Select
           value={format}
           onChange={setFormat}
-          style={{ width: '100%' }}
+          className="w-full"
           options={[
             { value: 'json', label: 'JSON (.json) — Pretty-printed array' },
             { value: 'jsonl', label: 'JSON Lines (.jsonl) — One item per line' },
@@ -87,7 +87,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         <Select
           value={scope}
           onChange={(v) => setScope(v)}
-          style={{ width: '100%' }}
+          className="w-full"
           options={[
             { value: 'all', label: 'All items (up to 10,000)' },
             { value: 'page', label: `First ${limit} items` },
@@ -98,8 +98,8 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
         <ModalSection>
           <ModalLabel>Fields ({fields.length}/{previewFields.length} selected)</ModalLabel>
           <div style={{ maxHeight: 200, overflowY: 'auto', border: `1px solid ${C.border}`, borderRadius: 6, padding: 8 }}>
-            <Checkbox.Group value={fields} onChange={(v) => setFields(v as string[])} style={{ width: '100%' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 4 }}>
+            <Checkbox.Group value={fields} onChange={(v) => setFields(v as string[])} className="w-full">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-1">
                 {previewFields.map(f => (
                   <Checkbox key={f} value={f}>{f}</Checkbox>
                 ))}
@@ -289,9 +289,9 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             type="success"
             message={<>✓ Webhook 已创建 — ID: <CodeEl>{savedId}</CodeEl></>}
             showIcon
-            style={{ marginBottom: 12 }}
+            className="mb-3"
           />
-          <Text type="secondary" style={{ fontSize: '1.3rem' }}>
+          <Text type="secondary" className="text-sm">
             当 Actor 运行完成时，平台会向 <CodeEl>{url}</CodeEl> 发送 {events[0]} 事件。
             可在 <Link onClick={() => onNavigate?.('/apify/actors/integrations')}>Integrations 列表</Link> 中查看。
           </Text>
@@ -318,13 +318,13 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
             <Select
               value={method}
               onChange={setMethod}
-              style={{ width: 200 }}
+              className="w-[200px]"
               options={['GET', 'POST', 'PUT'].map(v => ({ value: v, label: v }))}
             />
           </ModalSection>
           <ModalSection>
             <ModalLabel>Payload template (支持 {'{{actorId}}'}, {'{{runId}}'}, {'{{status}}'} 占位符)</ModalLabel>
-            <Input.TextArea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} style={{ fontFamily: "'IBM Plex Mono',monospace" }} />
+            <Input.TextArea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} className="font-mono" />
           </ModalSection>
         </>
       )}

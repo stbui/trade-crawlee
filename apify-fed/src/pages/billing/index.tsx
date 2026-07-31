@@ -75,10 +75,10 @@ export default function BillingPage() {
     <PageWrap>
       {/* 页面头部 */}
       <PageHeader>
-        <Row justify="space-between" align="middle" style={{ marginBottom: 4 }}>
+        <Row justify="space-between" align="middle" className="mb-1">
           <Col>
-            <Title level={4} style={{ fontWeight: 650, marginBottom: 4 }}>账单</Title>
-            <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            <Title level={4} className="font-[650] mb-1">账单</Title>
+            <Paragraph type="secondary" className="mb-0">
               监控用量、查看账单和管理套餐。
             </Paragraph>
           </Col>
@@ -98,13 +98,13 @@ export default function BillingPage() {
         ) : (
           <>
             {/* 统计卡片 */}
-            <Row gutter={[12, 12]} style={{ marginBottom: '1.6rem' }}>
+            <Row gutter={[12, 12]} className="mb-6">
               <Col xs={12} md={6}>
                 <Card size="small">
                   <Statistic
                     title="当月运行次数"
                     value={usage?.runsCount ?? 0}
-                    suffix={<Text type="secondary" style={{ fontSize: 12 }}>次</Text>}
+                    suffix={<Text type="secondary" className="text-xs">次</Text>}
                   />
                   <SmallLabel>
                     {period?.start} ~ {period?.end}
@@ -149,7 +149,7 @@ export default function BillingPage() {
             </Row>
 
             {/* 用量明细 + 概览 */}
-            <Row gutter={[12, 12]} style={{ marginBottom: '1.6rem' }}>
+            <Row gutter={[12, 12]} className="mb-6">
               <Col xs={24} md={12}>
                 <Card size="small" title="用量分类">
                   {breakdown.length === 0 || totalPct === 0 ? (
@@ -157,8 +157,8 @@ export default function BillingPage() {
                   ) : (
                     <>
                       {breakdown.map((b: any, i: number) => (
-                        <div key={b.category} style={{ marginBottom: '1.2rem' }}>
-                          <Flex justify="space-between" style={{ fontSize: 13, marginBottom: 4 }}>
+                        <div key={b.category} className="mb-5">
+                          <Flex justify="space-between" className="text-sm mb-1">
                             <span>{b.category}</span>
                             <Text strong>{b.percentage}%</Text>
                           </Flex>
@@ -202,7 +202,7 @@ export default function BillingPage() {
 
             {/* 账单记录 */}
             <SectionBlock>
-              <Title level={5} style={{ fontWeight: 600, marginBottom: '0.8rem' }}>账单记录</Title>
+              <Title level={5} className="font-semibold mb-2">账单记录</Title>
               <Table
                 dataSource={invoices}
                 columns={invoiceColumns}

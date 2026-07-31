@@ -97,13 +97,13 @@ function renderActorCell(record: Run, onNavigate: (path: string) => void) {
       <Avatar
         size={24} shape="square"
         src={actorAvatar(record.actorIcon, record.actorName)}
-        style={{ borderRadius: 4, flexShrink: 0, background: '#e6e8ea' }}
+        className="rounded flex-shrink-0 bg-[#e6e8ea]"
       >
         {(record.actorName || '?').charAt(0).toUpperCase()}
       </Avatar>
       <Typography.Link
         onClick={(e) => { e.stopPropagation(); onNavigate(`/apify/actors/${record.actorId}`); }}
-        style={{ fontSize: 13 }}
+        className="text-[13px]"
       >
         {record.actorName || record.actorId}
       </Typography.Link>
@@ -116,8 +116,8 @@ function renderTimeCell(iso?: string) {
   const d = fmtDateTime(iso);
   return (
     <div>
-      <div style={{ fontSize: 13, lineHeight: '1.4' }}>{d.date}</div>
-      <Text type="secondary" style={{ fontSize: 12, lineHeight: '1.3' }}>{d.time}</Text>
+      <div className="text-[13px] leading-[1.4]">{d.date}</div>
+      <Text type="secondary" className="text-xs leading-[1.3]">{d.time}</Text>
     </div>
   );
 }
@@ -193,7 +193,7 @@ function createRunColumns(
         return (
           <Tooltip
             title={
-              <div style={{ fontSize: 12, lineHeight: '1.6' }}>
+              <div className="text-xs leading-[1.6]">
                 <div>开始：{fmtDateTime(record.startedAt).date} {fmtDateTime(record.startedAt).time}</div>
                 {end && <div>结束：{end.date} {end.time}</div>}
               </div>
@@ -213,10 +213,10 @@ function createRunColumns(
       render: (_, record) => {
         const tags: ReactNode[] = [];
         if (record.buildTag) {
-          tags.push(<Tag key="build" style={{ fontSize: 11, lineHeight: '18px', margin: 0 }}>{record.buildTag}</Tag>);
+          tags.push(<Tag key="build" className="text-[11px] leading-[18px] m-0">{record.buildTag}</Tag>);
         }
         if (record.origin) {
-          tags.push(<Tag key="origin" color="default" style={{ fontSize: 11, lineHeight: '18px', margin: 0 }}>{record.origin}</Tag>);
+          tags.push(<Tag key="origin" color="default" className="text-[11px] leading-[18px] m-0">{record.origin}</Tag>);
         }
         return tags.length > 0 ? <Flex gap={4} wrap="wrap">{tags}</Flex> : <Text type="secondary">—</Text>;
       },
@@ -233,7 +233,7 @@ function createRunColumns(
 function FetchErrorView({ error, onRetry, onBack }: { error: string; onRetry: () => void; onBack: () => void }) {
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} style={{ marginBottom: '1.6rem' }} />
+      <Button icon={<ArrowLeftOutlined />} onClick={onBack} className="mb-[1.6rem]" />
       <Result
         status="error"
         title="加载失败"
@@ -370,26 +370,26 @@ export default function RunsPage() {
 
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: '0.8rem' }}>
-        <Title level={4} style={{ fontWeight: 650, margin: 0 }}>运行记录</Title>
+      <Flex justify="space-between" align="center" className="mb-[0.8rem]">
+        <Title level={4} className="font-[650] m-0">运行记录</Title>
         <Space><Button>API</Button></Space>
       </Flex>
-      <Paragraph type="secondary" style={{ marginBottom: '1.6rem' }}>
+      <Paragraph type="secondary" className="mb-[1.6rem]">
         运行记录展示执行器的执行历史。{' '}
-        <a href="https://docs.apify.com/platform/actors/running" target="_blank" style={{ color: '#246dff', textDecoration: 'none' }} rel="noreferrer">了解更多</a>
+        <a href="https://docs.apify.com/platform/actors/running" target="_blank" className="text-[#246dff] no-underline" rel="noreferrer">了解更多</a>
       </Paragraph>
 
-      <Flex justify="space-between" align="center" wrap style={{ marginBottom: 12, gap: 8 }}>
+      <Flex justify="space-between" align="center" wrap className="mb-3 gap-2">
         <Space wrap>
           <Input.Search
             prefix={<SearchOutlined />}
             placeholder="搜索 ID / 执行器名称..." allowClear
             value={search} onChange={e => handleSearch(e.target.value)}
-            style={{ width: 260 }}
+            className="w-[260px]"
           />
           <BulkActionBar selectedCount={selectedKeys.length} onClear={clearSelection} actions={bulkActions} />
         </Space>
-        <Text type="secondary" style={{ fontWeight: 500 }}>{filtered.length} 条运行记录</Text>
+        <Text type="secondary" className="font-medium">{filtered.length} 条运行记录</Text>
       </Flex>
 
       {filtered.length === 0 ? (
@@ -405,7 +405,7 @@ export default function RunsPage() {
             showTotal: total => `共 ${total} 条`,
           }}
           onRow={record => ({
-            style: { cursor: 'pointer' },
+            className: 'cursor-pointer',
             onClick: () => navigate(`/apify/actors/runs/${record.id}`),
           })}
           locale={{ emptyText: <Empty description="暂无运行记录" /> }}

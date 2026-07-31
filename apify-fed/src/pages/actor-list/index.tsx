@@ -124,9 +124,9 @@ function renderNameCell(
     <Flex align="center" gap={8}>
       <Button
         type="text" size="small"
-        icon={isBookmarked ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />}
+        icon={isBookmarked ? <StarFilled className="text-[#faad14]" /> : <StarOutlined />}
         onClick={(e) => { e.stopPropagation(); onToggle(record.id); }}
-        style={{ padding: 0, minWidth: 20 }}
+        className="p-0 min-w-[20px]"
       />
       <Avatar
         size={28} icon={<CodeOutlined />}
@@ -135,11 +135,11 @@ function renderNameCell(
         {record.name[0]?.toUpperCase()}
       </Avatar>
       <div>
-        <a onClick={() => onNavigate(`/apify/actors/${record.id}`)} style={{ fontWeight: 500 }}>
+        <a onClick={() => onNavigate(`/apify/actors/${record.id}`)} className="font-medium">
           {record.name}
         </a>
         <br />
-        <Text type="secondary" style={{ fontSize: 12 }}>{record.id}</Text>
+        <Text type="secondary" className="text-xs">{record.id}</Text>
       </div>
     </Flex>
   );
@@ -179,7 +179,7 @@ function createActorColumns(
       sorter: (a, b) => (a.totalRuns || 0) - (b.totalRuns || 0),
       responsive: ['md' as const],
       render: (count: number, record: Actor) => (
-        <a onClick={() => navigate(`/apify/actors/${record.id}/runs`)} style={{ fontWeight: 500 }}>
+        <a onClick={() => navigate(`/apify/actors/${record.id}/runs`)} className="font-medium">
           {count || 0}
         </a>
       ),
@@ -294,26 +294,26 @@ function RecentlyUsedTab() {
 
   /* ── 筛选栏 ── */
   const filterBar = (
-    <Card size="small" style={{ marginBottom: 12 }}>
-      <Flex justify="space-between" align="flex-start" wrap style={{ gap: 8 }}>
+    <Card size="small" className="mb-3">
+      <Flex justify="space-between" align="flex-start" wrap className="gap-2">
         <Space wrap>
           <Input
             prefix={<SearchOutlined />}
             placeholder="搜索执行器..." allowClear
             value={search} onChange={e => setSearch(e.target.value)}
-            style={{ width: 240 }}
+            className="w-[240px]"
           />
           <Select
             placeholder="运行状态" allowClear
             value={statusFilter} onChange={setStatusFilter}
-            style={{ width: 140 }}
+            className="w-[140px]"
             options={['succeeded', 'failed', 'running', 'pending', 'aborted', 'timeout']
               .map(s => ({ value: s, label: getStatusConf(s).label }))}
           />
           <Select
             placeholder="类型" allowClear
             value={sourceTypeFilter} onChange={setSourceTypeFilter}
-            style={{ width: 120 }}
+            className="w-[120px]"
             options={[
               { value: 'script', label: '脚本' },
               { value: 'http', label: 'HTTP' },
@@ -323,7 +323,7 @@ function RecentlyUsedTab() {
           />
           <Space>
             <Switch size="small" checked={bmFilter} onChange={setBmFilter} />
-            <Text type="secondary" style={{ fontSize: 13 }}>仅收藏</Text>
+            <Text type="secondary" className="text-[13px]">仅收藏</Text>
           </Space>
 
           <Button
@@ -345,13 +345,13 @@ function RecentlyUsedTab() {
 
         <Space>
           {activeFilterCount > 0 ? (
-            <Badge count={activeFilterCount} size="small" style={{ backgroundColor: '#246dff' }}>
-              <Text type="secondary" style={{ fontWeight: 500, whiteSpace: 'nowrap', padding: '0 8px' }}>
+            <Badge count={activeFilterCount} size="small" className="bg-[#246dff]">
+              <Text type="secondary" className="font-medium whitespace-nowrap px-2">
                 {filtered.length} 个执行器
               </Text>
             </Badge>
           ) : (
-            <Text type="secondary" style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+            <Text type="secondary" className="font-medium whitespace-nowrap">
               {filtered.length} 个执行器
             </Text>
           )}
@@ -388,7 +388,7 @@ function RecentlyUsedTab() {
           onChange: (keys) => setSelectedRowKeys(keys),
         }}
         onRow={(record) => ({
-          style: { cursor: 'pointer' },
+          className: 'cursor-pointer',
           onClick: () => navigate(`/apify/actors/${record.id}`),
         })}
         locale={{
@@ -414,8 +414,8 @@ export default function ActorsListPage() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Flex justify="space-between" align="flex-start" style={{ marginBottom: 16 }}>
+    <div className="p-6 h-full flex flex-col">
+      <Flex justify="space-between" align="flex-start" className="mb-4">
         <Space>
           <Button onClick={() => navigate('/apify/store')}>前往商店</Button>
           <Button type="primary" onClick={() => navigate('/apify/actors/new')}>新建执行器</Button>

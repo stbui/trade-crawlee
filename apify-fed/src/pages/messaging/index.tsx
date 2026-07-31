@@ -124,10 +124,10 @@ export default function MessagingPage() {
               <Body>
                 <ItemTitle>
                   {m.title}
-                  {!m.read && !readIds.has(m.id) && <Tag color="blue" style={{ fontSize: '1rem', padding: '0 6px', lineHeight: '18px', margin: 0 }}>新</Tag>}
+                  {!m.read && !readIds.has(m.id) && <Tag color="blue" className="text-base px-1.5 leading-[18px] m-0">新</Tag>}
                   {m.type === 'run' && (
                     <Tag color={m.title.includes('失败') || m.title.toLowerCase().includes('failed') ? 'red' : 'green'}
-                      style={{ fontSize: '1rem', padding: '0 6px', lineHeight: '18px', margin: 0 }}>
+                      className="text-base px-1.5 leading-[18px] m-0">
                       {m.title.includes('失败') || m.title.toLowerCase().includes('failed') ? '失败' : '成功'}
                     </Tag>
                   )}

@@ -143,8 +143,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
     <Panel $open={open} $full={fullWidth}>
       <PanelInner $full={fullWidth}>
         <Header>
-          <Typography.Text strong style={{ fontSize: 15 }}>AI 代码助手</Typography.Text>
-          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+          <Typography.Text strong className="text-base">AI 代码助手</Typography.Text>
+          <div className="flex gap-1 items-center">
             {messages.length > 0 && (
               <Button size="small" onClick={handleClear}>清空</Button>
             )}
@@ -153,12 +153,12 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
         </Header>
         <Messages $full={fullWidth}>
           {messages.length === 0 ? (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="flex-1 flex items-center justify-center">
               <Empty description={
                 <span>
                   <Typography.Text type="secondary">描述你想实现的 Actor 功能，我来生成代码。</Typography.Text>
                   <br /><br />
-                  <Typography.Text type="secondary" style={{ fontSize: '1.2rem' }}>
+                  <Typography.Text type="secondary" className="text-xs">
                     例如：<em>"创建一个爬取微博热搜的 Actor，输入关键词，输出热搜标题和热度"</em>
                   </Typography.Text>
                 </span>
@@ -176,7 +176,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
                       size="small"
                       icon={<CheckOutlined />}
                       onClick={() => onApplyCode(m.code!, m.inputSchema || {})}
-                      style={{ marginTop: 4 }}
+                      className="mt-1"
                     >
                       应用到编辑器
                     </Button>
@@ -186,8 +186,8 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
             ))
           )}
           {loading && (
-            <div style={{ padding: '0.4rem 0' }}>
-              <Spin size="small" /> <Typography.Text type="secondary" style={{ marginLeft: 8, fontSize: 13 }}>AI 思考中...</Typography.Text>
+            <div className="py-1">
+              <Spin size="small" /> <Typography.Text type="secondary" className="ml-2 text-sm">AI 思考中...</Typography.Text>
             </div>
           )}
           <div ref={msgsEnd} />
@@ -199,7 +199,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
             onKeyDown={handleKeyDown}
             placeholder="描述 Actor 功能..."
             rows={2}
-            style={{ fontSize: 13 }}
+            className="text-sm"
           />
           <Button
             type="primary"

@@ -105,15 +105,15 @@ export function CronPresetsBar({
   onChange: (v: string) => void
 }) {
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space direction="vertical" className="w-full">
       <div>
-        <Text type="secondary" style={{ fontSize: 13 }}>
-          当前：<Tag style={{ fontFamily: 'monospace' }}>{cronValue}</Tag>
+        <Text type="secondary" className="text-sm">
+          当前：<Tag className="font-mono">{cronValue}</Tag>
           {explainCron(cronValue) && ` → ${explainCron(cronValue)}`}
         </Text>
       </div>
       <div>
-        <Text type="secondary" style={{ fontSize: 12, marginRight: 8 }}>预设：</Text>
+        <Text type="secondary" className="text-xs mr-2">预设：</Text>
         <Space size={4} wrap>
           {CRON_PRESETS.map(p => (
             <Button
@@ -151,7 +151,7 @@ export function ScheduleOptionsFields() {
           <Space>
             <span>排他模式</span>
             <Tooltip title="启用后，若前次运行尚未完成则跳过本次触发，防止任务堆积">
-              <InfoCircleOutlined style={{ color: '#999' }} />
+              <InfoCircleOutlined className="text-[#999]" />
             </Tooltip>
           </Space>
         }
@@ -205,7 +205,7 @@ export function ScheduleActionsCard({
         </Space>
       }
       size="small"
-      style={{ marginBottom: 16 }}
+      className="mb-4"
       extra={
         <Button type="dashed" size="small" icon={<PlusOutlined />} onClick={handleAdd}>
           添加动作
@@ -217,7 +217,7 @@ export function ScheduleActionsCard({
           key={action.key}
           size="small"
           type="inner"
-          style={{ marginBottom: 12 }}
+          className="mb-3"
           title={
             <Space>
               <Text strong>动作 {index + 1}</Text>
@@ -225,7 +225,7 @@ export function ScheduleActionsCard({
                 size="small"
                 value={action.type}
                 onChange={v => updateAction(action.key, 'type', v)}
-                style={{ width: 130 }}
+                className="w-[130px]"
                 options={[
                   { value: 'RUN_ACTOR', label: '运行 Actor' },
                   { value: 'RUN_ACTOR_TASK', label: '运行 Task' },
@@ -271,7 +271,7 @@ export function ScheduleActionsCard({
               placeholder='{"startUrl": "https://..."}'
               value={action.input || '{}'}
               onChange={e => updateAction(action.key, 'input', e.target.value)}
-              style={{ fontFamily: 'monospace', fontSize: 12 }}
+              className="font-mono text-xs"
             />
           </Form.Item>
         </Card>

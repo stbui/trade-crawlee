@@ -149,7 +149,7 @@ export default function ActorIntegrationsPage() {
       dataIndex: 'id',
       key: 'id',
       width: 180,
-      render: (id: string) => <span style={{ fontWeight: 500 }}>{id?.slice(0, 16) || 'webhook'}</span>,
+      render: (id: string) => <span className="font-medium">{id?.slice(0, 16) || 'webhook'}</span>,
     },
     {
       title: '触发方式',
@@ -234,7 +234,7 @@ export default function ActorIntegrationsPage() {
       dataIndex: 'cron',
       key: 'cron',
       render: (cron: string) => (
-        <span style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '1.2rem' }}>{cron || '—'}</span>
+        <span className="font-mono text-xs">{cron || '—'}</span>
       ),
     },
     {
@@ -337,7 +337,7 @@ export default function ActorIntegrationsPage() {
         confirmLoading={whSaving}
         okText="保存" cancelText="取消"
       >
-        <Form layout="vertical" style={{ paddingTop: '0.8rem' }}>
+        <Form layout="vertical" className="pt-2">
           <Form.Item label="目标 URL">
             <Input value={whUrl} onChange={e => setWhUrl(e.target.value)} placeholder="https://example.com/webhook" />
           </Form.Item>

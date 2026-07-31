@@ -15,7 +15,7 @@ interface InputTabProps {
 export function Input({ run }: InputTabProps) {
   return (
     <div>
-      <Title level={5} style={{ marginBottom: '1.2rem' }}>输入</Title>
+      <Title level={5} className="mb-[1.2rem]">输入</Title>
       <JsonBlock>{JSON.stringify(run?.input || {}, null, 2)}</JsonBlock>
     </div>
   );

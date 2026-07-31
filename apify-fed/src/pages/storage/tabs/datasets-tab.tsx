@@ -190,7 +190,7 @@ export default function DatasetsTab() {
 
   if (loading) {
     return (
-      <Flex justify="center" align="center" style={{ minHeight: 300 }}>
+      <Flex justify="center" align="center" className="min-h-[300px]">
         <Spin size="large" />
       </Flex>
     );
@@ -201,22 +201,22 @@ export default function DatasetsTab() {
   return (
     <div>
       {/* 描述区 */}
-      <Text style={{ display: 'block', marginBottom: 4 }}>
+      <Text className="block mb-1">
         数据集用于存储结构化数据，可导出为 JSON、JSONL、CSV、Excel 或 HTML 等格式。{' '}
-        <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" style={{ color: '#246dff' }} rel="noreferrer">了解更多</a>
+        <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" className="text-[#246dff]" rel="noreferrer">了解更多</a>
       </Text>
-      <Text type="secondary" style={{ display: 'block', marginBottom: '1.2rem' }}>
+      <Text type="secondary" className="block mb-[1.2rem]">
         未命名的数据集将在 7 天后自动删除。{' '}
         <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
       </Text>
 
       {/* 搜索框 + 批量操作 */}
-      <Flex gap="small" style={{ marginBottom: '0.8rem' }}>
+      <Flex gap="small" className="mb-[0.8rem]">
         <Input.Search
           placeholder="搜索名称或 ID..."
           value={search}
           onChange={e => { setSearch(e.target.value); setSelectedRowKeys([]); }}
-          style={{ width: 300 }}
+          className="w-[300px]"
           allowClear
           onClear={() => { setSearch(''); setSelectedRowKeys([]); }}
         />

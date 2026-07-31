@@ -201,7 +201,7 @@ export default function VersionsPage() {
                       <DiffLine key={di} $type={d.type}>
                         {d.type === 'add' && `+ ${d.key}: ${d.new}`}
                         {d.type === 'remove' && `- ${d.key}: ${d.old}`}
-                        {d.type === 'change' && <>~ {d.key}: <s style={{ opacity: 0.6 }}>{d.old}</s> → {d.new}</>}
+                        {d.type === 'change' && <>~ {d.key}: <s className="opacity-60">{d.old}</s> → {d.new}</>}
                         {d.type === 'same' && `  ${d.key}: ${d.new}`}
                       </DiffLine>
                     ))}

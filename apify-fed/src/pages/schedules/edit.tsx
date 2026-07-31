@@ -97,37 +97,37 @@ export default function ScheduleEditPage() {
   /* ── 状态分发 ── */
   if (loading) {
     return (
-      <div style={{ padding: 24, textAlign: 'center' }}>
+      <div className="p-6 text-center">
         <Spin size="large" />
-        <div style={{ marginTop: 12 }}>加载中...</div>
+        <div className="mt-3">加载中...</div>
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <div style={{ padding: 24 }}>
+      <div className="p-6">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <Alert type="warning" message="定时任务不存在或已被删除" style={{ marginTop: 16 }} />
+        <Alert type="warning" message="定时任务不存在或已被删除" className="mt-4" />
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
-      <div style={{ marginBottom: 24 }}>
+    <div className="p-6 max-w-[900px] mx-auto">
+      <div className="mb-6">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <Title level={3} style={{ margin: '12px 0 0' }}>编辑定时任务</Title>
+        <Title level={3} className="mt-3">编辑定时任务</Title>
         <Text type="secondary">修改定时任务的调度配置和执行动作。</Text>
       </div>
 
       <Form form={form} layout="vertical">
         {/* 基本信息 */}
-        <Card title="基本信息" size="small" style={{ marginBottom: 16 }}>
+        <Card title="基本信息" size="small" className="mb-4">
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入定时任务名称' }, { min: 3, max: 63, message: '名称 3-63 个字符' }]}>
             <Input placeholder="例如：每日数据采集" maxLength={63} />
           </Form.Item>
@@ -137,9 +137,9 @@ export default function ScheduleEditPage() {
         </Card>
 
         {/* 调度时间 */}
-        <Card title="调度时间" size="small" style={{ marginBottom: 16 }}>
+        <Card title="调度时间" size="small" className="mb-4">
           <Form.Item label="Cron 表达式" required>
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space direction="vertical" className="w-full">
               <Cron value={cronValue} setValue={setCronValue} clearButton={false} className="antd-cron-picker" />
               <CronPresetsBar cronValue={cronValue} onChange={setCronValue} />
             </Space>
@@ -158,7 +158,7 @@ export default function ScheduleEditPage() {
         />
 
         {/* 状态 */}
-        <Card size="small" style={{ marginBottom: 16 }}>
+        <Card size="small" className="mb-4">
           <Form.Item name="isEnabled" label="启用" valuePropName="checked">
             <Switch />
           </Form.Item>

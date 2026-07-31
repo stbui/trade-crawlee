@@ -119,7 +119,7 @@ export default function RequestQueueDetailPage() {
       key: 'url',
       ellipsis: true,
       render: (url: string) => (
-        <Text code style={{ fontSize: 12 }}>{url}</Text>
+        <Text code className="text-xs">{url}</Text>
       ),
     },
     {
@@ -182,18 +182,18 @@ export default function RequestQueueDetailPage() {
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
       {/* Header */}
-      <Flex justify="space-between" align="flex-start" style={{ marginBottom: '1.6rem' }}>
+      <Flex justify="space-between" align="flex-start" className="mb-6">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/queues')} type="text" />
           <div>
             <Space>
-              <Title level={4} style={{ margin: 0 }}>
+              <Title level={4} className="m-0">
                 请求队列 {id?.slice(0, 12)}...
               </Title>
               <Tag icon={<UnorderedListOutlined />} color="cyan">默认请求队列</Tag>
             </Space>
             <div>
-              <Text code style={{ fontSize: 12 }}>{id}</Text>
+              <Text code className="text-xs">{id}</Text>
             </div>
           </div>
         </Space>
@@ -212,7 +212,7 @@ export default function RequestQueueDetailPage() {
       </Flex>
 
       {/* 统计卡片 */}
-      <Row gutter={[12, 12]} style={{ marginBottom: '2.4rem' }}>
+      <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
           <Card size="small">
             <StatLabel>总计</StatLabel>
@@ -222,19 +222,19 @@ export default function RequestQueueDetailPage() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <StatLabel>等待中</StatLabel>
-            <StatValue style={{ color: '#d48806' }}>{stats.pending}</StatValue>
+            <StatValue className="text-[#d48806]">{stats.pending}</StatValue>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
             <StatLabel>已处理</StatLabel>
-            <StatValue style={{ color: '#22b455' }}>{stats.handled}</StatValue>
+            <StatValue className="text-[#22b455]">{stats.handled}</StatValue>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
             <StatLabel>失败</StatLabel>
-            <StatValue style={{ color: '#e03c31' }}>{stats.failed}</StatValue>
+            <StatValue className="text-[#e03c31]">{stats.failed}</StatValue>
           </Card>
         </Col>
       </Row>
@@ -242,7 +242,7 @@ export default function RequestQueueDetailPage() {
       {/* 柱状图 */}
       {chartData.length > 0 && (
         <ChartBlock>
-          <Title level={5} style={{ marginBottom: 12 }}>请求状态分布</Title>
+          <Title level={5} className="mb-3">请求状态分布</Title>
           <Card size="small" styles={{ body: { padding: 16 } }}>
             <Bar
               data={chartData}
@@ -266,7 +266,7 @@ export default function RequestQueueDetailPage() {
       )}
 
       {/* 请求列表 */}
-      <Title level={5} style={{ marginBottom: 12 }}>
+      <Title level={5} className="mb-3">
         请求列表（{total}）
       </Title>
       <Card size="small" styles={{ body: { padding: 0 } }}>

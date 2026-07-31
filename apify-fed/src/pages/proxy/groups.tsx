@@ -31,14 +31,14 @@ export default function ProxyGroupsPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: '4rem', textAlign: 'center' }}>
+      <div className="p-16 text-center">
         <Spin tip="加载中…" />
       </div>
     );
   }
 
   return (
-    <div style={{ paddingTop: '2.4rem' }}>
+    <div className="pt-6">
       <Table<Proxy>
         columns={columns}
         dataSource={proxies}

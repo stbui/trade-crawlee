@@ -108,7 +108,7 @@ export default function ActorMonitoringPage() {
   if (loading) return <PageLoader />;
 
   return (
-    <div style={{ maxWidth: 1000 }}>
+    <div className="max-w-[1000px]">
       <RangeBar>
         {(['24h', '7d', '30d', '90d'] as Range[]).map(r => (
           <RangeBtn key={r} $a={range === r} onClick={() => setRange(r)}>{r}</RangeBtn>

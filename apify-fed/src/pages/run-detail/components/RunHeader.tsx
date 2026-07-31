@@ -57,10 +57,10 @@ export function RunHeader({
 
   return (
     <Card variant="borderless" styles={{ body: { padding: token.paddingLG } }}>
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+      <Space orientation="vertical" size="small" className="w-full">
         <Flex align="center" gap="small">
           <Button type="text" icon={<LeftOutlined />} onClick={onBack} data-test="actor-job-header-back-button" />
-          <Title level={4} style={{ margin: 0, fontWeight: 650 }}>运行</Title>
+          <Title level={4} className="m-0 font-[650]">运行</Title>
           <Flex align="center" gap="small">
             <Avatar
               size={20}
@@ -76,22 +76,22 @@ export function RunHeader({
             >
               {run.actorName || run.actorId}
             </Typography.Link>
-            <Tag style={{ margin: 0, fontSize: '1.2rem', borderRadius: 4 }}>执行器</Tag>
+            <Tag className="m-0 text-[1.2rem] rounded">执行器</Tag>
           </Flex>
 
-          <Flex gap="small" style={{ marginLeft: '1rem' }}>
+          <Flex gap="small" className="ml-4">
             <Button type="text" icon={<LeftOutlined />} disabled={!prevRun} onClick={onPrevRun} title="前一个运行" />
             <Button type="text" icon={<RightOutlined />} disabled={!nextRun} onClick={onNextRun} title="后一个运行" />
           </Flex>
 
-          <Flex align="center" gap="small" style={{ marginLeft: 'auto' }}>
+          <Flex align="center" gap="small" className="ml-auto">
             <Dropdown
               menu={{ items: actionMenuItems, onClick: ({ key }) => onAction(key) }}
               trigger={['click']}
               placement="bottomRight"
             >
               <Button data-test="actor-run-actions-button">
-                操作 <DownOutlined style={{ marginLeft: 2 }} />
+                操作 <DownOutlined className="ml-0.5" />
               </Button>
             </Dropdown>
             <Button onClick={onShowApi}>API</Button>
@@ -106,7 +106,7 @@ export function RunHeader({
           </Tag>
           {run.statusMessage && (
             <>
-              <Divider type="vertical" style={{ height: 14, borderInlineStart: '1px solid rgb(228,229,230)' }} />
+              <Divider type="vertical" className="h-3.5 border-s border-[rgb(228,229,230)]" />
               <Text ellipsis={{ tooltip: run.statusMessage }}>
                 {run.statusMessage}
               </Text>
@@ -117,7 +117,7 @@ export function RunHeader({
             <Text type="secondary">${run.usageUsd.toFixed(3)}</Text>
           )}
 
-          <Divider type="vertical" style={{ height: 16, borderInlineStart: '1px solid rgb(228,229,230)' }} />
+          <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
 
           <Text type="secondary">
             {run.startedAt
@@ -128,7 +128,7 @@ export function RunHeader({
             }
           </Text>
 
-          <Divider type="vertical" style={{ height: 16, borderInlineStart: '1px solid rgb(228,229,230)' }} />
+          <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
 
           <Text type="secondary">
             {run.runTimeSecs != null && run.runTimeSecs > 0
@@ -140,7 +140,7 @@ export function RunHeader({
 
           {run.status === 'running' && (
             <>
-              <Divider type="vertical" style={{ height: 16, borderInlineStart: '1px solid rgb(228,229,230)' }} />
+              <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
               <Text style={{ fontWeight: 500, color: token.colorPrimary }}>
                 数据: {run.itemsCount ?? 0} 条
               </Text>
@@ -177,7 +177,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
     {
       key: 'build',
       label: '构建',
-      children: <>{run.buildNumber ? <Text code>{run.buildNumber}</Text> : <Text type="secondary">-</Text>}{run.buildId && <Text type="secondary" style={{ marginLeft: 8 }}>({run.buildId.slice(0, 8)}…)</Text>}</>,
+      children: <>{run.buildNumber ? <Text code>{run.buildNumber}</Text> : <Text type="secondary">-</Text>}{run.buildId && <Text type="secondary" className="ml-2">({run.buildId.slice(0, 8)}…)</Text>}</>,
     },
     {
       key: 'exitCode',
@@ -194,7 +194,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
     ...(run.userAgent ? [{
       key: 'userAgent',
       label: '用户代理',
-      children: <Text code style={{ fontSize: 11 }}>{run.userAgent}</Text>,
+      children: <Text code className="text-[11px]">{run.userAgent}</Text>,
     }] : []),
   ], [run]);
 
@@ -220,17 +220,17 @@ function DetailsPanelContent({ run }: { run: Run }) {
     { title: '事件', dataIndex: 'event', key: 'event', render: (_, record) => (
       <div>
         <Text strong>{record.eventTitle}</Text>
-        {record.eventDescription && <Text type="secondary" style={{ display: 'block', fontSize: '1.1rem' }}>{record.eventDescription}</Text>}
+        {record.eventDescription && <Text type="secondary" className="block text-[1.1rem]">{record.eventDescription}</Text>}
       </div>
     ) },
     { title: '单价', dataIndex: 'eventPriceUsd', key: 'unitPrice', align: 'right', render: (v: number) => `$${v.toFixed(4)}` },
     { title: '计数', dataIndex: 'count', key: 'count', align: 'right', render: (v: number) => v },
     { title: '小计', key: 'subtotal', align: 'right', render: (_, record) => (
-      <Text style={{ fontVariantNumeric: 'tabular-nums' }}>${(record.eventPriceUsd * record.count).toFixed(4)}</Text>
+      <Text className="tabular-nums">${(record.eventPriceUsd * record.count).toFixed(4)}</Text>
     ) },
     { title: 'Type', dataIndex: 'type', key: 'type', render: (_, record) => (
-      <Text type="secondary" style={{ fontSize: '1.1rem' }}>
-        {record.isPrimaryEvent && <Text type="warning" style={{ marginRight: 4 }}>★</Text>}
+      <Text type="secondary" className="text-[1.1rem]">
+        {record.isPrimaryEvent && <Text type="warning" className="mr-1">★</Text>}
         {record.isOneTimeEvent ? 'one-time' : 'recurring'}
       </Text>
     ) },
@@ -251,15 +251,15 @@ function DetailsPanelContent({ run }: { run: Run }) {
   const hasOptions = Object.keys(options).length > 0;
 
   return (
-    <Card bordered style={{ margin: '0 2.4rem 1.2rem' }}>
-      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+    <Card bordered className="mx-[2.4rem] mb-[1.2rem]">
+      <Space orientation="vertical" size="middle" className="w-full">
         <Descriptions title="运行时间" column={2} size="small" items={runtimeItems} />
         {hasOptions && <Descriptions title="选项" column={2} size="small" items={optionItems} />}
         <Descriptions title="资源用量" column={2} size="small" items={resourceItems} />
         {(eventEntries.length > 0 || run.platformBillingModel) && (
           <div>
-            <Text strong style={{ display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Pricing {run.platformBillingModel && <Text type="secondary" style={{ fontWeight: 400 }}>· {run.platformBillingModel}</Text>}
+            <Text strong className="block mb-2 uppercase tracking-[0.05em]">
+              Pricing {run.platformBillingModel && <Text type="secondary" className="font-normal">· {run.platformBillingModel}</Text>}
             </Text>
             {eventEntries.length > 0 ? (
               <Table
@@ -277,7 +277,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
                 ) : null}
               />
             ) : (
-              <Text type="secondary" style={{ fontSize: '1.3rem' }}>无定价事件</Text>
+              <Text type="secondary" className="text-[1.3rem]">无定价事件</Text>
             )}
           </div>
         )}

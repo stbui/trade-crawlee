@@ -87,7 +87,7 @@ function OverviewContent() {
   return (
     <>
       {/* 统计卡片网格 */}
-      <Row gutter={[12, 12]} style={{ marginBottom: '1.6rem' }}>
+      <Row gutter={[12, 12]} className="mb-6">
         {statsLoading
           ? <Col span={24}><LoadingCenter><Spin /></LoadingCenter></Col>
           : statCards.map(card => (
@@ -109,7 +109,7 @@ function OverviewContent() {
         <Col xs={24} md={12}>
           <Card size="small" title="近 14 日运行趋势">
             {dailyLoading ? (
-              <Flex justify="center" style={{ height: 150, paddingTop: 60 }}><Spin /></Flex>
+              <Flex justify="center" className="h-[150px] pt-[60px]"><Spin /></Flex>
             ) : dailyRuns.length === 0 ? (
               <FlexCenter150>暂无运行数据</FlexCenter150>
             ) : (
@@ -124,7 +124,7 @@ function OverviewContent() {
                     </Tooltip>
                   ))}
                 </BarFlex>
-                <Flex justify="space-between" style={{ marginTop: 8 }}>
+                <Flex justify="space-between" className="mt-2">
                   <BarDate>{dailyRuns[0]?.date ?? ''}</BarDate>
                   <BarDate>{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</BarDate>
                 </Flex>
@@ -138,7 +138,7 @@ function OverviewContent() {
             {statusData.length === 0 ? (
               <FlexCenter150>暂无运行数据</FlexCenter150>
             ) : (
-              <div style={{ marginTop: 8 }}>
+              <div className="mt-2">
                 {statusData.map(s => (
                   <StatusDistBlock key={s.label}>
                     <StatusFlexRow>
@@ -148,7 +148,7 @@ function OverviewContent() {
                         showInfo={false}
                         strokeColor={s.color}
                         size="small"
-                        style={{ flex: 1, margin: 0 }}
+                        className="flex-1 m-0"
                       />
                       <StatusValue>{s.value}</StatusValue>
                       <StatusPct>{s.pct}%</StatusPct>
@@ -186,8 +186,8 @@ export default function InsightsPage() {
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
       {/* 页面头部 */}
-      <Title level={4} style={{ fontWeight: 650, marginBottom: 4 }}>数据洞察</Title>
-      <Paragraph type="secondary" style={{ marginBottom: '1.6rem' }}>
+      <Title level={4} className="font-[650] mb-1">数据洞察</Title>
+      <Paragraph type="secondary" className="mb-6">
         追踪平台用量、变现和性能指标。
       </Paragraph>
 

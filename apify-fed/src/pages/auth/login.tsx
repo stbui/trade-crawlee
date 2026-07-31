@@ -34,19 +34,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f5f5f5' }}>
-      <div style={{ width: 400, padding: 40, background: '#fff', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-        <Title level={3} style={{ textAlign: 'center', marginBottom: 8 }}>登录 Apify</Title>
-        <Text type="secondary" style={{ display: 'block', textAlign: 'center', marginBottom: 32 }}>登录你的账户以继续</Text>
+    <div className="flex justify-center items-center min-h-screen bg-[#f5f5f5]">
+      <div className="w-[400px] p-10 bg-white rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+        <Title level={3} className="text-center mb-2">登录 Apify</Title>
+        <Text type="secondary" className="block text-center mb-8">登录你的账户以继续</Text>
 
-        {error && <Alert message={error} type="error" showIcon style={{ marginBottom: 16 }} />}
+        {error && <Alert message={error} type="error" showIcon className="mb-4" />}
 
-        <div style={{ marginBottom: 16 }}>
-          <Text style={{ display: 'block', marginBottom: 6 }}>用户名或邮箱</Text>
+        <div className="mb-4">
+          <Text className="block mb-1.5">用户名或邮箱</Text>
           <Input value={username} onChange={e => setUsername(e.target.value)} placeholder="输入用户名或邮箱" onPressEnter={handleSubmit} />
         </div>
-        <div style={{ marginBottom: 24 }}>
-          <Text style={{ display: 'block', marginBottom: 6 }}>密码</Text>
+        <div className="mb-6">
+          <Text className="block mb-1.5">密码</Text>
           <Input.Password value={password} onChange={e => setPassword(e.target.value)} placeholder="输入密码" onPressEnter={handleSubmit} />
         </div>
 
@@ -54,7 +54,7 @@ export default function LoginPage() {
           登录
         </Button>
 
-        <div style={{ textAlign: 'center', marginTop: 16 }}>
+        <div className="text-center mt-4">
           <Text type="secondary">还没有账户？</Text>
           <Button type="link" onClick={() => navigate('/apify/register')}>注册</Button>
         </div>

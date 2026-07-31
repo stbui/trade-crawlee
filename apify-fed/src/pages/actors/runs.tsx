@@ -186,7 +186,7 @@ export default function ActorRunsPage() {
       key: 'runNumber',
       width: 60,
       sorter: (a: Run, b: Run) => a.runNumber - b.runNumber,
-      render: (v: number) => <span style={{ color: 'rgb(109,113,120)', fontFamily: 'monospace' }}>{v}</span>,
+      render: (v: number) => <span className="text-[#6d7178] font-mono">{v}</span>,
     },
     {
       title: '状态',
@@ -196,7 +196,7 @@ export default function ActorRunsPage() {
         const sc = STATUS_CONF[r.status] || STATUS_CONF.pending;
         return <>
           <StatusChip $bg={sc.bg} $fg={sc.fg}>{sc.label}</StatusChip>
-          {r.statusMessage && <div style={{ fontSize: '1.1rem', color: 'rgb(109,113,120)', marginTop: '0.2rem' }}>{r.statusMessage.substring(0, 60)}</div>}
+          {r.statusMessage && <div className="text-[1.1rem] text-[#6d7178] mt-[0.2rem]">{r.statusMessage.substring(0, 60)}</div>}
         </>;
       },
     },
@@ -206,7 +206,7 @@ export default function ActorRunsPage() {
       key: 'itemsCount',
       align: 'right' as const,
       sorter: (a: Run, b: Run) => (a.itemsCount || 0) - (b.itemsCount || 0),
-      render: (v: number) => <span style={{ fontWeight: 500, color: 'rgb(31,33,35)' }}>{v ?? 0}</span>,
+      render: (v: number) => <span className="font-medium text-[#1f2123]">{v ?? 0}</span>,
     },
     {
       title: '用量',
@@ -214,42 +214,42 @@ export default function ActorRunsPage() {
       align: 'right' as const,
       render: (_: unknown, r: Run) =>
         r.usageUsd != null && r.usageUsd > 0
-          ? <span style={{ color: 'rgb(109,113,120)' }}>${r.usageUsd.toFixed(3)}</span>
-          : <span style={{ color: 'rgb(109,113,120)' }}>—</span>,
+          ? <span className="text-[#6d7178]">${r.usageUsd.toFixed(3)}</span>
+          : <span className="text-[#6d7178]">—</span>,
     },
     {
       title: '开始时间',
       dataIndex: 'startedAt',
       key: 'startedAt',
       sorter: (a: Run, b: Run) => new Date(a.startedAt || 0).getTime() - new Date(b.startedAt || 0).getTime(),
-      render: (v: string) => <span style={{ color: 'rgb(109,113,120)', fontSize: '1.2rem' }}>{fmtDate(v)}</span>,
+      render: (v: string) => <span className="text-[#6d7178] text-[1.2rem]">{fmtDate(v)}</span>,
     },
     {
       title: '结束时间',
       key: 'finishedAt',
-      render: (_: unknown, r: Run) => <span style={{ color: 'rgb(109,113,120)', fontSize: '1.2rem' }}>{fmtDate(r.finishedAt)}</span>,
+      render: (_: unknown, r: Run) => <span className="text-[#6d7178] text-[1.2rem]">{fmtDate(r.finishedAt)}</span>,
     },
     {
       title: '耗时',
       dataIndex: 'durationMs',
       key: 'durationMs',
       sorter: (a: Run, b: Run) => (a.durationMs || 0) - (b.durationMs || 0),
-      render: (v: number) => <span style={{ color: 'rgb(109,113,120)' }}>{fmtDuration(v)}</span>,
+      render: (v: number) => <span className="text-[#6d7178]">{fmtDuration(v)}</span>,
     },
     {
       title: '构建',
       key: 'build',
-      render: (_: unknown, r: Run) => <span style={{ color: 'rgb(109,113,120)' }}>{r.buildNumber || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.buildNumber || '-'}</span>,
     },
     {
       title: '来源',
       key: 'origin',
-      render: (_: unknown, r: Run) => <span style={{ color: 'rgb(109,113,120)' }}>{r.origin || r.triggerType || '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.origin || r.triggerType || '-'}</span>,
     },
     {
       title: '内存',
       key: 'memory',
-      render: (_: unknown, r: Run) => <span style={{ color: 'rgb(109,113,120)' }}>{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
+      render: (_: unknown, r: Run) => <span className="text-[#6d7178]">{r.memoryMb ? `${r.memoryMb} MB` : '-'}</span>,
     },
     {
       title: '操作',
@@ -265,24 +265,24 @@ export default function ActorRunsPage() {
   if (loading && !list.length) return <PageLoader />;
 
   return (
-    <div style={{ padding: 16 }}>
+    <div className="p-4">
       <ToolRow>
         <Input
           placeholder="搜索运行编号..."
           prefix={<SearchOutlined />}
           value={search}
           onChange={e => onSearchChange(e.target.value)}
-          style={{ width: 240 }}
+          className="w-[240px]"
           allowClear
         />
         <Select
           value={statusFilter}
           onChange={onStatusChange}
           options={STATUS_FILTERS}
-          style={{ width: 140 }}
+          className="w-[140px]"
           size="small"
         />
-        <div style={{ flex: 1 }} />
+        <div className="flex-1" />
       </ToolRow>
 
       <Table
@@ -298,7 +298,7 @@ export default function ActorRunsPage() {
         }}
         onRow={(record) => ({
           onClick: () => navigate(`/apify/actors/${actorId}/runs/${record.id}`),
-          style: { cursor: 'pointer' },
+          className: 'cursor-pointer',
         })}
         locale={{ emptyText: '暂无运行记录' }}
       />

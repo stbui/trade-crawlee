@@ -199,7 +199,7 @@ export default function KvStoreDetailPage() {
           : JSON.stringify(record.value);
         return (
           <Tooltip title={valStr.length > 200 ? valStr.slice(0, 500) : valStr}>
-            <Text code style={{ fontSize: 12, maxWidth: 300 }} ellipsis>
+            <Text code className="text-xs max-w-[300px]" ellipsis>
               {valStr.slice(0, 150)}
             </Text>
           </Tooltip>
@@ -243,7 +243,7 @@ export default function KvStoreDetailPage() {
   if (error) {
     return (
       <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} style={{ marginBottom: '1.6rem' }} />
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} className="mb-[1.6rem]" />
         <Result
           status="error"
           title="加载失败"
@@ -257,18 +257,18 @@ export default function KvStoreDetailPage() {
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
       {/* Header */}
-      <Flex justify="space-between" align="flex-start" style={{ marginBottom: '1.6rem' }}>
+      <Flex justify="space-between" align="flex-start" className="mb-[1.6rem]">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/storage/kv-stores')} type="text" />
           <div>
             <Space>
-              <Title level={4} style={{ margin: 0 }}>
+              <Title level={4} className="m-0">
                 Key-Value Store {id?.slice(0, 12)}...
               </Title>
               <Tag icon={<KeyOutlined />} color="purple">默认 KV 存储</Tag>
             </Space>
             <div>
-              <Text code style={{ fontSize: 12 }}>{id}</Text>
+              <Text code className="text-xs">{id}</Text>
             </div>
           </div>
         </Space>
@@ -290,23 +290,23 @@ export default function KvStoreDetailPage() {
       </Flex>
 
       {/* 统计卡片 */}
-      <Row gutter={[12, 12]} style={{ marginBottom: '2.4rem' }}>
+      <Row gutter={[12, 12]} className="mb-[2.4rem]">
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>Keys</Text>
-            <div style={{ fontSize: 24, fontWeight: 600 }}>{entries.length}</div>
+            <Text type="secondary" className="text-xs">Keys</Text>
+            <div className="text-2xl font-semibold">{entries.length}</div>
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Text type="secondary" style={{ fontSize: 12 }}>大小</Text>
-            <div style={{ fontSize: 24, fontWeight: 600 }}>{fmtBytes(totalBytes)}</div>
+            <Text type="secondary" className="text-xs">大小</Text>
+            <div className="text-2xl font-semibold">{fmtBytes(totalBytes)}</div>
           </Card>
         </Col>
       </Row>
 
       {/* Keys 列表 — Table */}
-      <Title level={5} style={{ marginBottom: 12 }}>
+      <Title level={5} className="mb-3">
         Keys（{entries.length}）
       </Title>
 
@@ -325,13 +325,7 @@ export default function KvStoreDetailPage() {
                 ? record.value
                 : JSON.stringify(record.value, null, 2);
               return (
-                <pre style={{
-                  background: '#f5f5f5', border: '1px solid #e6e8ea',
-                  borderRadius: 6, padding: 12,
-                  fontFamily: 'IBM Plex Mono, monospace', fontSize: 12,
-                  maxHeight: 400, overflow: 'auto', margin: 0,
-                  whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                }}>
+                <pre className="bg-[#f5f5f5] border border-[#e6e8ea] rounded-md p-3 text-xs max-h-[400px] overflow-auto m-0 whitespace-pre-wrap break-words" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
                   {valStr}
                 </pre>
               );
@@ -372,7 +366,7 @@ export default function KvStoreDetailPage() {
             />
           </Form.Item>
           <Form.Item name="value" label="Value">
-            <TextArea rows={5} placeholder='{"key": "value"}' style={{ fontFamily: 'monospace' }} />
+            <TextArea rows={5} placeholder='{"key": "value"}' className="font-mono" />
           </Form.Item>
         </Form>
       </Modal>

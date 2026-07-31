@@ -289,6 +289,13 @@ export class RunService {
       const run = await this.getRunById(id, userFilter);
       if (!run) return false;
     }
+
+    // 级联删除关联的运行日志
+    await drizzle
+      .delete(apifyRunLogTable)
+      .where(eq(apifyRunLogTable.run_id, id))
+      .execute();
+
     await drizzle
       .delete(apifyRunTable)
       .where(eq(apifyRunTable.id, id))

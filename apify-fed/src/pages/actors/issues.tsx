@@ -165,7 +165,7 @@ export default function ActorIssuesPage() {
           <Table>
             <thead>
               <tr>
-                <TH style={{ width: '50%' }}>问题</TH>
+                <TH className="w-1/2">问题</TH>
                 <TH>严重程度</TH>
                 <TH>状态</TH>
                 <TH>报告人</TH>
@@ -190,7 +190,7 @@ export default function ActorIssuesPage() {
                   ];
                 return (
                   <tr key={i.id}>
-                    <TD style={{ fontWeight: 500 }}>{i.title}</TD>
+                    <TD className="font-medium">{i.title}</TD>
                     <TD><Badge $bg={sev.bg} $color={sev.color}>{sev.label}</Badge></TD>
                     <TD><Badge $bg={sm.bg} $color={sm.color}>{sm.label}</Badge></TD>
                     <TD className="muted">{i.reporter}</TD>
@@ -220,14 +220,14 @@ export default function ActorIssuesPage() {
         okText="提交"
         cancelText="取消"
       >
-        <div style={{ display: 'grid', gap: '1.2rem', paddingTop: '0.8rem' }}>
+        <div className="grid gap-5 pt-2">
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontWeight: 500, fontSize: '1.3rem' }}>标题 *</label>
+            <label className="block mb-1 font-medium text-sm">标题 *</label>
             <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="描述问题..." />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontWeight: 500, fontSize: '1.3rem' }}>严重程度</label>
-            <Select value={newSeverity} onChange={setNewSeverity} style={{ width: '100%' }}
+            <label className="block mb-1 font-medium text-sm">严重程度</label>
+            <Select value={newSeverity} onChange={setNewSeverity} className="w-full"
               options={[
                 { value: 'critical', label: '严重' },
                 { value: 'high', label: '高' },
@@ -236,7 +236,7 @@ export default function ActorIssuesPage() {
               ]} />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontWeight: 500, fontSize: '1.3rem' }}>详细描述</label>
+            <label className="block mb-1 font-medium text-sm">详细描述</label>
             <Input.TextArea value={newDesc} onChange={e => setNewDesc(e.target.value)} rows={4} placeholder="补充细节..." />
           </div>
         </div>

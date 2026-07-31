@@ -91,7 +91,7 @@ export default function StorePage() {
       <Bar>
         <BarLeft>
           <SearchWrap>
-            <SearchOutlined style={{ position: 'absolute', left: 10, top: 9, color: '#bbb', zIndex: 1 }} />
+            <SearchOutlined className="absolute left-[10px] top-[9px] text-[#bbb] z-[1]" />
             <SearchInput
               placeholder="搜索执行器..."
               value={search}
@@ -131,11 +131,11 @@ export default function StorePage() {
             <CardDesc>{a.description || '暂无描述'}</CardDesc>
 
             <CardFooter>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '1.2rem', color: '#999' }}>
+              <div className="flex items-center gap-1.5 text-xs text-[#999]">
                 {a.totalRuns > 0 && <span>▶ {a.totalRuns} 次</span>}
                 <span>v{a.version || 1}</span>
               </div>
-              <span style={{ fontSize: '1.2rem', color: '#999' }}>{a.sourceType || 'script'}</span>
+              <span className="text-xs text-[#999]">{a.sourceType || 'script'}</span>
             </CardFooter>
 
             <RunBtn

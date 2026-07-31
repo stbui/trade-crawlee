@@ -68,12 +68,12 @@ export default function ScheduleNewPage() {
   }, [form, cronValue, actions, navigate, message]);
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
-      <div style={{ marginBottom: 24 }}>
+    <div className="p-6 max-w-[900px] mx-auto">
+      <div className="mb-6">
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/schedules')}>返回</Button>
         </Space>
-        <Title level={3} style={{ margin: '12px 0 0' }}>新建定时任务</Title>
+        <Title level={3} className="m-0 mt-3">新建定时任务</Title>
         <Text type="secondary">配置 cron 表达式和关联的执行动作，定时自动运行。</Text>
       </div>
 
@@ -83,7 +83,7 @@ export default function ScheduleNewPage() {
         initialValues={{ timezone: 'Asia/Shanghai', isEnabled: true, isExclusive: false }}
       >
         {/* 基本信息 */}
-        <Card title="基本信息" size="small" style={{ marginBottom: 16 }}>
+        <Card title="基本信息" size="small" className="mb-4">
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入定时任务名称' }, { min: 3, max: 63, message: '名称 3-63 个字符' }]}>
             <Input placeholder="例如：每日数据采集" maxLength={63} />
           </Form.Item>
@@ -93,9 +93,9 @@ export default function ScheduleNewPage() {
         </Card>
 
         {/* 调度时间 */}
-        <Card title="调度时间" size="small" style={{ marginBottom: 16 }}>
+        <Card title="调度时间" size="small" className="mb-4">
           <Form.Item label="Cron 表达式" required>
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space direction="vertical" className="w-full">
               <Cron value={cronValue} setValue={setCronValue} clearButton={false} className="antd-cron-picker" />
               <CronPresetsBar cronValue={cronValue} onChange={setCronValue} />
             </Space>
@@ -114,7 +114,7 @@ export default function ScheduleNewPage() {
         />
 
         {/* 启用开关 */}
-        <Card size="small" style={{ marginBottom: 16 }}>
+        <Card size="small" className="mb-4">
           <Form.Item name="isEnabled" label="创建后启用" valuePropName="checked">
             <Switch />
           </Form.Item>
@@ -124,7 +124,7 @@ export default function ScheduleNewPage() {
         <Alert
           type="info" showIcon
           message="创建后可通过详情页查看运行记录和统计。你随时可以暂停或修改此定时任务。"
-          style={{ marginBottom: 16 }}
+          className="mb-4"
         />
 
         <Flex justify="flex-end" gap={8}>

@@ -13,6 +13,7 @@ import {
 import { resolve } from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
 import { WorkspaceService } from './workspace.service';
+import { PutFileDto } from './workspace.dtos';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { generatePackageJson } from './package-gen';
 
@@ -55,7 +56,7 @@ export class WorkspaceController {
   async put(
     @Param('id') id: string,
     @Query('path') filePath: string,
-    @Body() body: { content?: string; isDirectory?: boolean },
+    @Body() body: PutFileDto,
   ) {
     if (!filePath) throw new BadRequestException('缺少 path 参数');
     if (WorkspaceService.BLOCKED_WORKSPACE_FILES.has(filePath.split('/').pop() || '')) throw new BadRequestException('禁止操作此文件');

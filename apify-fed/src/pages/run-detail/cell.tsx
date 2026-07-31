@@ -13,7 +13,7 @@ function AttachmentList({ items }: { items: Record<string, unknown>[] }) {
         const name = (att.name || att.fileName || att.filename || `附件 ${i + 1}`) as string;
         const url = (att.url || att.link || att.path || '') as string;
         return (
-          <Tag key={i} style={{ margin: 0, maxWidth: 200 }}>
+          <Tag key={i} className="m-0 max-w-[200px]">
             <Typography.Link
               href={url} target="_blank" rel="noopener noreferrer"
             >
@@ -40,7 +40,7 @@ export function renderCell(value: unknown) {
         alt=""
         width={40}
         height={40}
-        style={{ borderRadius: 4, objectFit: 'cover' }}
+        className="rounded-[4px] object-cover"
         preview={{ mask: null }}
       />
     );
@@ -50,7 +50,7 @@ export function renderCell(value: unknown) {
   if (isFileUrl(value)) {
     return (
       <Typography.Link href={value as string} target="_blank" rel="noopener noreferrer"
-        style={{ wordBreak: 'break-all', }}
+        className="break-all"
       >
         {value as string}
       </Typography.Link>
@@ -73,7 +73,7 @@ export function renderCell(value: unknown) {
   }
 
   if (typeof value === 'number') {
-    return <Text style={{ textAlign: 'right', }}>{fmtNum(value)}</Text>;
+    return <Text className="text-right">{fmtNum(value)}</Text>;
   }
 
   if (typeof value === 'object') {

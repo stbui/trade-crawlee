@@ -72,9 +72,9 @@ function explainCron(cron: string): string {
 function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub: string; color?: string }) {
   return (
     <Card size="small">
-      <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
+      <Text type="secondary" className="text-xs">{label}</Text>
       <StatValue style={{ color }}>{value}</StatValue>
-      <Text type="secondary" style={{ fontSize: 12 }}>{sub}</Text>
+      <Text type="secondary" className="text-xs">{sub}</Text>
     </Card>
   );
 }
@@ -86,18 +86,18 @@ function ActionDisplay({ actions }: { actions: ScheduleAction[] }) {
     return <Text type="secondary">未配置执行动作</Text>;
   }
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space direction="vertical" className="w-full">
       {actions.map((a, i) => (
-        <Card key={i} size="small" style={{ background: '#fafafa' }} bordered>
+        <Card key={i} size="small" className="bg-[#fafafa]" bordered>
           <Flex justify="space-between" align="center">
             <Space>
               <Tag color={a.type === 'RUN_ACTOR' ? 'blue' : 'purple'}>
                 {a.type === 'RUN_ACTOR' ? 'Actor' : 'Task'}
               </Tag>
-              <Text code style={{ fontSize: 12 }}>{a.actorId || a.actorTaskId || '—'}</Text>
+              <Text code className="text-xs">{a.actorId || a.actorTaskId || '—'}</Text>
             </Space>
             {a.input && Object.keys(a.input).length > 0 && (
-              <Text type="secondary" style={{ fontSize: 12 }}>有输入参数</Text>
+              <Text type="secondary" className="text-xs">有输入参数</Text>
             )}
           </Flex>
         </Card>
@@ -114,11 +114,11 @@ function RecentRunsTable({ runs, loading, onRowClick }: { runs: Run[]; loading: 
       rowKey="id" dataSource={runs} loading={loading}
       scroll={{ x: 600 }} pagination={false}
       locale={{ emptyText: '暂无运行记录' }} size="small"
-      onRow={(r) => ({ style: { cursor: 'pointer' }, onClick: () => onRowClick(r.id) })}
+      onRow={(r) => ({ className: 'cursor-pointer', onClick: () => onRowClick(r.id) })}
       columns={[
         {
           title: '运行 ID', dataIndex: 'id', width: 180,
-          render: (id: string) => <Text code style={{ fontSize: 12 }}>{id?.slice(0, 16)}</Text>,
+          render: (id: string) => <Text code className="text-xs">{id?.slice(0, 16)}</Text>,
         },
         {
           title: '状态', dataIndex: 'status', width: 120,
@@ -152,9 +152,9 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
 
   return (
     <>
-      <Title level={5} style={{ marginBottom: 12 }}>输入参数</Title>
+      <Title level={5} className="mb-3">输入参数</Title>
       {allInputs.map((action, i) => (
-        <Card key={i} size="small" style={{ marginBottom: 12 }} title={
+        <Card key={i} size="small" className="mb-3" title={
           <Space>
             <Tag>{action.type === 'RUN_ACTOR' ? 'Actor' : 'Task'}</Tag>
             <Text code>{action.actorId || action.actorTaskId}</Text>
@@ -198,10 +198,10 @@ function DetailToolbar({
   ];
 
   return (
-    <Flex justify="space-between" align="flex-start" style={{ marginBottom: 8 }}>
+    <Flex justify="space-between" align="flex-start" className="mb-2">
       <Space>
         <Button icon={<ArrowLeftOutlined />} onClick={onBack} type="text" />
-        <Title level={3} style={{ margin: 0 }}>
+        <Title level={3} className="m-0">
           {schedule.name || `Schedule ${schedule.id?.slice(0, 8)}`}
         </Title>
       </Space>
@@ -375,13 +375,13 @@ export default function ScheduleDetailPage() {
       />
 
       {/* Meta 信息 */}
-      <Descriptions size="small" column={4} style={{ marginBottom: 24 }}>
+      <Descriptions size="small" column={4} className="mb-6">
         <Descriptions.Item label="状态">
           <Tag color={schedule.isEnabled ? 'green' : 'red'}>{schedule.isEnabled ? 'Active' : 'Paused'}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Cron">
           <CronTag icon={<ClockCircleOutlined />}>{schedule.cronExpression || '—'}</CronTag>
-          <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>{explainCron(schedule.cronExpression)}</Text>
+          <Text type="secondary" className="text-xs ml-2">{explainCron(schedule.cronExpression)}</Text>
         </Descriptions.Item>
         <Descriptions.Item label="时区">{schedule.timezone || '—'}</Descriptions.Item>
         <Descriptions.Item label="创建时间">
@@ -393,12 +393,12 @@ export default function ScheduleDetailPage() {
       </Descriptions>
 
       {schedule.description && (
-        <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>{schedule.description}</Text>
+        <Text type="secondary" className="block mb-6">{schedule.description}</Text>
       )}
 
       {/* 概览卡片 */}
-      <Title level={5} style={{ marginBottom: 12 }}>概览</Title>
-      <Row gutter={[12, 12]} style={{ marginBottom: 24 }}>
+      <Title level={5} className="mb-3">概览</Title>
+      <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
           <StatCard label="总运行数" value={stats.total} sub="历史运行次数" />
         </Col>
@@ -414,14 +414,14 @@ export default function ScheduleDetailPage() {
       </Row>
 
       {/* 执行动作列表 */}
-      <Title level={5} style={{ marginBottom: 12 }}>执行动作</Title>
-      <Card size="small" style={{ marginBottom: 24 }}>
+      <Title level={5} className="mb-3">执行动作</Title>
+      <Card size="small" className="mb-6">
         <ActionDisplay actions={schedule.actions} />
       </Card>
 
       {/* 最近运行 */}
-      <Title level={5} style={{ marginBottom: 12 }}>最近运行</Title>
-      <Card size="small" style={{ marginBottom: 24 }}>
+      <Title level={5} className="mb-3">最近运行</Title>
+      <Card size="small" className="mb-6">
         <RecentRunsTable runs={scheduleRuns} loading={runsLoading} onRowClick={(id) => navigate(`/apify/actors/runs/${id}`)} />
       </Card>
 

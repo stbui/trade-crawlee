@@ -20,12 +20,9 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router';
 import styled from 'styled-components';
 
-import { THEME } from '@/components';
 import PageLayout from '@/components/page-layout';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
-
-const T = THEME;
 
 /* ================================================================
    样式
@@ -77,7 +74,7 @@ function EnvEditor({
   return (
     <div>
       {rows.length === 0 && (
-        <Typography.Text type="secondary" style={{ display: 'block', marginBottom: '0.8rem', fontSize: '1.2rem' }}>
+        <Typography.Text type="secondary" className="block mb-[0.8rem] text-[1.2rem]">
           暂无环境变量
         </Typography.Text>
       )}
@@ -87,13 +84,13 @@ function EnvEditor({
             value={r.key}
             onChange={e => update(i, { key: e.target.value })}
             placeholder="KEY"
-            style={{ flex: 1, fontFamily: 'monospace', fontSize: '1.2rem' }}
+            className="flex-1 font-mono text-[1.2rem]"
           />
           <Input
             value={r.value}
             onChange={e => update(i, { value: e.target.value })}
             placeholder="VALUE"
-            style={{ flex: 1, fontFamily: 'monospace', fontSize: '1.2rem' }}
+            className="flex-1 font-mono text-[1.2rem]"
           />
           {rows.length > 1 && (
             <Button type="text" size="small" danger icon={<DeleteOutlined />}
@@ -103,7 +100,7 @@ function EnvEditor({
       ))}
       <Button type="dashed" size="small" icon={<PlusOutlined />}
         onClick={() => onChange([...rows, { key: '', value: '' }])}
-        style={{ fontSize: '1.1rem' }}>
+        className="text-[1.1rem]">
         添加变量
       </Button>
     </div>
@@ -195,7 +192,7 @@ export default function ActorSettingsPage() {
   if (loading) return <PageLayout><PageLoader /></PageLayout>;
   if (notFound) return (
     <PageLayout>
-      <div style={{ padding: 80, textAlign: 'center' }}>
+      <div className="p-20 text-center">
         <Typography.Text type="secondary">Actor 不存在</Typography.Text>
       </div>
     </PageLayout>
@@ -208,14 +205,14 @@ export default function ActorSettingsPage() {
         <SectionTitle level={4}>设置</SectionTitle>
 
         {/* ─── 通用设置 ─── */}
-        <Card title="通用设置" size="small" style={{ marginBottom: '1.6rem' }}>
-          <Form layout="vertical" style={{ maxWidth: 600 }}>
+        <Card title="通用设置" size="small" className="mb-[1.6rem]">
+          <Form layout="vertical" className="max-w-[600px]">
             <Form.Item label="名称">
               <Input
                 value={actorName}
                 onChange={e => setActorName(e.target.value)}
                 placeholder="执行器名称"
-                style={{ fontSize: '1.2rem' }}
+                className="text-[1.2rem]"
               />
             </Form.Item>
             <Form.Item label="描述">
@@ -224,7 +221,7 @@ export default function ActorSettingsPage() {
                 onChange={e => setDescription(e.target.value)}
                 placeholder="添加描述..."
                 rows={3}
-                style={{ fontSize: '1.2rem' }}
+                className="text-[1.2rem]"
               />
             </Form.Item>
             <Form.Item label="状态">
@@ -241,11 +238,11 @@ export default function ActorSettingsPage() {
         </Card>
 
         {/* ─── 运行配置 ─── */}
-        <Card title="运行配置" size="small" style={{ marginBottom: '1.6rem' }}>
+        <Card title="运行配置" size="small" className="mb-[1.6rem]">
           <Form
             form={form}
             layout="vertical"
-            style={{ maxWidth: 600 }}
+            className="max-w-[600px]"
             onValuesChange={(changed) => {
               if ('timeoutSec' in changed) setTimeoutSec(changed.timeoutSec);
               if ('maxRetries' in changed) setMaxRetries(changed.maxRetries);
@@ -255,35 +252,35 @@ export default function ActorSettingsPage() {
           >
             <Form.Item name="timeoutSec" label="超时时间"
               rules={[{ required: true, message: '请输入超时时间' }, { type: 'number', min: 1, max: 86400, message: '范围 1~86400 秒' }]}>
-              <InputNumber min={1} max={86400} addonAfter="秒" style={{ width: '100%' }} />
+              <InputNumber min={1} max={86400} addonAfter="秒" className="w-full" />
             </Form.Item>
             <Form.Item name="maxRetries" label="最大重试次数"
               rules={[{ required: true, message: '请输入重试次数' }, { type: 'number', min: 0, max: 20, message: '范围 0~20 次' }]}>
-              <InputNumber min={0} max={20} style={{ width: '100%' }} />
+              <InputNumber min={0} max={20} className="w-full" />
             </Form.Item>
             <Form.Item name="maxConcurrency" label="最大并发数"
               rules={[{ required: true, message: '请输入并发数' }, { type: 'number', min: 1, max: 100, message: '范围 1~100' }]}>
-              <InputNumber min={1} max={100} style={{ width: '100%' }} />
+              <InputNumber min={1} max={100} className="w-full" />
             </Form.Item>
             <Form.Item name="memoryMb" label="内存限制"
               rules={[{ required: true, message: '请输入内存限制' }, { type: 'number', min: 64, max: 32768, message: '范围 64~32768 MB' }]}>
-              <InputNumber min={64} max={32768} step={64} addonAfter="MB" style={{ width: '100%' }} />
+              <InputNumber min={64} max={32768} step={64} addonAfter="MB" className="w-full" />
             </Form.Item>
           </Form>
         </Card>
 
         {/* ─── 环境变量 ─── */}
-        <Card title="环境变量" size="small" style={{ marginBottom: '1.6rem' }}>
+        <Card title="环境变量" size="small" className="mb-[1.6rem]">
           <EnvEditor value={envVars} onChange={setEnvVars} />
         </Card>
 
         {/* ─── 构建配置 ─── */}
-        <Card title="构建配置" size="small" style={{ marginBottom: '1.6rem' }}>
-          <Form layout="vertical" style={{ maxWidth: 400 }}>
+        <Card title="构建配置" size="small" className="mb-[1.6rem]">
+          <Form layout="vertical" className="max-w-[400px]">
             <Form.Item label="Node.js 版本">
               <Select
                 value={actor.nodeVersion || '18'}
-                style={{ width: '100%' }}
+                className="w-full"
                 options={[
                   { value: '18', label: 'Node.js 18.x' },
                   { value: '20', label: 'Node.js 20.x' },
@@ -293,7 +290,7 @@ export default function ActorSettingsPage() {
               />
             </Form.Item>
           </Form>
-          <Typography.Text type="secondary" style={{ fontSize: '1.1rem' }}>
+          <Typography.Text type="secondary" className="text-[1.1rem]">
             当前使用默认 Docker 镜像构建。如需自定义 Dockerfile，请在源代码文件树中添加 Dockerfile。
           </Typography.Text>
         </Card>

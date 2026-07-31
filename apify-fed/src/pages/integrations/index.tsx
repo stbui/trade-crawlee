@@ -132,7 +132,7 @@ export default function IntegrationsPage() {
     {
       title: '名称', dataIndex: 'name', key: 'name', width: 200,
       render: (name: string, record) => (
-        <Button type="link" style={{ padding: 0, fontWeight: 500 }} onClick={() => openEdit(record)}>
+        <Button type="link" className="p-0 font-medium" onClick={() => openEdit(record)}>
           {name || '未命名'}
         </Button>
       ),
@@ -143,13 +143,13 @@ export default function IntegrationsPage() {
     },
     {
       title: '执行器', dataIndex: 'actorId', key: 'actorId', width: 160,
-      render: (v: string) => <Text type="secondary" ellipsis style={{ maxWidth: 150 }}>{v || '全部'}</Text>,
+      render: (v: string) => <Text type="secondary" ellipsis className="max-w-[150px]">{v || '全部'}</Text>,
     },
     {
       title: '目标地址', dataIndex: 'requestUrl', key: 'requestUrl', ellipsis: true,
       render: (url: string) => url ? (
-        <Text type="secondary" ellipsis style={{ maxWidth: 220 }}>
-          <LinkOutlined style={{ marginRight: 4 }} />{url}
+        <Text type="secondary" ellipsis className="max-w-[220px]">
+          <LinkOutlined className="mr-1" />{url}
         </Text>
       ) : <Text type="secondary">—</Text>,
     },
@@ -178,13 +178,13 @@ export default function IntegrationsPage() {
   ];
 
   return (
-    <div style={{ background: '#fff', minHeight: '100%' }}>
+    <div className="bg-white min-h-full">
       {/* 页面头部 */}
-      <div style={{ padding: '2.4rem 3.2rem 0' }}>
-        <Row justify="space-between" align="middle" style={{ marginBottom: 4 }}>
+      <div className="pt-[2.4rem] px-[3.2rem]">
+        <Row justify="space-between" align="middle" className="mb-1">
           <Col>
-            <Title level={4} style={{ fontWeight: 650, marginBottom: 4 }}>集成</Title>
-            <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            <Title level={4} className="font-[650] mb-1">集成</Title>
+            <Paragraph type="secondary" className="mb-0">
               管理 Webhook 和外部服务集成，将执行器连接到 Slack、企业微信等通知渠道。
             </Paragraph>
           </Col>
@@ -197,22 +197,22 @@ export default function IntegrationsPage() {
       </div>
 
       {/* 筛选栏 */}
-      <div style={{ padding: '1.6rem 3.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="flex justify-between items-center px-[3.2rem] py-[1.6rem]">
         <Input
           placeholder="搜索集成..."
           prefix={<SearchOutlined />}
           value={search}
           onChange={e => setSearch(e.target.value)}
-          style={{ width: 280 }}
+          className="w-[280px]"
           allowClear
         />
         <Text type="secondary">{filtered.length} 个集成</Text>
       </div>
 
       {/* 表格 */}
-      <div style={{ padding: '0 3.2rem 2.4rem' }}>
+      <div className="px-[3.2rem] pb-[2.4rem]">
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '6rem 0' }}><Spin size="large" /></div>
+          <div className="text-center py-[6rem]"><Spin size="large" /></div>
         ) : filtered.length === 0 && webhooks.length > 0 ? (
           <Empty description="未找到匹配的集成" />
         ) : (

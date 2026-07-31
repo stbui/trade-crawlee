@@ -5,6 +5,7 @@
  */
 import { Controller, Get, Post, Delete, Param, Body, UseGuards, Logger, BadRequestException } from '@nestjs/common';
 import { BookmarkService } from './bookmark.service';
+import { AddBookmarkDto } from './bookmark.dtos';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { User, AuthUser } from '../common/decorators/user.decorator';
 
@@ -26,8 +27,7 @@ export class BookmarksController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  async add(@User() user: AuthUser, @Body() body: { actorId: string }) {
-    if (!body.actorId) throw new BadRequestException('缺少 actorId');
+  async add(@User() user: AuthUser, @Body() body: AddBookmarkDto) {
     await this.bookmarkService.addBookmark(user.userId, body.actorId);
     return null;
   }

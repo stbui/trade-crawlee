@@ -129,7 +129,7 @@ export default function TasksPage() {
       width: 260,
       sorter: (a, b) => (a.name || '').localeCompare(b.name || ''),
       render: (_, record) => (
-        <a onClick={() => navigate(`/apify/actors/tasks/${record.id}`)} style={{ fontWeight: 500 }}>
+        <a onClick={() => navigate(`/apify/actors/tasks/${record.id}`)} className="font-medium">
           {record.name || <Text type="secondary">未命名</Text>}
         </a>
       ),
@@ -189,8 +189,8 @@ export default function TasksPage() {
   return (
     <Card bordered={false} styles={{ body: { padding: '2.4rem 3.2rem' } }}>
       {/* 页面头部 */}
-      <Flex justify="space-between" align="center" style={{ marginBottom: '0.8rem' }}>
-        <Title level={4} style={{ fontWeight: 650, margin: 0 }}>已保存任务</Title>
+      <Flex justify="space-between" align="center" className="mb-[0.8rem]">
+        <Title level={4} className="font-[650] m-0">已保存任务</Title>
         <Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/actors/new')}>
             新建任务
@@ -198,19 +198,19 @@ export default function TasksPage() {
           <Button>API</Button>
         </Space>
       </Flex>
-      <Paragraph type="secondary" style={{ marginBottom: '1.6rem' }}>
+      <Paragraph type="secondary" className="mb-[1.6rem]">
         任务是已保存的执行器配置，可重复使用、定时执行或共享给团队成员。
       </Paragraph>
 
       {/* 筛选区 */}
-      <Flex justify="space-between" align="center" wrap style={{ marginBottom: 12, gap: 8 }}>
+      <Flex justify="space-between" align="center" wrap className="mb-3 gap-2">
         <Space wrap>
           <Input
             prefix={<SearchOutlined />}
             placeholder="搜索任务名称或执行器..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            style={{ width: 260 }}
+            className="w-[260px]"
             allowClear
           />
           <BulkActionBar
@@ -219,7 +219,7 @@ export default function TasksPage() {
             actions={bulkActions}
           />
         </Space>
-        <Text type="secondary" style={{ fontWeight: 500 }}>
+        <Text type="secondary" className="font-medium">
           {filtered.length} 个任务
         </Text>
       </Flex>
@@ -249,7 +249,7 @@ export default function TasksPage() {
             onChange: (keys) => setSelectedRowKeys(keys),
           }}
           onRow={(record) => ({
-            style: { cursor: 'pointer' },
+            className: 'cursor-pointer',
             onClick: () => navigate(`/apify/actors/tasks/${record.id}`),
           })}
           locale={{ emptyText: <Empty description="暂无任务" /> }}

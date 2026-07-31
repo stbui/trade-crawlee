@@ -69,7 +69,7 @@ function renderDetailValue(value: unknown) {
         src={value as string}
         alt=""
         width={60}
-        style={{ borderRadius: 4, objectFit: 'cover', maxWidth: '100%' }}
+        className="rounded object-cover max-w-full"
       />
     );
   }
@@ -78,7 +78,7 @@ function renderDetailValue(value: unknown) {
     const s = value as string;
     return (
       <Link href={s} target="_blank" rel="noopener noreferrer"
-        style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}
+        className="break-all whitespace-normal"
       >
         {s}
       </Link>
@@ -87,14 +87,14 @@ function renderDetailValue(value: unknown) {
 
   if (isTimestamp(value)) {
     return (
-      <Text style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'normal' }}>
+      <Text className="tabular-nums whitespace-normal">
         {(value as string).replace('T', ' ').replace('Z', ' UTC').slice(0, 19)}
       </Text>
     );
   }
 
   if (typeof value === 'number') {
-    return <Text style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtNum(value)}</Text>;
+    return <Text className="tabular-nums">{fmtNum(value)}</Text>;
   }
 
   if (typeof value === 'object') {
@@ -105,7 +105,7 @@ function renderDetailValue(value: unknown) {
     );
   }
 
-  return <Text style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{String(value)}</Text>;
+  return <Text className="whitespace-normal break-words">{String(value)}</Text>;
 }
 
 function ItemDetail({ item }: { item: DatasetItem }) {
@@ -116,14 +116,14 @@ function ItemDetail({ item }: { item: DatasetItem }) {
     <Flex vertical gap="middle">
       <Descriptions title="基本信息" column={1} size="small" bordered styles={{ label: { minWidth: 140 } }}>
         <Descriptions.Item label="条目 ID">
-          <Text copyable={{ text: item.id }} style={{ fontSize: 12 }}>{item.id}</Text>
+          <Text copyable={{ text: item.id }} className="text-xs">{item.id}</Text>
         </Descriptions.Item>
         <Descriptions.Item label="索引">{item.index}</Descriptions.Item>
         <Descriptions.Item label="创建时间">
           {item.createdAt || <Text type="secondary">—</Text>}
         </Descriptions.Item>
         <Descriptions.Item label="所属数据集">
-          <Text copyable={{ text: item.datasetId }} style={{ fontSize: 12 }}>{item.datasetId}</Text>
+          <Text copyable={{ text: item.datasetId }} className="text-xs">{item.datasetId}</Text>
         </Descriptions.Item>
       </Descriptions>
 
@@ -262,7 +262,7 @@ export function Output(props: OutputTabProps) {
         title: () => (
           <Flex align="center" gap={4} wrap="nowrap">
             <Text strong >{label}</Text>
-            <Tag style={{ fontSize: 12, }}>{meta.coverage}%</Tag>
+            <Tag className="text-xs">{meta.coverage}%</Tag>
           </Flex>
         ),
         key: field,
@@ -309,7 +309,7 @@ export function Output(props: OutputTabProps) {
 
     if (!datasetId) {
       return fill(
-        <Flex justify="center" align="center" style={{ height: '100%' }}>
+        <Flex justify="center" align="center" className="h-full">
           <Empty description="该运行未产出数据。当前为 stub 模式，实际采集引擎部署后将自动写入数据。" />
         </Flex>,
       );
@@ -317,13 +317,13 @@ export function Output(props: OutputTabProps) {
 
     if (outFormat === 'json') {
       return fill(
-        <JsonBlock style={{ margin: 0, height: '100%' }}>{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</JsonBlock>,
+        <JsonBlock className="m-0 h-full">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</JsonBlock>,
       );
     }
 
     if (dsLoading && datasetItems.length === 0) {
       return fill(
-        <div style={{ padding: 24 }}><Skeleton active paragraph={{ rows: 5 }} /></div>,
+        <div className="p-6"><Skeleton active paragraph={{ rows: 5 }} /></div>,
       );
     }
 
@@ -366,7 +366,7 @@ export function Output(props: OutputTabProps) {
           />
         )}
 
-        <div style={{ flex: 1 }} />
+        <div className="flex-1" />
 
         {datasetId && (
           <Link
@@ -381,11 +381,11 @@ export function Output(props: OutputTabProps) {
         {datasetId && allFields.length > 0 && (
           <Popover
             content={
-              <div style={{ maxHeight: 300, overflow: 'auto', minWidth: 180 }}>
+              <div className="max-h-[300px] overflow-auto min-w-[180px]">
                 {allFields.map(field => {
                   const checked = !hiddenCols.has(field);
                   return (
-                    <div key={field} style={{ padding: '2px 0' }}>
+                    <div key={field} className="py-0.5">
                       <Checkbox
                         checked={checked}
                         onChange={() => {
@@ -397,7 +397,7 @@ export function Output(props: OutputTabProps) {
                           });
                         }}
                       >
-                        <Text style={{ fontSize: 12 }}>{fieldLabel(field)}</Text>
+                        <Text className="text-xs">{fieldLabel(field)}</Text>
                       </Checkbox>
                     </div>
                   );

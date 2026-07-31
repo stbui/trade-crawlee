@@ -72,19 +72,19 @@ function renderNameCell(record: Actor, onNavigate: (path: string) => void) {
     <Flex align="center" gap={8}>
       {record.icon
         ? <Avatar src={record.icon} size={28} shape="square" />
-        : <Avatar size={28} shape="square" style={{ backgroundColor: '#e6e8ea', color: '#999' }}>
+        : <Avatar size={28} shape="square" className="bg-[#e6e8ea] text-[#999]">
           {record.name?.charAt(0)?.toUpperCase() || '?'}
         </Avatar>
       }
-      <div style={{ lineHeight: 1.3, minWidth: 0 }}>
-        <a onClick={() => onNavigate(`/apify/actors/${record.id}`)} style={{ fontWeight: 500 }}>
+      <div className="leading-[1.3] min-w-0">
+        <a onClick={() => onNavigate(`/apify/actors/${record.id}`)} className="font-medium">
           {record.name}
         </a>
         <div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
+          <Text type="secondary" className="text-xs">
             {record.name?.toLowerCase().replace(/\s+/g, '-') || record.id}
           </Text>
-          <Tag style={{ marginLeft: 4, fontSize: 10, lineHeight: '16px' }}>Own</Tag>
+          <Tag className="ml-1 text-[10px] leading-4">Own</Tag>
         </div>
       </div>
     </Flex>
@@ -231,32 +231,32 @@ export default function DevelopmentPage() {
   if (loading) return <PageLoader />;
 
   return (
-    <div style={{ background: '#fff', minHeight: '100%', fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
+    <div className="bg-white min-h-full" style={{ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
       <div style={{ padding: '1.829rem', borderBottom: `1px solid ${THEME.sep}` }}>
         <Flex justify="space-between" align="center">
-          <Title level={3} style={{ margin: 0, fontWeight: 650 }}>我的执行器</Title>
+          <Title level={3} className="m-0 font-[650]">我的执行器</Title>
           <Space>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/apify/actors/new')}>新建执行器</Button>
             <Button>API</Button>
           </Space>
         </Flex>
-        <Text type="secondary" style={{ marginTop: 4, display: 'block' }}>
+        <Text type="secondary" className="mt-1 block">
           执行器是网页抓取和自动化工具。
         </Text>
       </div>
 
       {/* 筛选栏 */}
-      <Flex justify="space-between" align="center" style={{ padding: '1.2rem 2.4rem 0.8rem' }}>
+      <Flex justify="space-between" align="center" className="p-[1.2rem_2.4rem_0.8rem]">
         <Space>
           <Input
             prefix={<SearchOutlined />} placeholder="搜索执行器..." allowClear
             value={search} onChange={e => handleSearch(e.target.value)}
-            style={{ width: 260 }}
+            className="w-[260px]"
           />
           <Select
             placeholder="运行状态" allowClear
             value={statusFilter} onChange={handleStatusFilter}
-            style={{ width: 130 }}
+            className="w-[130px]"
             options={[
               { value: 'succeeded', label: '成功' },
               { value: 'failed', label: '失败' },
@@ -265,18 +265,18 @@ export default function DevelopmentPage() {
             ]}
           />
         </Space>
-        <Text type="secondary" style={{ fontWeight: 500 }}>
+        <Text type="secondary" className="font-medium">
           {filtered.length} 个执行器
         </Text>
       </Flex>
 
       {/* 批量操作 */}
-      <div style={{ padding: '0 2.4rem' }}>
+      <div className="px-[2.4rem]">
         <BulkActionBar selectedCount={selectedRowKeys.length} onClear={() => setSelectedRowKeys([])} actions={bulkActions} />
       </div>
 
       {/* 表格 */}
-      <div style={{ margin: '0 2.4rem' }}>
+      <div className="mx-[2.4rem]">
         {filtered.length === 0 ? (
           <Card>
             <Empty description={search || statusFilter ? '没有匹配的执行器' : '暂无自定义执行器'} />
@@ -291,7 +291,7 @@ export default function DevelopmentPage() {
               showTotal: (total) => `共 ${total} 条`,
             }}
             rowSelection={{ selectedRowKeys, onChange: (keys) => setSelectedRowKeys(keys) }}
-            onRow={(record) => ({ style: { cursor: 'pointer' }, onClick: () => navigate(`/apify/actors/${record.id}`) })}
+            onRow={(record) => ({ className: 'cursor-pointer', onClick: () => navigate(`/apify/actors/${record.id}`) })}
             locale={{ emptyText: <Empty description="暂无执行器" /> }}
           />
         )}

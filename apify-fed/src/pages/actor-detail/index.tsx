@@ -193,9 +193,9 @@ function CreateActorView() {
       </Flex>
 
       <SectionCompact>
-        <Text strong style={{ display: 'block', marginBottom: 12 }}>选择模板</Text>
+        <Text strong className="block mb-3">选择模板</Text>
 
-        <Row gutter={[8, 8]} style={{ marginBottom: 24 }}>
+        <Row gutter={[8, 8]} className="mb-6">
           {TEMPLATES.map(t => (
             <Col key={t.type} xs={24} sm={12} md={8}>
               <Card
@@ -207,9 +207,9 @@ function CreateActorView() {
                 }}
                 onClick={() => setNewType(t.type)}
               >
-                <div style={{ fontSize: 20, marginBottom: 4 }}>{t.icon}</div>
-                <Text strong style={{ fontSize: 13 }}>{t.label}</Text>
-                <Text type="secondary" style={{ display: 'block', fontSize: 12, lineHeight: 1.4 }}>
+                <div className="text-xl mb-1">{t.icon}</div>
+                <Text strong className="text-[13px]">{t.label}</Text>
+                <Text type="secondary" className="block text-xs leading-[1.4]">
                   {t.desc}
                 </Text>
               </Card>
@@ -217,9 +217,9 @@ function CreateActorView() {
           ))}
         </Row>
 
-        <Text strong style={{ display: 'block', marginBottom: 16 }}>基本信息</Text>
+        <Text strong className="block mb-4">基本信息</Text>
 
-        <Form layout="vertical" style={{ maxWidth: 500 }}>
+        <Form layout="vertical" className="max-w-[500px]">
           <Form.Item label="名称" required>
             <Input
               placeholder="输入执行器名称"
@@ -262,7 +262,7 @@ function ActorNotFoundView({ actorId }: { actorId: string }) {
   return (
     <div>
       <HeaderArea>
-        <Flex align="center" gap={8} style={{ marginBottom: 8 }}>
+        <Flex align="center" gap={8} className="mb-2">
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/apify/actors')} />
           <CreateTitle level={3}>Actor 不存在</CreateTitle>
         </Flex>
@@ -273,7 +273,7 @@ function ActorNotFoundView({ actorId }: { actorId: string }) {
       <NotFoundWrap>
         <Text>
           请检查执行器 ID 是否正确，或返回
-          <Button type="link" onClick={() => navigate('/apify/actors')} style={{ padding: '0 4px' }}>
+          <Button type="link" onClick={() => navigate('/apify/actors')} className="px-1">
             执行器列表
           </Button>。
         </Text>
@@ -359,7 +359,7 @@ function ActorTabsBar({
     key: tab.path,
     label: (
       <Flex align="center" gap={4}>
-        <span style={{ display: 'inline-flex', lineHeight: 1 }}>{tab.icon}</span>
+        <span className="inline-flex leading-none">{tab.icon}</span>
         <span>{tab.label}</span>
       </Flex>
     ),
@@ -369,7 +369,7 @@ function ActorTabsBar({
     <>
       {/* 头部信息区 */}
       <HeaderArea>
-        <Flex align="center" gap={8} style={{ marginBottom: 8 }}>
+        <Flex align="center" gap={8} className="mb-2">
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => onNavigate('/apify/actors')} title="返回列表" />
           <Avatar
             size={24}
@@ -405,7 +405,7 @@ function ActorTabsBar({
           </Space>
         </Flex>
 
-        <Flex align="center" gap={8} wrap="wrap" style={{ minHeight: 24 }}>
+        <Flex align="center" gap={8} wrap="wrap" className="min-h-6">
           <Text style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, color: THEME.textMuted }}>
             {owner}/{slug}
           </Text>
@@ -419,7 +419,7 @@ function ActorTabsBar({
           <Text type="secondary">· 创建者：{owner}</Text>
         </Flex>
 
-        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+        <Text type="secondary" className="block mt-2">
           {actor.description || '+ 添加描述...'}
         </Text>
       </HeaderArea>

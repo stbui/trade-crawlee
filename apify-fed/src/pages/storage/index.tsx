@@ -50,7 +50,7 @@ export default function StoragePage() {
   return (
     <Card >
       <Flex justify="space-between" align="center" >
-        <Title level={4} style={{ fontWeight: 650 }}>存储</Title>
+        <Title level={4} className="font-[650]">存储</Title>
         <Space>
           <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
           <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
@@ -59,7 +59,7 @@ export default function StoragePage() {
 
       <Paragraph type="secondary" >
         通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
-        <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" style={{ color: '#246dff', textDecoration: 'none' }}>了解更多存储信息</a>
+        <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-[#246dff] no-underline">了解更多存储信息</a>
       </Paragraph>
 
       <Tabs
