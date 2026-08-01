@@ -30,7 +30,7 @@ export function CardSection({ title, actions, size = 'xl', className, children }
           )}
         >
           {title}
-          {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
       )}
       {children}

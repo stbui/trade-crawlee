@@ -42,15 +42,15 @@ export default function RegisterPage() {
         {error && <Alert title={error} type="error" showIcon className="mb-4" />}
 
         <div className="mb-4">
-          <Text className="block mb-1.5">用户名</Text>
+          <Text className="block mb-2">用户名</Text>
           <Input value={username} onChange={e => setUsername(e.target.value)} placeholder="3-32 位字母数字下划线" />
         </div>
         <div className="mb-4">
-          <Text className="block mb-1.5">邮箱</Text>
+          <Text className="block mb-2">邮箱</Text>
           <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="输入邮箱地址" />
         </div>
         <div className="mb-6">
-          <Text className="block mb-1.5">密码</Text>
+          <Text className="block mb-2">密码</Text>
           <Input.Password value={password} onChange={e => setPassword(e.target.value)} placeholder="至少 6 位密码" onPressEnter={handleSubmit} />
         </div>
 

@@ -91,7 +91,7 @@ export function RunHeader({
               placement="bottomRight"
             >
               <Button data-test="actor-run-actions-button">
-                操作 <DownOutlined className="ml-0.5" />
+                操作 <DownOutlined className="ml-1" />
               </Button>
             </Dropdown>
             <Button onClick={onShowApi}>API</Button>
@@ -106,7 +106,7 @@ export function RunHeader({
           </Tag>
           {run.statusMessage && (
             <>
-              <Divider type="vertical" className="h-3.5 border-s border-[rgb(228,229,230)]" />
+              <Divider type="vertical" className="h-4 border-s border-line" />
               <Text ellipsis={{ tooltip: run.statusMessage }}>
                 {run.statusMessage}
               </Text>
@@ -117,7 +117,7 @@ export function RunHeader({
             <Text type="secondary">${run.usageUsd.toFixed(3)}</Text>
           )}
 
-          <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
+          <Divider type="vertical" className="h-4 border-s border-line" />
 
           <Text type="secondary">
             {run.startedAt
@@ -128,7 +128,7 @@ export function RunHeader({
             }
           </Text>
 
-          <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
+          <Divider type="vertical" className="h-4 border-s border-line" />
 
           <Text type="secondary">
             {run.runTimeSecs != null && run.runTimeSecs > 0
@@ -140,7 +140,7 @@ export function RunHeader({
 
           {run.status === 'running' && (
             <>
-              <Divider type="vertical" className="h-4 border-s border-[rgb(228,229,230)]" />
+              <Divider type="vertical" className="h-4 border-s border-line" />
               <Text style={{ fontWeight: 500, color: token.colorPrimary }}>
                 数据: {run.itemsCount ?? 0} 条
               </Text>
@@ -258,7 +258,7 @@ function DetailsPanelContent({ run }: { run: Run }) {
         <Descriptions title="资源用量" column={2} size="small" items={resourceItems} />
         {(eventEntries.length > 0 || run.platformBillingModel) && (
           <div>
-            <Text strong className="block mb-2 uppercase tracking-[0.05em]">
+            <Text strong className="block mb-2 uppercase tracking-[0.8px]">
               Pricing {run.platformBillingModel && <Text type="secondary" className="font-normal">· {run.platformBillingModel}</Text>}
             </Text>
             {eventEntries.length > 0 ? (

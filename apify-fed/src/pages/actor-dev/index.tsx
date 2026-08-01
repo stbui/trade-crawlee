@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router';
 import { StrokeIcon, ICONS, PageHeader } from '@/components';
 import { cn } from '@/components/lib/cn';
 import AiChatPanel, { AiToggleBtn } from '@/components/AiChatPanel';
+import { apiFetch } from '../../lib/api-client';
 
 
 interface Template {
@@ -36,9 +37,9 @@ export default function ActorDevPage(){
   }, [selected]);
 
   useEffect(()=>{
-    fetch('/api/actor-templates').then(r=>r.json()).then(j=>{
-      if(j.error_code===0){setTemplates(j.data);setSelected(j.data[0]);setCode(j.data[0].sourceCode);setName(j.data[0].name);}
-    });
+    apiFetch<Template[]>('/api/actor-templates').then(j=>{
+      setTemplates(j);setSelected(j[0]);setCode(j[0].sourceCode);setName(j[0].name);
+    }).catch(()=>{});
   }, []);
 
   const selectTemplate=(t:Template)=>{setSelected(t);setCode(t.sourceCode);setName(t.name);};
@@ -47,33 +48,32 @@ export default function ActorDevPage(){
 
   const handleDeploy=async()=>{
     addLog('🚀 Deploying actor...', 'yellow');
-    const r=await fetch('/api/actors', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
-    const j=await r.json();
-    if(j.error_code===0){addLog(`✅ Actor created: ${j.data.id}`, 'green');navigate(`/apify/actors/${j.data.id}/input`);}
-    else addLog(`❌ Failed: ${j.msg}`, 'red');
+    try{
+      const j=await apiFetch<{ id: string }>('/api/actors', { method: 'POST',
+        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
+      addLog(`✅ Actor created: ${j.id}`, 'green');navigate(`/apify/actors/${j.id}/input`);
+    }catch(err:any){addLog(`❌ Failed: ${err?.message||'请求失败'}`, 'red');}
   };
 
   const handleRun=async()=>{
     setRunning(true);addLog('▶️ Starting run...', 'yellow');
-    const r1=await fetch('/api/actors', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{} }) });
-    const j1=await r1.json();
-    if(j1.error_code!==0){addLog('❌ Failed to create actor', 'red');setRunning(false);return;}
-    const aid=j1.data.id;addLog(`Actor: ${aid}`, 'green');
-    const r2=await fetch(`/api/actors/${aid}/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: { startUrls: ['https://example.com'] } }) });
-    const j2=await r2.json();
-    const rid=j2.data?.runId||j2.data?.id;
-    if(j2.error_code===0 && rid){
-      addLog(`Run started: ${rid}`, 'green');
-      const evt=new EventSource(`/api/runs/${rid}/log/stream`);
-      evt.onmessage=(e)=>{const d=JSON.parse(e.data);
-        if(d.type==='log')addLog(`[${d.timestamp}] ${d.message}`);
-        if(d.type==='status')addLog(`📊 Status: ${d.status}`, d.status==='succeeded'?'green':d.status==='failed'?'red':'yellow');
-        if(d.type==='done'){addLog('✅ Run finished', 'green');evt.close();setRunning(false);}
-      };
-      evt.onerror=()=>{evt.close();setRunning(false);};
-    }else{addLog('❌ Failed to start run', 'red');setRunning(false);}
+    try{
+      const j1=await apiFetch<{ id: string }>('/api/actors', { method: 'POST',
+        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{} }) });
+      const aid=j1.id;addLog(`Actor: ${aid}`, 'green');
+      const j2=await apiFetch<{ runId?: string; id?: string }>(`/api/actors/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: { startUrls: ['https://example.com'] } }) });
+      const rid=j2?.runId||j2?.id;
+      if(rid){
+        addLog(`Run started: ${rid}`, 'green');
+        const evt=new EventSource(`/api/runs/${rid}/log/stream`);
+        evt.onmessage=(e)=>{const d=JSON.parse(e.data);
+          if(d.type==='log')addLog(`[${d.timestamp}] ${d.message}`);
+          if(d.type==='status')addLog(`📊 Status: ${d.status}`, d.status==='succeeded'?'green':d.status==='failed'?'red':'yellow');
+          if(d.type==='done'){addLog('✅ Run finished', 'green');evt.close();setRunning(false);}
+        };
+        evt.onerror=()=>{evt.close();setRunning(false);};
+      }else{addLog('❌ Failed to start run', 'red');setRunning(false);}
+    }catch(err:any){addLog(`❌ Failed: ${err?.message||'请求失败'}`, 'red');setRunning(false);}
   };
 
   return<div className="page flex h-[calc(100vh-60px)] flex-col">
@@ -85,8 +85,8 @@ export default function ActorDevPage(){
           'mb-3 cursor-pointer rounded-lg border p-4 transition-all duration-100 hover:border-primary',
           selected?.id===t.id ? 'border-primary bg-primary/3' : 'border-line bg-surface',
         )}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span>{t.icon}</span><span className="mb-0.5 block text-base font-semibold">{t.name}</span></div>
-          <div className="text-sm leading-6 text-muted">{t.description}</div><div className="mt-1 inline-flex rounded-xs bg-chip px-1.5 py-0.5 text-sm text-muted">{t.category}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span>{t.icon}</span><span className="mb-1 block text-base font-semibold">{t.name}</span></div>
+          <div className="text-sm leading-6 text-muted">{t.description}</div><div className="mt-1 inline-flex rounded-xs bg-chip px-2 py-1 text-sm text-muted">{t.category}</div>
         </div>)}
       </div>
       <div className="flex flex-1 flex-col overflow-hidden">

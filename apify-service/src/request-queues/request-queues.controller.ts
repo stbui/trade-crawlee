@@ -4,11 +4,12 @@
  * 前缀: api/request-queues
  */
 import {
-  Controller, Get, Post, Delete, Param, Body, Query,
+  Controller, Get, Post, Put, Delete, Param, Body, Query,
   UseGuards, Logger, DefaultValuePipe, ParseIntPipe,
 } from '@nestjs/common';
 import { RequestQueueService } from './request-queues.service';
 import { AddRequestDto } from './dto/add-request.dto';
+import { UpdateRequestDto } from './dto/update-request.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { Permissions } from '../common/guards/permissions.decorator';
@@ -103,12 +104,33 @@ export class RequestQueuesController {
     return this.svc.reclaimItem(id, itemId);
   }
 
-  /** GET /api/request-queues/:id/head — 获取队列头部 */
+  /** GET /api/request-queues/:id/head — 获取队列头部（limit>1 时返回 { items }，Crawlee listHead 适配用） */
   @Get(':id/head')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('request-queues:read')
-  async getHead(@Param('id') id: string) {
-    return this.svc.getHead(id);
+  async getHead(
+    @Param('id') id: string,
+    @Query('limit', new DefaultValuePipe(1), ParseIntPipe) limit: number,
+  ) {
+    if (limit <= 1) return this.svc.getHead(id);
+    const items = await this.svc.getHeadItems(id, limit);
+    return { items, queueModifiedAt: new Date().toISOString() };
+  }
+
+  /** GET /api/request-queues/:id/items/:itemId — 获取单个请求条目详情（Crawlee getRequest 适配用） */
+  @Get(':id/items/:itemId')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:read')
+  async getItem(@Param('id') id: string, @Param('itemId') itemId: string) {
+    return this.svc.getItem(id, itemId);
+  }
+
+  /** PUT /api/request-queues/:id/items/:itemId — 更新请求条目（handledAt 标记处理 / 回 pending，Crawlee updateRequest 适配用） */
+  @Put(':id/items/:itemId')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('request-queues:write')
+  async updateItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() body: UpdateRequestDto) {
+    return this.svc.updateItem(id, itemId, body as unknown as Record<string, unknown>);
   }
 
   /** GET /api/request-queues/:id/info — 获取队列统计信息 */

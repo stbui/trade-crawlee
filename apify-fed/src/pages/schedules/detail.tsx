@@ -28,6 +28,7 @@ import { useParams, useNavigate } from 'react-router';
 import { Page, StatCard , DetailSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Schedule, Run, ScheduleAction } from '@/types';
+import { apiFetch } from '../../lib/api-client';
 
 const { Text, Title } = Typography;
 
@@ -175,10 +176,9 @@ export default function ScheduleDetailPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    fetch(`/api/schedules/${scheduleId}`)
-      .then(r => r.json())
-      .then(j => {
-        if (j.error_code === 0 && j.data) setSchedule(j.data);
+    apiFetch<Schedule>(`/api/schedules/${scheduleId}`)
+      .then(s => {
+        if (s) setSchedule(s);
         else setNotFound(true);
       })
       .catch(() => setNotFound(true))
@@ -210,13 +210,14 @@ export default function ScheduleDetailPage() {
 
   const handleToggle = async (checked: boolean) => {
     if (!schedule) return;
-    const r = await fetch(`/api/schedules/${schedule.id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isEnabled: checked }),
-    });
-    const j = await r.json();
-    if (j.error_code === 0) { message.success(checked ? '已启用' : '已暂停'); setSchedule(prev => prev ? { ...prev, isEnabled: checked } : prev); }
-    else message.error(j.msg || '操作失败');
+    try {
+      await apiFetch(`/api/schedules/${schedule.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isEnabled: checked }),
+      });
+      message.success(checked ? '已启用' : '已暂停');
+      setSchedule(prev => prev ? { ...prev, isEnabled: checked } : prev);
+    } catch { /* apiFetch 已提示错误 */ }
   };
 
   const handleRunNow = async () => {
@@ -226,12 +227,11 @@ export default function ScheduleDetailPage() {
     for (const action of schedule.actions) {
       if (action.type === 'RUN_ACTOR' && action.actorId) {
         try {
-          const r = await fetch(`/api/actors/${action.actorId}/runs`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+          await apiFetch(`/api/actors/${action.actorId}/runs`, {
+            method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
-          const j = await r.json();
-          if (j.error_code === 0) count++;
+          count++;
         } catch { /* 忽略 */ }
       }
     }
@@ -246,10 +246,11 @@ export default function ScheduleDetailPage() {
       content: `确定删除「${schedule.name}」吗？此操作不可撤销。`,
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
-        const r = await fetch(`/api/schedules/${schedule.id}`, { method: 'DELETE' });
-        const j = await r.json();
-        if (j.error_code === 0) { message.success('已删除'); navigate('/apify/schedules'); }
-        else message.error(j.msg || '删除失败');
+        try {
+          await apiFetch(`/api/schedules/${schedule.id}`, { method: 'DELETE' });
+          message.success('已删除');
+          navigate('/apify/schedules');
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   };
@@ -257,8 +258,8 @@ export default function ScheduleDetailPage() {
   const handleDuplicate = async () => {
     if (!schedule) return;
     try {
-      await fetch('/api/schedules', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      await apiFetch('/api/schedules', {
+        method: 'POST',
         body: JSON.stringify({
           name: `${schedule.name} (副本)`, description: schedule.description,
           cronExpression: schedule.cronExpression, timezone: schedule.timezone,
@@ -266,7 +267,7 @@ export default function ScheduleDetailPage() {
         }),
       });
       message.success('已创建副本');
-    } catch { message.error('复制失败'); }
+    } catch { /* apiFetch 已提示错误 */ }
   };
 
   const handleExport = () => {

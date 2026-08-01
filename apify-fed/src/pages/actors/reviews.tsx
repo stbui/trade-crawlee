@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { EmptyState, StatCard , StatCardSkeleton } from '@/components';
 import { cn } from '@/components/lib/cn';
+import { BTN_PRIMARY, CARD_PADDED } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 
 export default function ActorReviewsPage() {
@@ -68,7 +69,7 @@ export default function ActorReviewsPage() {
 
       {/* 评分分布 */}
       <h3 className="mb-5 mt-0 text-lg font-semibold text-body">评分分布</h3>
-      <div className="mb-10 rounded-lg border border-line bg-surface p-6">
+      <div className={cn('mb-10', CARD_PADDED)}>
         {distribution.length === 0 ? (
           <EmptyState className="py-4">暂无评价数据</EmptyState>
         ) : (
@@ -77,8 +78,8 @@ export default function ActorReviewsPage() {
             const count = d?.count || 0;
             const pct = total > 0 ? (count / total) * 100 : 0;
             return (
-              <div key={stars} className="mb-2.5 flex items-center gap-3 last:mb-0">
-                <div className="flex w-8 items-center gap-0.5 text-lg text-body"><span className="font-semibold">{stars}</span> ★</div>
+              <div key={stars} className="mb-3 flex items-center gap-3 last:mb-0">
+                <div className="flex w-8 items-center gap-1 text-lg text-body"><span className="font-semibold">{stars}</span> ★</div>
                 <div className="h-2 flex-1 overflow-hidden rounded-sm bg-bg-muted"><div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} /></div>
                 <div className="w-[60px] text-right text-sm text-muted">{count} ({pct.toFixed(1)}%)</div>
               </div>
@@ -99,15 +100,15 @@ export default function ActorReviewsPage() {
             </button>
           ))}
         </div>
-        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary-hover">+ 写评价</button>
+        <button onClick={() => setModalOpen(true)} className={BTN_PRIMARY}>+ 写评价</button>
       </div>
 
       {/* 评论列表 */}
       {filteredReviews.length === 0 ? (
-        <div className="mb-10 rounded-lg border border-line bg-surface p-6"><EmptyState className="py-8">暂无评价</EmptyState></div>
+        <div className={cn('mb-10', CARD_PADDED)}><EmptyState className="py-8">暂无评价</EmptyState></div>
       ) : (
         filteredReviews.map((r: any) => (
-          <div key={r.id} className="mb-5 rounded-lg border border-line bg-surface p-6">
+          <div key={r.id} className={cn('mb-5', CARD_PADDED)}>
             <div className="mb-3 flex items-start justify-between">
               <div>
                 <div className="text-base font-semibold text-body">{r.author}</div>

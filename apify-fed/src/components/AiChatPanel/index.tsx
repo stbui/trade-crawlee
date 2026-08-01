@@ -31,7 +31,7 @@ export const AiToggleBtn = ({
     type="button"
     {...rest}
     className={cn(
-      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-lg font-medium',
+      'inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-lg font-medium',
       $active
         ? 'border-primary bg-primary/5 text-primary'
         : 'border-line bg-bg-muted text-body hover:border-primary hover:text-primary',
@@ -141,7 +141,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
                   <>
                     <pre
                       className={cn(
-                        'my-1.5 overflow-x-auto overflow-y-auto whitespace-pre rounded-md bg-code-bg p-3 font-mono text-lg text-code-text',
+                        'my-2 overflow-x-auto overflow-y-auto whitespace-pre rounded-md bg-code-bg p-3 font-mono text-lg text-code-text',
                         fullWidth ? 'max-h-[400px]' : 'max-h-[300px]',
                       )}
                     >
@@ -168,7 +168,7 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
           )}
           <div ref={msgsEnd} />
         </div>
-        <div className="flex items-end gap-2.5 border-t border-line px-5 py-3">
+        <div className="flex items-end gap-3 border-t border-line px-5 py-3">
           <Input.TextArea
             value={input}
             onChange={e => setInput(e.target.value)}

@@ -29,7 +29,7 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
       <Button type="text" onClick={onClear} title="Clear selection" size="small"
         icon={<StrokeIcon d={ICONS.cross} />} style={{ width: 28, height: 28 }} />
       <div>已选 {selectedCount} 项</div>
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-3">
         {actions.map((a, i) => (
           <Button key={i} size="small" onClick={a.onClick} danger={a.danger}>
             {a.label}

@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router';
 
 import { BulkActionBar , TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
+import { apiFetch } from '../../../lib/api-client';
 
 const { Text } = Typography;
 
@@ -78,17 +79,10 @@ export default function KvStoresTab() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          const r = await fetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
-          const j = await r.json();
-          if (j.error_code === 0) {
-            message.success('已删除');
-            refresh();
-          } else {
-            message.error(j.msg || '删除失败');
-          }
-        } catch {
-          message.error('删除失败');
-        }
+          await apiFetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
+          message.success('已删除');
+          refresh();
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [message, modal, refresh]);
@@ -107,9 +101,8 @@ export default function KvStoresTab() {
         let success = 0;
         for (const id of selectedRowKeys) {
           try {
-            const r = await fetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
-            const j = await r.json();
-            if (j.error_code === 0) success++;
+            await apiFetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
+            success++;
           } catch { /* 忽略单个失败 */ }
         }
         message.success(`已删除 ${success} 个 KV Store`);

@@ -59,7 +59,8 @@ export function extractBareSpecifiers(sourceCode: string): string[] {
       // 跳过相对路径、绝对路径、内部引用
       if (spec.startsWith('.') || spec.startsWith('/')) continue;
 
-      // 跳过 Node.js 原生模块
+      // 跳过 Node.js 原生模块（含 node: 前缀，如 node:fs）
+      if (spec.startsWith('node:')) continue;
       if (NATIVE_MODULES.has(spec)) continue;
 
       // 跳过 SDK 内部引用
@@ -111,10 +112,13 @@ export function generatePackageJson(
   const detected = extractBareSpecifiers(sourceCode);
   const autoDeps = resolveDependencyVersions(detected);
 
-  // 合并已有的手工依赖（用户手动添加的保留）
+  // 合并已有的手工依赖（用户手动添加的保留，node: 前缀的无效残留除外）
   const mergedDeps: Record<string, string> = {};
   if (existing?.dependencies) {
-    Object.assign(mergedDeps, existing.dependencies);
+    for (const [name, ver] of Object.entries(existing.dependencies)) {
+      if (String(name).startsWith('node:')) continue;
+      mergedDeps[name] = ver as string;
+    }
   }
   // 自动检测的覆盖已有（保持版本更新）
   for (const [name, ver] of Object.entries(autoDeps)) {

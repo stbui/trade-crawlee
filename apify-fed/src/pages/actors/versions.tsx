@@ -137,7 +137,7 @@ export default function VersionsPage() {
       {versions.length === 0 ? (
         <EmptyState>暂无版本记录 — 首次编辑源代码或配置后将自动生成。</EmptyState>
       ) : (
-        <div className="relative pl-8 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-0.5 before:bg-chip before:content-['']">
+        <div className="relative pl-8 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-1 before:bg-chip before:content-['']">
           {versions.map((v, i) => {
             const isCurrent = v.version === maxVer && i === 0;
             return (
@@ -148,12 +148,12 @@ export default function VersionsPage() {
                   : 'pl-8 before:left-[-1.8rem] before:bg-muted',
               )}>
                 <div className="mb-1 flex items-center gap-3">
-                  <span className="inline-flex items-center rounded-sm bg-primary px-3 py-0.5 text-sm font-semibold text-white">v{v.version}</span>
-                  {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-0.5 text-sm font-medium text-success">当前</span>}
+                  <span className="inline-flex items-center rounded-sm bg-primary px-3 py-1 text-sm font-semibold text-white">v{v.version}</span>
+                  {isCurrent && <span className="inline-flex items-center rounded-sm bg-success-bg px-2 py-1 text-sm font-medium text-success">当前</span>}
                   <span className="text-sm text-muted">{v.change_note}</span>
                 </div>
                 <span className="text-sm text-muted">{new Date(v.created_at).toLocaleString('zh-CN')}</span>
-                <div className="mt-2.5 flex gap-2.5">
+                <div className="mt-3 flex gap-3">
                   <Button size="middle" onClick={() => navigate(`/apify/actors/${actorId}`)} disabled={isCurrent}>
                     查看配置
                   </Button>
@@ -168,7 +168,7 @@ export default function VersionsPage() {
                   <div className="mt-4 max-h-[300px] overflow-y-auto rounded-md border border-line bg-bg-muted p-4">
                     {diffs.map((d, di) => (
                       <div key={di} className={cn(
-                        'm-0.5 whitespace-pre-wrap break-all rounded-sm px-2.5 py-0.5 font-mono text-sm',
+                        'm-1 whitespace-pre-wrap break-all rounded-sm px-3 py-1 font-mono text-sm',
                         d.type === 'add' && 'bg-success-bg text-success',
                         d.type === 'remove' && 'bg-failed-bg text-failed',
                         d.type === 'change' && 'bg-pending-bg text-pending',

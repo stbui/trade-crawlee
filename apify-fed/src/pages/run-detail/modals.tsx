@@ -206,7 +206,7 @@ for item in dataset_items:
           { key: 'python', label: 'Python' },
         ]} />
         <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-code-bg px-6 py-5 font-mono text-sm leading-relaxed text-code-text">
-          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-0.5 text-code-text hover:bg-white/20">Copy</button>
+          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-1 text-code-text hover:bg-white/20">Copy</button>
           <code>{samples[tabKey]}</code>
         </pre>
       </div>

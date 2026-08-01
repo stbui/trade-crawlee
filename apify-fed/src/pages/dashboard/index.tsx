@@ -11,7 +11,7 @@ import {
   getStatusConf, StrokeIcon, ICONS, Page, CardSection, StatusChip, CardGridSkeleton,
 } from '@/components';
 import { cn } from '@/components/lib/cn';
-import { TABLE_TH, TABLE_TD, TABLE_TD_MUTED, LINK_PRIMARY } from '@/components/lib/styles';
+import { TABLE_TH, TABLE_TD, TABLE_TD_MUTED, LINK_PRIMARY, CARD_PADDED } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 import type { Run, Actor } from '@/types';
 
@@ -90,16 +90,16 @@ export default function DashboardPage() {
           </CardSection>
 
           <CardSection title="API 令牌" actions={(
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
                 <Button type="text" size="middle" title="创建" icon={<StrokeIcon d={ICONS.plus} />} />
                 <Button type="text" size="middle" title="查看全部" onClick={() => navigate('/apify/settings/integrations')} icon={<StrokeIcon d={ICONS.chevronRight} />} />
               </div>
             )}
           >
             <div className="px-6 py-5">
-              <div className="flex items-center justify-between py-2.5">
+              <div className="flex items-center justify-between py-3">
                 <span className="text-base font-medium">注册时创建的默认 API 令牌。</span>
-                <div className="flex gap-1.5">
+                <div className="flex gap-2">
                   <Button type="text" size="middle" icon={<StrokeIcon d={ICONS.copy} />} />
                   <Button type="text" size="middle" icon={<StrokeIcon d={ICONS.edit} />} />
                 </div>
@@ -124,7 +124,7 @@ export default function DashboardPage() {
                 key={a.id}
                 href="#"
                 onClick={e => { e.preventDefault(); navigate(`/apify/actors/${a.id}`); }}
-                className="flex cursor-pointer flex-col gap-4 rounded-lg border border-line bg-surface p-6 text-body! no-underline! hover:border-primary"
+                className={cn(CARD_PADDED, 'flex cursor-pointer flex-col gap-4 text-body! no-underline! hover:border-primary')}
               >
                 <div className="flex items-center gap-4">
                   {a.icon ? (
@@ -206,7 +206,7 @@ export default function DashboardPage() {
                         </td>
                         <td className={TABLE_TD}>
                           <div className="flex items-center gap-4">
-                            <div className="flex size-7.5 items-center justify-center rounded-md bg-chip text-sm text-muted">{(r.actorName || r.actorId || '?').charAt(0)}</div>
+                            <div className="flex size-8 items-center justify-center rounded-md bg-chip text-sm text-muted">{(r.actorName || r.actorId || '?').charAt(0)}</div>
                             <div>
                               <a href="#" onClick={e => { e.preventDefault(); navigate(`/apify/actors/${r.actorId}`); }} className={LINK_PRIMARY}>
                                 {r.actorName || r.actorId}

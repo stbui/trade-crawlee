@@ -14,6 +14,7 @@ import { useInvalidate } from '@refinedev/core';
 import { Page , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Dataset, DatasetItem } from '@/types';
+import { apiFetch, apiFetchSilent } from '../../lib/api-client';
 
 import { EXPORT_FORMATS } from './constants';
 
@@ -65,15 +66,12 @@ export default function DatasetDetailPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      fetch(`/api/datasets/${id}`).then(r => r.json()),
-      fetch(`/api/datasets/${id}/items?offset=0&limit=500`).then(r => r.json()),
+      apiFetch<Dataset>(`/api/datasets/${id}`),
+      apiFetch<{ items?: DatasetItem[]; total?: number }>(`/api/datasets/${id}/items?offset=0&limit=500`),
     ]).then(([metaRes, itemsRes]) => {
-      if (metaRes.error_code === 0) setMeta(metaRes.data);
-      else setError(metaRes.msg || '加载数据集失败');
-      if (itemsRes.error_code === 0) {
-        setItems(itemsRes.data?.items || []);
-        setTotal(itemsRes.data?.total || 0);
-      }
+      setMeta(metaRes);
+      setItems(itemsRes?.items || []);
+      setTotal(itemsRes?.total || 0);
       setLoading(false);
     }).catch((e) => {
       setError(e.message || '网络请求失败，请稍后重试');
@@ -87,14 +85,12 @@ export default function DatasetDetailPage() {
   const [actorSchema, setActorSchema] = useState<Record<string, unknown> | undefined>(undefined);
   useEffect(() => {
     if (!meta?.actorId) return;
-    fetch(`/api/actors/${meta.actorId}`)
-      .then(r => r.json())
+    apiFetchSilent<{ datasetSchema?: Record<string, unknown> }>(`/api/actors/${meta.actorId}`)
       .then(j => {
-        if (j.error_code === 0 && j.data?.datasetSchema) {
-          setActorSchema(j.data.datasetSchema);
+        if (j?.datasetSchema) {
+          setActorSchema(j.datasetSchema);
         }
-      })
-      .catch(() => { });
+      });
   }, [meta?.actorId]);
 
   /* ---- 字段派生 ---- */
@@ -183,13 +179,12 @@ export default function DatasetDetailPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        const r = await fetch(`/api/datasets/${id}`, { method: 'DELETE' });
-        const j = await r.json();
-        if (j.error_code === 0) {
+        try {
+          await apiFetch(`/api/datasets/${id}`, { method: 'DELETE' });
           message.success('已删除');
           invalidate({ resource: 'datasets', invalidates: ['list'] });
           navigate('/apify/storage');
-        } else message.error(j.msg || '删除失败');
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [id, message, modal, navigate]);
@@ -198,14 +193,14 @@ export default function DatasetDetailPage() {
     if (!id) return;
     const fields = prompt('输入要保留的字段名（逗号分隔）:', visibleFields.join(','));
     if (!fields) return;
-    const r = await fetch(`/api/datasets/${id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'clean', fields: fields.split(',').map(f => f.trim()) }),
-    });
-    const j = await r.json();
-    if (j.error_code === 0) { message.success(`已清理 ${j.data?.cleaned} 条`); window.location.reload(); }
-    else message.error(j.msg || '清理失败');
+    try {
+      const j = await apiFetch<{ cleaned?: number }>(`/api/datasets/${id}`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'clean', fields: fields.split(',').map(f => f.trim()) }),
+      });
+      message.success(`已清理 ${j?.cleaned} 条`);
+      window.location.reload();
+    } catch { /* apiFetch 已提示错误 */ }
   }, [id, visibleFields, message]);
 
   /* ---- Dropdown 菜单配置 ---- */

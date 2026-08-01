@@ -9,22 +9,40 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   mkdir, writeFile, access, copyFile, readdir, readFile, stat, rm,
 } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { DatabaseService } from '../database/database.service';
 
 /** 默认 Actor 源码模板 */
 const DEFAULT_MAIN_JS_TEMPLATE = `/**
  * {name} — Actor 主入口
  *
- * 使用 ActorKit SDK:
- *   import { ActorKit } from '../sdk/actor-kit.mjs';
+ * 两种编写方式：
  *
- * 通过 ActorKit.main() 启动:
- *   await ActorKit.main(async () => {
- *     const input = ActorKit.getInput();
- *     // ... 采集/处理逻辑
- *     await ActorKit.pushData(result);
- *   });
+ * 1. ActorKit SDK（轻量，HTTP 请求 + RequestQueue + BasicCrawler）:
+ *    import { ActorKit } from '../sdk/actor-kit.mjs';
+ *    await ActorKit.main(async () => {
+ *      const input = ActorKit.getInput();
+ *      await ActorKit.pushData(result);
+ *    });
+ *
+ * 2. Crawlee 框架（完整能力：CheerioCrawler/PlaywrightCrawler、请求队列、会话池、重试）:
+ *    import { ActorKit } from '../sdk/actor-kit.mjs';
+ *    import { setupCrawlee } from '../sdk/crawlee-adapter.mjs';
+ *
+ *    const { CheerioCrawler, RequestQueue, Dataset, KeyValueStore, log } = await setupCrawlee();
+ *    await ActorKit.main(async () => {
+ *      const input = ActorKit.getInput();
+ *      const queue = await RequestQueue.open();              // → 宿主请求队列
+ *      await queue.addRequests((input.startUrls || []).map((url) => ({ url })));
+ *      const crawler = new CheerioCrawler({
+ *        requestQueue: queue,
+ *        async requestHandler({ request, $ }) {
+ *          await Dataset.pushData({ url: request.url, title: $('title').text().trim() });  // → 宿主数据集
+ *        },
+ *      });
+ *      await crawler.run();
+ *      await ActorKit.exit({ items: (await (await Dataset.open()).getInfo())?.itemCount ?? 0 });
+ *    });
  */
 import { ActorKit } from '../sdk/actor-kit.mjs';
 
@@ -32,7 +50,7 @@ await ActorKit.main(async () => {
   const input = ActorKit.getInput();
   ActorKit.log.info('Actor 启动，输入: %j', input);
 
-  // TODO: 在此编写采集/处理逻辑
+  // TODO: 在此编写采集/处理逻辑（可参考上方 Crawlee 示例）
 
   ActorKit.log.info('Actor 执行完成');
 });
@@ -133,17 +151,35 @@ export class WorkspaceService {
     }
   }
 
-  /** 同步 SDK 到 Actor 工作区 */
+  /** 同步 SDK 到 Actor 工作区（actor-kit.mjs + crawlee-adapter.mjs） */
   async syncSdk(id: string): Promise<boolean> {
     const sdkSource = await this.resolveSdkSource();
-    const sdkTarget = join(await this.getWorkspacePath(id), 'sdk', 'actor-kit.mjs');
+    const sdkTargetDir = join(await this.getWorkspacePath(id), 'sdk');
     try {
-      await access(sdkSource);
-      await mkdir(join(sdkTarget, '..'), { recursive: true });
-      await copyFile(sdkSource, sdkTarget);
-      return true;
+      await mkdir(sdkTargetDir, { recursive: true });
+
+      // actor-kit.mjs：源路径可配置（DB 键 sys:sdk_path / 环境变量 APIFY_SDK_PATH）
+      let ok = false;
+      try {
+        await access(sdkSource);
+        await copyFile(sdkSource, join(sdkTargetDir, 'actor-kit.mjs'));
+        ok = true;
+      } catch {
+        this.logger.warn(`SDK 同步失败: 源 ${sdkSource} 不可用`);
+      }
+
+      // crawlee-adapter.mjs：与 actor-kit.mjs 同目录（默认 data/actors/sdk/）
+      const adapterSource = join(dirname(sdkSource), 'crawlee-adapter.mjs');
+      try {
+        await access(adapterSource);
+        await copyFile(adapterSource, join(sdkTargetDir, 'crawlee-adapter.mjs'));
+      } catch {
+        this.logger.warn(`SDK 同步失败: crawlee-adapter.mjs 不可用`);
+      }
+
+      return ok;
     } catch {
-      this.logger.warn(`SDK 同步失败: 源 ${sdkSource} 不可用`);
+      this.logger.warn(`SDK 同步失败: 目标目录不可用`);
       return false;
     }
   }

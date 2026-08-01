@@ -19,39 +19,36 @@ import { cn } from '../lib/cn';
    ================================================================ */
 
 /**
- * 选中态（左指示条 + 浅主色底）
+ * 选中态（浅主色底 + 高亮文字）
  * 注：文字颜色加 `!` — antd 运行时注入无 layer 的 `a { color }` 重置，
  * 无 layer 样式恒胜 layer 内样式，必须 important 才能覆盖。
  */
-const activeCls = cn(
-  'bg-primary/10! font-semibold text-primary!',
-  'before:opacity-100',
-);
+const activeCls = cn('bg-primary/10! font-semibold text-primary!');
 
 /** 菜单项基础类（展开态） */
 const linkBase = cn(
-  'relative flex h-9 items-center gap-2.5 rounded-lg px-3',
-  'text-sm font-medium text-body-secondary! no-underline! transition-colors duration-100',
-  '[&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-bg-muted! hover:text-body!',
-  // 左指示条：选中时显示（位于菜单项左缘，侧栏 overflow-hidden 不会裁剪）
-  'before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full before:bg-primary before:opacity-0 before:content-[""]',
+  'relative flex h-9 items-center gap-3 rounded-lg px-3',
+  'font-medium text-body-secondary!',
+  'hover:bg-bg-muted! hover:text-body!',
 );
 
 /** 折叠态：仅图标居中 */
-const linkCollapsed = cn(
-  'justify-center px-0',
-  'before:hidden',
+const linkCollapsed = 'justify-center px-0';
+
+/** 左指示条（选中态显示，位于菜单项左缘，垂直居中） */
+const indicatorCls = cn(
+  'absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 bg-primary opacity-0 transition-opacity duration-100',
 );
 
 /** 子项缩进（展开态） */
 const linkSub = 'pl-9';
 
 /** 图标槽位 */
-const iconSlot = 'flex w-4.5 shrink-0 items-center justify-center text-center';
+const iconSlot = 'flex w-5 shrink-0 items-center justify-center text-center';
 
 /** 右侧计数徽标 */
 const badgeCls = cn(
-  'ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold leading-4 text-primary',
+  'ml-auto shrink-0 rounded-full bg-primary/10 px-2 text-[10px] font-semibold leading-4 text-primary',
 );
 
 /* ================================================================
@@ -78,13 +75,21 @@ export function SideNavItem({ to, icon, label, className, collapsed, end, active
   return (
     <NavLink to={to} end={end} title={collapsed ? (badge ? `${label} (${badge})` : label) : undefined}
       className={({ isActive }) => cn(linkBase, (active ?? isActive) && activeCls, collapsed && linkCollapsed, className)}>
-      <span className={iconSlot}>{icon}</span>
-      {!collapsed && (
-        <>
-          <span className="flex-1 truncate">{label}</span>
-          {badge != null && <span className={badgeCls}>{badge}</span>}
-        </>
-      )}
+      {({ isActive }) => {
+        const on = active ?? isActive;
+        return (
+          <>
+            {!collapsed && <span aria-hidden="true" className={cn(indicatorCls, on && 'opacity-100')} />}
+            <span className={iconSlot}>{icon}</span>
+            {!collapsed && (
+              <>
+                <span className="flex-1 truncate">{label}</span>
+                {badge != null && <span className={badgeCls}>{badge}</span>}
+              </>
+            )}
+          </>
+        );
+      }}
     </NavLink>
   );
 }
@@ -94,13 +99,21 @@ export function SideSubItem({ to, icon, label, collapsed, active, badge }: SideN
   return (
     <NavLink to={to} title={collapsed ? (badge ? `${label} (${badge})` : label) : undefined}
       className={({ isActive }) => cn(linkBase, (active ?? isActive) && activeCls, !collapsed && linkSub, collapsed && linkCollapsed)}>
-      <span className={iconSlot}>{icon}</span>
-      {!collapsed && (
-        <>
-          <span className="flex-1 truncate">{label}</span>
-          {badge != null && <span className={badgeCls}>{badge}</span>}
-        </>
-      )}
+      {({ isActive }) => {
+        const on = active ?? isActive;
+        return (
+          <>
+            {!collapsed && <span aria-hidden="true" className={cn(indicatorCls, on && 'opacity-100')} />}
+            <span className={iconSlot}>{icon}</span>
+            {!collapsed && (
+              <>
+                <span className="flex-1 truncate">{label}</span>
+                {badge != null && <span className={badgeCls}>{badge}</span>}
+              </>
+            )}
+          </>
+        );
+      }}
     </NavLink>
   );
 }
@@ -120,7 +133,7 @@ export function SideExpandItem({
       <div
         onClick={onToggle}
         title={label}
-        className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-body-secondary transition-colors duration-100 [&_svg]:size-4.5 [&_svg]:shrink-0 hover:bg-bg-muted hover:text-body"
+        className={cn(linkBase, 'cursor-pointer')}
       >
         <span className={iconSlot}>{icon}</span>
         <span className="flex-1 truncate">{label}</span>
@@ -133,7 +146,7 @@ export function SideExpandItem({
           </svg>
         </span>
       </div>
-      {open && <div className="mt-0.5 flex flex-col gap-0.5">{children}</div>}
+      {open && <div className="mt-1 flex flex-col gap-1">{children}</div>}
     </>
   );
 }
@@ -153,9 +166,9 @@ export function NavSection({
     );
   }
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       {title && (
-        <div className="px-3 pb-1.5 pt-5 text-xs font-medium uppercase tracking-wider text-subtle first:pt-3">
+        <div className="px-3 pb-2 pt-5 text-xs font-medium uppercase tracking-wider text-subtle first:pt-3">
           {title}
         </div>
       )}

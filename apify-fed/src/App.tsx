@@ -3,10 +3,11 @@
 import { ConfigProvider, App, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { lazy } from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 
 import { AuthProvider } from '@/auth/client';
 import { ThemeProvider, useAppTheme } from '@/components';
+import { ErrorBoundary } from '@/providers/error-boundary';
 import { MessageBridge } from '@/providers/message-bridge';
 import apifyRouter from '@/routes';
 
@@ -29,12 +30,9 @@ const router = createBrowserRouter([
     ...apifyRouter,
   },
   {
-    // 根路径重定向到 /apify
+    // 根路径重定向到 /apify（客户端导航，不刷新页面）
     path: '/',
-    loader: () => {
-      window.location.replace('/apify');
-      return null;
-    },
+    Component: () => <Navigate to="/apify" replace />,
   },
 ]);
 
@@ -109,12 +107,14 @@ function ThemeConfig({ children }: { children: React.ReactNode }) {
 
 export default function AppRoot() {
   return (
-    <AuthProvider>
-      <ThemeProvider>
-        <ThemeConfig>
-          <RouterProvider router={router} />
-        </ThemeConfig>
-      </ThemeProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <ThemeProvider>
+          <ThemeConfig>
+            <RouterProvider router={router} />
+          </ThemeConfig>
+        </ThemeProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

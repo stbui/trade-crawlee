@@ -35,7 +35,7 @@ export function StatusChip({ label, tone = 'neutral', bg, color, className }: St
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 text-lg font-medium',
+        'inline-flex items-center gap-2 rounded-sm px-3 py-1 text-lg font-medium',
         tone && !bg && TONE_CLASS[tone],
         className,
       )}

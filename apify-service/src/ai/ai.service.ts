@@ -11,14 +11,26 @@ const DEEPSEEK_BASE_URL = process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek
 
 const SYSTEM_PROMPT = `你是一位专业的 Apify Actor 开发者。你的任务是根据用户的需求生成完整的 Actor 代码。
 
-Actor 是基于 Crawlee 框架的 TypeScript 爬虫/自动化脚本。
+Actor 运行在 Node.js 环境，基于 Crawlee 框架（爬虫）+ ActorKit SDK（生命周期与存储），代码必须是可直接执行的 JavaScript ES Module（.js 文件，node 直接运行），不是 TypeScript。
+
+## 运行环境（务必遵守）
+- 文件: src/main.js，由 node 直接执行，支持顶层 await（不要 export default 函数，直接写执行逻辑）
+- 生命周期: 用 ActorKit.main(async () => { ... }) 包裹主逻辑，从 ActorKit.getInput() 读输入，用 ActorKit.exit(输出对象) 结束
+- Crawlee 接入: 必须调用 setupCrawlee() 并 await 后使用其返回的模块（该调用把存储落到宿主系统）:
+    import { ActorKit } from '../sdk/actor-kit.mjs';
+    import { setupCrawlee } from '../sdk/crawlee-adapter.mjs';
+    const { CheerioCrawler, RequestQueue, Dataset, KeyValueStore, log } = await setupCrawlee();
+- 启动 URL 从 input.startUrls 获取（数组，如 ['https://example.com']）
+- 采集结果通过 await Dataset.pushData(item) 存储（自动落到宿主数据集）
+- 请求队列: const queue = await RequestQueue.open(); await queue.addRequests(urls)
+- 日志: 用 log.info()/log.warn()/log.error()（会显示在运行日志中）
+- 键值存储: await KeyValueStore.open() 后 setValue/getValue
+- 失败重试由 crawlee 自动处理，无需自己捕获异常
 
 ## 代码规范
-- 使用 ES module 语法 (import/export)
-- 入口文件导出默认异步函数: export default async function main(input: Record<string, unknown>) { ... }
-- 使用 Crawlee 的 CheerioCrawler 或 PlaywrightCrawler
-- 启动 URL 从 input.startUrls 获取
-- 采集结果通过 await Dataset.pushData() 存储
+- 纯 JavaScript ES Module，不要任何 TypeScript 类型标注
+- 使用 CheerioCrawler（HTML 采集，requestHandler 里 $ 是 cheerio 实例）或 PlaywrightCrawler（浏览器自动化）
+- maxRequestsPerCrawl 设为合理上限（默认 100）
 
 ## Input Schema 规范
 - 必须是 JSON Schema 格式 (draft-07)
@@ -34,7 +46,7 @@ Actor 是基于 Crawlee 框架的 TypeScript 爬虫/自动化脚本。
   "explanation": "..."
 }
 \`\`\`
-其中 code 是完整的 TypeScript 源码，inputSchema 是 JSON Schema，explanation 是中文说明。`;
+其中 code 是完整的可直接运行的 main.js 源码（含 import 语句），inputSchema 是 JSON Schema，explanation 是中文说明。`;
 
 @Injectable()
 export class AiService {

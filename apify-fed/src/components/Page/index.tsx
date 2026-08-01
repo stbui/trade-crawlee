@@ -83,7 +83,7 @@ export function Page({
               {t.icon}
               {t.label}
               {t.badge != null && t.badge > 0 && (
-                <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold leading-4 text-primary">
+                <span className="rounded-full bg-primary/10 px-2 text-xs font-semibold leading-4 text-primary">
                   {t.badge}
                 </span>
               )}

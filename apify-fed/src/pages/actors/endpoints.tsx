@@ -133,14 +133,14 @@ export default function ActorEndpointsPage() {
 
             {isExpanded && (
               <div onClick={e => e.stopPropagation()} className="border-t border-line bg-bg-muted p-5">
-                <div className="mb-2.5 text-lg font-semibold text-body">请求 URL</div>
+                <div className="mb-3 text-lg font-semibold text-body">请求 URL</div>
                 <code className="mb-4 block text-sm text-muted">
                   {baseUrl}{ep.path}
                 </code>
 
                 {ep.hasBody && (
                   <>
-                    <div className="mb-2.5 text-lg font-semibold text-body">请求体 (JSON)</div>
+                    <div className="mb-3 text-lg font-semibold text-body">请求体 (JSON)</div>
                     <textarea
                       value={bodyVal}
                       onChange={e => handleBodyChange(ep.path, e.target.value)}
@@ -156,7 +156,7 @@ export default function ActorEndpointsPage() {
 
                 {response && (
                   <div className="mt-4 overflow-hidden rounded-md border border-line">
-                    <div className={cn('flex items-center gap-2.5 px-3 py-2 font-mono text-sm', response.ok ? 'bg-success-bg' : 'bg-failed-bg')}>
+                    <div className={cn('flex items-center gap-3 px-3 py-2 font-mono text-sm', response.ok ? 'bg-success-bg' : 'bg-failed-bg')}>
                       <span>HTTP {response.status || 'ERR'}</span>
                       <span>{response.ok ? '✅' : '❌'}</span>
                     </div>

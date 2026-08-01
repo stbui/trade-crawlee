@@ -22,6 +22,7 @@ import { BulkActionBar, RowActions, StatusBadgeIcon, TableSkeleton } from '@/com
 import { Page } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
+import { apiFetch } from '../../lib/api-client';
 
 const { Text, Title } = Typography;
 
@@ -188,11 +189,9 @@ export default function DevelopmentPage() {
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
-          const r = await fetch(`/api/actors/${record.id}`, { method: 'DELETE' });
-          const j = await r.json();
-          if (j.error_code === 0) { message.success('已删除'); refresh(); }
-          else message.error(j.msg || '删除失败');
-        } catch { message.error('删除失败'); }
+          await apiFetch(`/api/actors/${record.id}`, { method: 'DELETE' });
+          message.success('已删除'); refresh();
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [message, modal, refresh]);
@@ -207,9 +206,8 @@ export default function DevelopmentPage() {
         let success = 0;
         for (const id of selectedRowKeys) {
           try {
-            const r = await fetch(`/api/actors/${id}`, { method: 'DELETE' });
-            const j = await r.json();
-            if (j.error_code === 0) success++;
+            await apiFetch(`/api/actors/${id}`, { method: 'DELETE' });
+            success++;
           } catch { /* 忽略 */ }
         }
         message.success(`已删除 ${success} 个执行器`);

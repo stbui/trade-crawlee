@@ -12,6 +12,7 @@ import { Cron } from 'react-js-cron';
 import { useNavigate, useParams } from 'react-router';
 
 import { Page } from '@/components';
+import { apiFetch } from '../../lib/api-client';
 
 import 'react-js-cron/dist/styles.css';
 import type { Schedule, ScheduleAction } from '@/types';
@@ -38,11 +39,9 @@ export default function ScheduleEditPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    fetch(`/api/schedules/${scheduleId}`)
-      .then(r => r.json())
-      .then(j => {
-        if (j.error_code !== 0 || !j.data) { setNotFound(true); return; }
-        const s: Schedule = j.data;
+    apiFetch<Schedule>(`/api/schedules/${scheduleId}`)
+      .then(s => {
+        if (!s) { setNotFound(true); return; }
         form.setFieldsValue({
           name: s.name, description: s.description,
           timezone: s.timezone || 'Asia/Shanghai',
@@ -78,8 +77,8 @@ export default function ScheduleEditPage() {
       );
       if (validActions.length === 0) { message.error('请至少添加一个完整的执行动作'); setSubmitting(false); return; }
 
-      const r = await fetch(`/api/schedules/${scheduleId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      await apiFetch(`/api/schedules/${scheduleId}`, {
+        method: 'PUT',
         body: JSON.stringify({
           name: values.name, description: values.description || '',
           cronExpression: cronValue, timezone: values.timezone || 'Asia/Shanghai',
@@ -87,12 +86,11 @@ export default function ScheduleEditPage() {
           actions: validActions,
         }),
       });
-      const j = await r.json();
-      if (j.error_code === 0) { message.success('更新成功'); navigate(`/apify/schedules/${scheduleId}`); }
-      else message.error(j.msg || '更新失败');
+      message.success('更新成功');
+      navigate(`/apify/schedules/${scheduleId}`);
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'errorFields' in err) return;
-      message.error('提交异常，请重试');
+      /* apiFetch 已提示错误 */
     } finally { setSubmitting(false); }
   }, [scheduleId, form, cronValue, actions, navigate, message]);
 

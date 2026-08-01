@@ -48,7 +48,7 @@ function HighlightText({ text, keyword }: { text: string; keyword: string }): Re
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === keyword.toLowerCase()
-          ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-0.5 rounded-sm font-semibold">{part}</mark>
+          ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-1 rounded-sm font-semibold">{part}</mark>
           : <>{part}</>,
       )}
     </>
@@ -277,7 +277,7 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
           <span style={{ width: COL.lineNum, textAlign: 'right', paddingRight: 10, borderRight: `1px solid ${borderColor}` }}>行</span>
           <span style={{ width: COL.time, paddingLeft: 10 }}>时间</span>
           <span style={{ width: COL.type, paddingLeft: 10 }}>类型</span>
-          <span className="flex-1 pl-2.5">日志信息</span>
+          <span className="flex-1 pl-3">日志信息</span>
         </Flex>
 
         {/* 内容 */}

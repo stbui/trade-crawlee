@@ -394,7 +394,7 @@ export function Output(props: OutputTabProps) {
                 {allFields.map(field => {
                   const checked = !hiddenCols.has(field);
                   return (
-                    <div key={field} className="py-0.5">
+                    <div key={field} className="py-1">
                       <Checkbox
                         checked={checked}
                         onChange={() => {

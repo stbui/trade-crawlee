@@ -42,11 +42,11 @@ export default function LoginPage() {
         {error && <Alert title={error} type="error" showIcon className="mb-4" />}
 
         <div className="mb-4">
-          <Text className="block mb-1.5">用户名或邮箱</Text>
+          <Text className="block mb-2">用户名或邮箱</Text>
           <Input value={username} onChange={e => setUsername(e.target.value)} placeholder="输入用户名或邮箱" onPressEnter={handleSubmit} />
         </div>
         <div className="mb-6">
-          <Text className="block mb-1.5">密码</Text>
+          <Text className="block mb-2">密码</Text>
           <Input.Password value={password} onChange={e => setPassword(e.target.value)} placeholder="输入密码" onPressEnter={handleSubmit} />
         </div>
 

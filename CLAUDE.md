@@ -212,6 +212,7 @@ cd apify-service && npm run db:studio
 7. **独立 Auth 模块**: 认证在独立的 `auth/` 模块，通过 `/api/auth/*` 路径与业务 API 分离，前端通过 `auth/client.tsx` 的 `AuthProvider` 统一管理状态
 8. **亮/暗主题双轨联动**: `ThemeProvider`（`components/theme-provider.tsx`）切换 `<html class="dark">`（Tailwind 变量侧）+ antd `ConfigProvider` algorithm（antd 侧），localStorage 持久化
 9. **Tailwind + antd 混用**: `globals.css` 引入 Tailwind，antd 组件级 token 在 App.tsx 的 `getComponentTokens` 中按亮/暗定义
+10. **SDK 层 Crawlee 适配**: `data/actors/sdk/crawlee-adapter.mjs` 实现 Crawlee 3.x `StorageClient` 接口，将 `Dataset/KeyValueStore/RequestQueue` 原生 API 映射到宿主 REST API（`setupCrawlee()` 注入 `Configuration.useStorageClient` + 日志 stdout 协议）；RequestQueue 锁语义经 fetch-next/updateRequest 端点映射，命名存储约定 `kv_run_<runId>_<name>` / `queue_run_<runId>_<name>`
 
 ## 数据库表 (18 张)
 

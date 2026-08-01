@@ -1,0 +1,9 @@
+{
+  "name": "2ccca72a-bd28-490e-b669-df03a94ac467",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "crawlee": "^3.12.0",
+    "node:fs": "*"
+  }
+}

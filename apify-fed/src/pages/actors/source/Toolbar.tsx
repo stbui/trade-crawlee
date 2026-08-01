@@ -18,7 +18,7 @@ export default function Toolbar({ onSave, onBuild, onRun, saving, building }: To
   return (
     <div className="flex items-center justify-between gap-5 border-b border-line bg-surface pb-3">
       <div className="flex min-w-0 items-center gap-5" />
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-3">
         <Button icon={<SaveOutlined />} onClick={onSave} loading={saving}>保存</Button>
         <Button type="primary" icon={<BuildOutlined />} onClick={onBuild} loading={building}>构建</Button>
         <Button

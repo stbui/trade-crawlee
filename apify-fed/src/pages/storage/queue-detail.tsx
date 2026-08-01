@@ -21,6 +21,7 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
+import { apiFetch } from '../../lib/api-client';
 
 const { Text, Title } = Typography;
 
@@ -59,17 +60,11 @@ export default function RequestQueueDetailPage() {
     setLoading(true);
     setError(null);
     const offset = (page - 1) * pageSize;
-    fetch(`/api/request-queues/${id}?offset=${offset}&limit=${pageSize}`)
-      .then(r => r.json())
-      .then(j => {
-        if (j.error_code === 0) {
-          const d = j.data;
-          setItems(d?.items || []);
-          setTotal(d?.total || 0);
-          setStats({ total: d?.total || 0, pending: d?.pending || 0, handled: d?.handled || 0, failed: d?.failed || 0 });
-        } else {
-          setError(j.msg || '加载失败');
-        }
+    apiFetch<{ items?: QueueRequest[]; total?: number; pending?: number; handled?: number; failed?: number }>(`/api/request-queues/${id}?offset=${offset}&limit=${pageSize}`)
+      .then(d => {
+        setItems(d?.items || []);
+        setTotal(d?.total || 0);
+        setStats({ total: d?.total || 0, pending: d?.pending || 0, handled: d?.handled || 0, failed: d?.failed || 0 });
         setLoading(false);
       })
       .catch((e) => {
@@ -100,14 +95,11 @@ export default function RequestQueueDetailPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        const r = await fetch(`/api/request-queues/${id}`, { method: 'DELETE' });
-        const j = await r.json();
-        if (j.error_code === 0) {
+        try {
+          await apiFetch(`/api/request-queues/${id}`, { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/storage/queues');
-        } else {
-          message.error(j.msg || '删除失败');
-        }
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [id, message, modal, navigate]);

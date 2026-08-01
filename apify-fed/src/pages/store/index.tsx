@@ -106,7 +106,7 @@ export default function StorePage() {
               key={c}
               onClick={() => setCat(c)}
               className={cn(
-                'h-8 cursor-pointer whitespace-nowrap rounded-md border px-3.5 text-sm font-medium',
+                'h-8 cursor-pointer whitespace-nowrap rounded-md border px-4 text-sm font-medium',
                 cat === c
                   ? 'border-primary bg-primary/5 text-primary'
                   : 'border-line bg-bg-muted text-body hover:border-primary',
@@ -144,7 +144,7 @@ export default function StorePage() {
             <p className="m-0 line-clamp-2 text-sm leading-6 text-muted">{a.description || '暂无描述'}</p>
 
             <div className="mt-auto flex items-center justify-between border-t border-line pt-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted">
+              <div className="flex items-center gap-2 text-xs text-muted">
                 {a.totalRuns > 0 && <span>▶ {a.totalRuns} 次</span>}
                 <span>v{a.version || 1}</span>
               </div>

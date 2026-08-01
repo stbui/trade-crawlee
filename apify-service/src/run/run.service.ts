@@ -401,13 +401,17 @@ export class RunService {
       }
     }
 
-    // 3. 级联删除该运行的 KV store（kv_run_<runId>）
+    // 3. 级联删除该运行的 KV store（kv_run_<runId> + SDK 命名 store kv_run_<runId>_*）
     if (r?.kvStoreId) {
       await drizzle
         .delete(apifyKvStoreTable)
         .where(eq(apifyKvStoreTable.id, r.kvStoreId))
         .execute();
     }
+    await drizzle
+      .delete(apifyKvStoreTable)
+      .where(like(apifyKvStoreTable.id, `kv_run_${id}_%`))
+      .execute();
     // 防御性清理历史遗留的 checkpoint store（run_state_<runId>，当前无写入方）
     await drizzle
       .delete(apifyKvStoreTable)
@@ -685,16 +689,37 @@ export class RunService {
       Object.keys(actorJson.httpTemplate).length > 0;
 
     if (isScraperMode) {
-      // 使用通用采集引擎（进程内执行）
-      this.executeGenericScraper(
-        actorJson,
-        id,
-        datasetId,
-        input || {},
-        ts,
-      ).catch((err) => {
-        this.logger.error(`通用采集执行异常: ${err.message}`);
-      });
+      // sourceType=crawlee 且配置可被 CheerioCrawler 表达（无 XPath、非 browser/list-detail）→ Crawlee 配置驱动
+      const template = actorJson.httpTemplate || {};
+      const crawleeCompatible =
+        actorJson.sourceType === 'crawlee' &&
+        !['browser', 'list-detail'].includes(template.mode) &&
+        !this.hasXPathSelectors(template);
+      if (crawleeCompatible) {
+        this.runCrawleeConfiguredActor(
+          actorJson,
+          id,
+          runNumber,
+          datasetId,
+          kvStoreId,
+          requestQueueId,
+          input || {},
+          ts,
+        ).catch((err) => {
+          this.logger.error(`Crawlee 配置驱动执行异常: ${err.message}`);
+        });
+      } else {
+        // 使用通用采集引擎（进程内执行）
+        this.executeGenericScraper(
+          actorJson,
+          id,
+          datasetId,
+          input || {},
+          ts,
+        ).catch((err) => {
+          this.logger.error(`通用采集执行异常: ${err.message}`);
+        });
+      }
     } else {
       // 后台执行 Actor 自定义代码（子进程）
       this.runActorProcess(
@@ -724,6 +749,7 @@ export class RunService {
     requestQueueId: string,
     input: any,
     startedAt: string,
+    mainFile = 'src/main.js',
   ): Promise<void> {
     const { spawn } = await import('child_process');
     const path = await import('path');
@@ -733,7 +759,7 @@ export class RunService {
     // 确保工作区文件完整
     await this.workspaceService.ensureWorkspace(actor.id);
     await this.workspaceService.syncSdk(actor.id);
-    const mainJs = path.join(root, 'src', 'main.js');
+    const mainJs = path.join(root, mainFile);
     if (!fs.existsSync(mainJs)) {
       await this.finishRun(runId, 'failed', '源码文件不存在', 0, datasetId);
       return;
@@ -747,22 +773,42 @@ export class RunService {
       // 忽略
     }
 
-    // 自动生成 package.json（如果缺失但源码使用了 ESM）
+    // 依赖分析并入 SDK 适配器源码（crawlee-adapter.mjs 动态 import('crawlee')）
+    let dependencySource = mainJsContent;
+    try {
+      const adapterSource = await fs.promises.readFile(
+        path.join(root, 'sdk', 'crawlee-adapter.mjs'),
+        'utf-8',
+      );
+      dependencySource += '\n' + adapterSource;
+    } catch {
+      // 忽略
+    }
+
+    // 自动生成/合并 package.json（依赖检测并入 SDK 适配器源码，无变化不写）
     const pkgPath = path.join(root, 'package.json');
-    if (!fs.existsSync(pkgPath) && mainJsContent) {
+    let existingPkgJson: string | null = null;
+    if (fs.existsSync(pkgPath)) {
+      try {
+        existingPkgJson = await fs.promises.readFile(pkgPath, 'utf-8');
+      } catch {
+        // 忽略
+      }
+    }
+    if (dependencySource) {
       const hasEsmSyntax =
-        /\bimport\s+/.test(mainJsContent) ||
-        /\bexport\s+/.test(mainJsContent) ||
-        /\bawait\b/.test(mainJsContent);
+        /\bimport\s+/.test(dependencySource) ||
+        /\bexport\s+/.test(dependencySource) ||
+        /\bawait\b/.test(dependencySource);
 
       if (hasEsmSyntax) {
-        const newPkg = generatePackageJson(null, mainJsContent, actor.id);
+        const newPkg = generatePackageJson(existingPkgJson, dependencySource, actor.id);
         if (newPkg) {
           try {
             await fs.promises.writeFile(pkgPath, JSON.stringify(newPkg, null, 2) + '\n', 'utf-8');
-            this.logger.log(`已自动创建 package.json (${Object.keys(newPkg.dependencies || {}).length} 个依赖)`);
+            this.logger.log(`已自动生成/更新 package.json (${Object.keys(newPkg.dependencies || {}).length} 个依赖)`);
           } catch (err: any) {
-            this.logger.warn(`自动创建 package.json 失败: ${err.message}`);
+            this.logger.warn(`自动生成 package.json 失败: ${err.message}`);
           }
         }
       }
@@ -798,6 +844,13 @@ export class RunService {
 
     const API_PORT = process.env.PORT || '3002';
 
+    // 代理：从 httpTemplate 提取（proxyList 优先，其次 proxyUrl），供 crawlee ProxyConfiguration 使用
+    const proxyList = actor.httpTemplate?.proxyList || [];
+    const proxyUrl = actor.httpTemplate?.proxyUrl || '';
+    const proxyUrls = [...proxyList, ...(proxyUrl ? [proxyUrl] : [])]
+      .filter(Boolean)
+      .join(',');
+
     const env: Record<string, string> = {
       ACTOR_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       ACTOR_API_TOKEN: actorToken,
@@ -805,7 +858,10 @@ export class RunService {
       ACTOR_RUN_ID: runId,
       ACTOR_DATASET_ID: datasetId,
       ACTOR_DEFAULT_KV_STORE_ID: kvStoreId || '',
+      // Crawlee 平台标准环境变量名（crawlee Configuration 读取默认存储 id 用）
+      ACTOR_DEFAULT_KEY_VALUE_STORE_ID: kvStoreId || '',
       ACTOR_DEFAULT_REQUEST_QUEUE_ID: requestQueueId || '',
+      ACTOR_PROXY_URLS: proxyUrls,
       PATH: process.env.PATH || '',
       HOME: process.env.HOME || '',
       USER: process.env.USER || '',
@@ -1062,6 +1118,183 @@ export class RunService {
         })
         .catch(() => {});
     }
+  }
+
+  // ==================== Crawlee 配置驱动执行 ====================
+
+  /** 检测 httpTemplate 是否包含 XPath 选择器（crawlee 配置驱动模式不支持，回退自研引擎） */
+  private hasXPathSelectors(template: any): boolean {
+    const isXPath = (s: unknown) =>
+      typeof s === 'string' &&
+      (s.startsWith('/') || s.startsWith('./') || s.includes('//'));
+    const fields = template.extractFields || template.fields || [];
+    if (isXPath(template.itemSelector)) return true;
+    if (fields.some((f: any) => isXPath(f?.selector))) return true;
+    const ld = template.listDetail;
+    if (ld && (isXPath(ld.itemSelector) || (ld.detailFields || []).some((f: any) => isXPath(f?.selector)))) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Crawlee 配置驱动执行：把 httpTemplate 生成 crawlee 脚本（CheerioCrawler）并以子进程运行。
+   *
+   * 生成到 src/crawlee-main.js（不动用户源码），复用子进程机制的日志/中止/超时/依赖安装；
+   * 存储经 crawlee-adapter 落宿主，CSS 选择器用 cheerio 原生，JSON 用内嵌 JSONPath。
+   */
+  private async runCrawleeConfiguredActor(
+    actor: any,
+    runId: string,
+    runNumber: number,
+    datasetId: string,
+    kvStoreId: string,
+    requestQueueId: string,
+    input: any,
+    startedAt: string,
+  ): Promise<void> {
+    const path = await import('path');
+    const fs = await import('fs');
+    const root = await this.workspaceService.getWorkspacePath(actor.id);
+    await this.workspaceService.ensureWorkspace(actor.id);
+    await this.workspaceService.syncSdk(actor.id);
+
+    const mainJs = this.buildCrawleeMainJs(actor.httpTemplate || {}, input);
+    await fs.promises.writeFile(path.join(root, 'src', 'crawlee-main.js'), mainJs, 'utf-8');
+    await this.appendRunLogInternal(runId, 'info', '🤖 Crawlee 配置驱动模式（CheerioCrawler）');
+    this.logger.log(`Crawlee 配置驱动脚本已生成: actorId=${actor.id}, runId=${runId}`);
+
+    await this.runActorProcess(
+      actor, runId, runNumber, datasetId, kvStoreId, requestQueueId, input, startedAt,
+      'src/crawlee-main.js',
+    );
+  }
+
+  /** 生成 Crawlee 配置驱动脚本源码（配置经 JSON 序列化嵌入，无代码注入） */
+  private buildCrawleeMainJs(template: any, input: any): string {
+    const safeInput = input || {};
+    const startUrls = (template.startUrls?.length
+      ? template.startUrls.map((u: any) => u?.url || u)
+      : [template.url || safeInput.url || ''])
+      .filter(Boolean);
+    const fields = (template.extractFields || template.fields || [])
+      .map((f: any) => ({
+        name: f?.name || f?.key || 'field',
+        selector: f?.selector || f?.path || '',
+        attribute: f?.attribute || 'text',
+        type: f?.type || 'auto',
+        defaultValue: f?.defaultValue ?? null,
+      }))
+      .filter((f: any) => f.selector);
+
+    const config = {
+      mode: ['http', 'html'].includes(template.mode) ? template.mode : 'html',
+      startUrls,
+      itemSelector: template.itemSelector || '',
+      fields,
+      maxItems: safeInput.maxItems || template.maxItems || 1000,
+      concurrentRequests: template.concurrentRequests || 3,
+    };
+
+    return `/**
+ * 由系统生成的 Crawlee 配置驱动脚本（sourceType=crawlee）
+ * 配置来源: httpTemplate，修改请在 Actor 配置中操作
+ */
+import { ActorKit } from '../sdk/actor-kit.mjs';
+import { setupCrawlee } from '../sdk/crawlee-adapter.mjs';
+
+const { CheerioCrawler, RequestQueue, Dataset, ProxyConfiguration, log, proxyUrls } = await setupCrawlee();
+
+const CONFIG = ${JSON.stringify(config, null, 2)};
+
+/** 简易 JSONPath 取值（http 模式用） */
+function resolveJsonPath(obj, path) {
+  if (!path || obj === null || obj === undefined) return undefined;
+  const cleanPath = path.replace(/^\\$\\.?/, '');
+  if (!cleanPath) return obj;
+  let current = obj;
+  for (const part of cleanPath.split('.')) {
+    if (current === null || current === undefined) return undefined;
+    const arrMatch = part.match(/^(\\w+)?\\[(\\d+)\\]$/);
+    if (arrMatch) {
+      const [, key, indexStr] = arrMatch;
+      const idx = parseInt(indexStr, 10);
+      if (key) current = current[key];
+      if (Array.isArray(current)) current = current[idx];
+      else return undefined;
+    } else if (Array.isArray(current)) {
+      return undefined;
+    } else {
+      current = current[part];
+    }
+  }
+  return current;
+}
+
+function castField(v, f) {
+  if (v === null || v === undefined || v === '') return f.defaultValue ?? null;
+  if (f.type === 'number') return Number(v) || 0;
+  if (f.type === 'boolean') return v === true || v === 'true' || v === '1';
+  return String(v);
+}
+
+await ActorKit.main(async () => {
+  const queue = await RequestQueue.open();
+  await queue.addRequests(CONFIG.startUrls.map((url) => ({ url })));
+
+  const crawler = new CheerioCrawler({
+    requestQueue: queue,
+    maxRequestsPerCrawl: CONFIG.maxItems,
+    maxConcurrency: CONFIG.concurrentRequests,
+    requestHandlerTimeoutSecs: 60,
+    ...(proxyUrls.length > 0 ? { proxyConfiguration: new ProxyConfiguration({ proxyUrls }) } : {}),
+    async requestHandler({ request, $ }) {
+      try {
+        const items = [];
+        if (CONFIG.mode === 'http') {
+          let json = null;
+          try { json = JSON.parse($('body').text()); } catch { /* 非 JSON 响应 */ }
+          const rawList = CONFIG.itemSelector ? resolveJsonPath(json, CONFIG.itemSelector) : null;
+          const list = Array.isArray(rawList) ? rawList : (rawList ? [rawList] : (Array.isArray(json) ? json : []));
+          for (const raw of list) {
+            const item = {};
+            for (const f of CONFIG.fields) {
+              item[f.name] = castField(resolveJsonPath(raw, f.selector), f);
+            }
+            if (Object.values(item).some((v) => v !== null)) items.push(item);
+          }
+        } else if (CONFIG.itemSelector) {
+          $(CONFIG.itemSelector).each((_, el) => {
+            const item = {};
+            for (const f of CONFIG.fields) {
+              let v = null;
+              if (f.attribute && f.attribute !== 'text') {
+                v = $(el).find(f.selector).first().attr(f.attribute) || null;
+              } else {
+                v = $(el).find(f.selector).first().text().trim() || null;
+              }
+              item[f.name] = castField(v, f);
+            }
+            if (Object.values(item).some((v) => v !== null)) items.push(item);
+          });
+        } else {
+          const text = $('body').text().trim();
+          items.push({ url: request.url, text: text.substring(0, 2000), length: text.length });
+        }
+        if (items.length > 0) await Dataset.pushData(items);
+        else log.warn(\`未提取到数据: \${request.url}\`);
+      } catch (err) {
+        log.error(\`提取失败: \${request.url} — \${err?.message || err}\`);
+      }
+    },
+  });
+
+  await crawler.run();
+  const dataset = await Dataset.open();
+  const info = await dataset.getInfo();
+  await ActorKit.exit({ items: info?.itemCount ?? 0 });
+});
+`;
   }
 
   // ==================== 通用采集引擎执行 ====================

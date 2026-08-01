@@ -60,7 +60,7 @@ export function IntegrationsTab({ run }: IntegrationsTabProps) {
                 <div className="flex-1">
                   <Text strong>{event?.eventTitle || name}</Text>
                   {event?.eventDescription && (
-                    <Text type="secondary" className="block text-xs mt-0.5">
+                    <Text type="secondary" className="block text-xs mt-1">
                       {event.eventDescription}
                     </Text>
                   )}

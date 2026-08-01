@@ -27,6 +27,7 @@ import { useNavigate } from 'react-router';
 
 import { Page, TableSkeleton } from '@/components';
 import type { Schedule, ScheduleAction } from '@/types';
+import { apiFetch } from '../../lib/api-client';
 
 const { Text } = Typography;
 
@@ -313,12 +314,11 @@ export default function SchedulesPage() {
     for (const action of schedule.actions) {
       try {
         if (action.type === 'RUN_ACTOR' && action.actorId) {
-          const r = await fetch(`/api/actors/${action.actorId}/runs`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+          await apiFetch(`/api/actors/${action.actorId}/runs`, {
+            method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
-          const j = await r.json();
-          if (j.error_code === 0) successCount++;
+          successCount++;
         }
       } catch { /* 忽略单条失败 */ }
     }

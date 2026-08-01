@@ -132,7 +132,7 @@ export default function ApifyLayout() {
 
   return (
     <RefineProvider>
-      <div className="layout-shell text-sm leading-6">
+      <div className="layout-shell leading-6">
         <aside className="flex w-60 flex-col overflow-hidden border-r border-line bg-surface">
           {/* ── 顶部用户区 ── */}
           <div className="shrink-0 border-b border-line p-3">
@@ -140,7 +140,7 @@ export default function ApifyLayout() {
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); setUserMenuOpen(v => !v); }}
-                className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left transition-colors duration-100 hover:bg-bg-muted!"
+                className="flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-2 py-2 text-left transition-colors duration-100 hover:bg-bg-muted!"
               >
                 <span className="grid size-8 select-none place-items-center rounded-full bg-gradient-to-br from-neutral-700 to-neutral-900 text-sm text-white ring-1 ring-line">
                   {initial}
@@ -180,7 +180,7 @@ export default function ApifyLayout() {
           </div>
 
           {/* ── 主导航 ── */}
-          <nav className="flex-1 overflow-y-auto px-2 pb-2">
+          <nav className="flex-1 overflow-y-auto px-4 pb-2">
             {NAV_GROUPS.map(group => (
               <NavSection key={group.title} title={group.title}>
                 {group.items.map(item =>

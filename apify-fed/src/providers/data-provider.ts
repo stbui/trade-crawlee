@@ -32,42 +32,8 @@ import type {
   CustomResponse,
   Pagination,
 } from '@refinedev/core';
-import { getAppMessage } from './message-bridge';
 
-/** API 基础路径 */
-const BASE = '/api';
-
-/** 统一解析后端响应，错误时 throw */
-async function handleResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
-  }
-  const json = await res.json();
-  if (json.error_code !== 0) {
-    throw new Error(json.msg || '请求失败');
-  }
-  return json.data as T;
-}
-
-/** 构建带错误处理的 fetch */
-async function apiFetch<T>(
-  url: string,
-  options?: RequestInit,
-): Promise<T> {
-  try {
-    const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include', // 携带 cookie 中的 JWT Token
-      ...options,
-    });
-    return await handleResponse<T>(res);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '请求失败';
-    getAppMessage()?.error(msg);
-    throw err;
-  }
-}
+import { BASE, apiFetch } from '../lib/api-client';
 
 /** 将 Refine Pagination 转换为后端 page/pageSize */
 function toPageParams(pagination?: Pagination): { page: number; pageSize: number } | null {

@@ -85,12 +85,12 @@ export default function MessagingPage() {
               onClick={() => setReadIds(p => { const n = new Set(p); if (n.has(m.id)) { n.delete(m.id); } else { n.add(m.id); } return n; })}>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-muted">{typeIcon[m.type] || '📌'}</div>
               <div className="min-w-0 flex-1">
-                <div className="mb-1 flex items-center gap-2.5 text-base font-semibold">
+                <div className="mb-1 flex items-center gap-3 text-base font-semibold">
                   {m.title}
-                  {!m.read && !readIds.has(m.id) && <Tag color="blue" className="text-base px-1.5 leading-[18px] m-0">新</Tag>}
+                  {!m.read && !readIds.has(m.id) && <Tag color="blue" className="text-base px-2 leading-[18px] m-0">新</Tag>}
                   {m.type === 'run' && (
                     <Tag color={m.title.includes('失败') || m.title.toLowerCase().includes('failed') ? 'red' : 'green'}
-                      className="text-base px-1.5 leading-[18px] m-0">
+                      className="text-base px-2 leading-[18px] m-0">
                       {m.title.includes('失败') || m.title.toLowerCase().includes('failed') ? '失败' : '成功'}
                     </Tag>
                   )}

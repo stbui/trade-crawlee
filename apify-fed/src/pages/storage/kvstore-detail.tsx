@@ -21,6 +21,7 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard , TableSkeleton } from '@/components';
 import PageLoader from '@/components/page-loader';
+import { apiFetch } from '../../lib/api-client';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -55,14 +56,9 @@ export default function KvStoreDetailPage() {
     if (!id) return;
     setLoading(true);
     setError(null);
-    fetch(`/api/kv-stores/${id}`)
-      .then(r => r.json())
+    apiFetch<{ items?: KvEntry[] }>(`/api/kv-stores/${id}`)
       .then(j => {
-        if (j.error_code === 0) {
-          setEntries(j.data?.items || []);
-        } else {
-          setError(j.msg || '加载失败');
-        }
+        setEntries(j?.items || []);
         setLoading(false);
       })
       .catch((e) => {
@@ -93,9 +89,8 @@ export default function KvStoreDetailPage() {
   const handleNewKey = useCallback(async () => {
     try {
       const values = await newKeyForm.validateFields();
-      const r = await fetch('/api/kv-stores', {
+      await apiFetch('/api/kv-stores', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           storeId: id,
           storeName: id,
@@ -104,16 +99,11 @@ export default function KvStoreDetailPage() {
           contentType: values.contentType || 'json',
         }),
       });
-      const j = await r.json();
-      if (j.error_code === 0) {
-        message.success('Key 已创建');
-        setNewKeyModal(false);
-        newKeyForm.resetFields();
-        loadData();
-      } else {
-        message.error(j.msg || '创建失败');
-      }
-    } catch { /* form validation */ }
+      message.success('Key 已创建');
+      setNewKeyModal(false);
+      newKeyForm.resetFields();
+      loadData();
+    } catch { /* form validation / apiFetch 已提示错误 */ }
   }, [id, message, newKeyForm, loadData]);
 
   // 删除 key
@@ -125,16 +115,13 @@ export default function KvStoreDetailPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        const r = await fetch(`/api/kv-stores/${id}?key=${encodeURIComponent(key)}`, {
-          method: 'DELETE',
-        });
-        const j = await r.json();
-        if (j.error_code === 0) {
+        try {
+          await apiFetch(`/api/kv-stores/${id}?key=${encodeURIComponent(key)}`, {
+            method: 'DELETE',
+          });
           message.success('已删除');
           setEntries(prev => prev.filter(e => e.key !== key));
-        } else {
-          message.error(j.msg || '删除失败');
-        }
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [id, message, appModal]);
@@ -155,14 +142,11 @@ export default function KvStoreDetailPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        const r = await fetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
-        const j = await r.json();
-        if (j.error_code === 0) {
+        try {
+          await apiFetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/storage');
-        } else {
-          message.error(j.msg || '删除失败');
-        }
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   }, [id, message, appModal, navigate]);

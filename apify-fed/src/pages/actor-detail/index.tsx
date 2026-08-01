@@ -22,6 +22,7 @@ import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 import { ACTOR_STATUS_LABELS as STATUS_LABELS, DetailSkeleton, useAppThemeColors } from '@/components';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
+import { apiFetch } from '../../lib/api-client';
 
 /* ================================================================
    常量
@@ -126,9 +127,8 @@ function CreateActorView() {
     if (!newName.trim()) return;
     setCreating(true);
     try {
-      const r = await fetch('/api/actors', {
+      const j = await apiFetch<{ id: string }>('/api/actors', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: newName.trim(),
           description: newDesc.trim(),
@@ -136,9 +136,7 @@ function CreateActorView() {
           sourceCode: CODE_TEMPLATES[newType] || '',
         }),
       });
-      const j = await r.json();
-      if (j.error_code === 0) navigate(`/apify/actors/${j.data.id}/source`);
-      else { message.error(j.msg || '创建失败'); setCreating(false); }
+      navigate(`/apify/actors/${j.id}/source`);
     } catch { setCreating(false); }
   };
 

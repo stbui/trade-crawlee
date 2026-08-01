@@ -12,6 +12,7 @@ import { Cron } from 'react-js-cron';
 import { useNavigate } from 'react-router';
 
 import { Page } from '@/components';
+import { apiFetch } from '../../lib/api-client';
 
 import 'react-js-cron/dist/styles.css';
 import type { ScheduleAction } from '@/types';
@@ -51,8 +52,8 @@ export default function ScheduleNewPage() {
         return;
       }
 
-      const r = await fetch('/api/schedules', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const j = await apiFetch<{ id: string }>('/api/schedules', {
+        method: 'POST',
         body: JSON.stringify({
           name: values.name, description: values.description || '',
           cronExpression: cronValue, timezone: values.timezone || 'Asia/Shanghai',
@@ -60,12 +61,11 @@ export default function ScheduleNewPage() {
           actions: validActions,
         }),
       });
-      const j = await r.json();
-      if (j.error_code === 0) { message.success('定时任务创建成功'); navigate(`/apify/schedules/${j.data.id}`); }
-      else message.error(j.msg || '创建失败');
+      message.success('定时任务创建成功');
+      navigate(`/apify/schedules/${j.id}`);
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'errorFields' in err) return;
-      message.error('提交异常，请重试');
+      /* apiFetch 已提示错误 */
     } finally { setSubmitting(false); }
   }, [form, cronValue, actions, navigate, message]);
 

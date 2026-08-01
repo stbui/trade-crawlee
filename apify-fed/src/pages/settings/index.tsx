@@ -14,6 +14,7 @@ import {
   PlusOutlined, CopyOutlined, DeleteOutlined, KeyOutlined, SettingOutlined,
 } from '@ant-design/icons';
 import { useList, useCustom, useCustomMutation } from '@refinedev/core';
+import { FORM_MAX_W, PAGE_LOADING } from '@/components/lib/styles';
 import {
   App, Button, Input, Switch, Tabs, Card, Typography, Space, Tag, Form, Spin, Empty, Modal, Flex, Row, Col,
 } from 'antd';
@@ -21,6 +22,7 @@ import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Page } from '@/components';
+import { apiFetch } from '../../lib/api-client';
 
 
 const { Text, Title, Paragraph } = Typography;
@@ -49,10 +51,10 @@ function AccountTab() {
     }
   };
 
-  if (loading) return <div className="py-24 text-center"><Spin /></div>;
+  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
 
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">账户设置</Title>
       <Card size="small" className="mb-4">
         <Form
@@ -118,20 +120,17 @@ function SecurityTab() {
     if (!newTokenName.trim()) { message.warning('请输入令牌名称'); return; }
     setCreating(true);
     try {
-      const r = await fetch('/api/tokens', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const j = await apiFetch<{ token?: string }>('/api/tokens', {
+        method: 'POST',
         body: JSON.stringify({ name: newTokenName.trim() }),
       });
-      const j = await r.json();
-      if (j.error_code === 0) {
-        const fullToken = j.data?.token || '';
-        if (fullToken) {
-          setCreatedToken(fullToken);
-        }
-        setNewTokenName('');
-        refreshTokens();
-      } else message.error(j.msg || '创建失败');
-    } catch { message.error('请求失败'); }
+      const fullToken = j?.token || '';
+      if (fullToken) {
+        setCreatedToken(fullToken);
+      }
+      setNewTokenName('');
+      refreshTokens();
+    } catch { /* apiFetch 已提示错误 */ }
     finally { setCreating(false); }
   };
 
@@ -142,11 +141,9 @@ function SecurityTab() {
       okText: '删除', okType: 'danger',
       onOk: async () => {
         try {
-          const r = await fetch(`/api/tokens/${id}`, { method: 'DELETE' });
-          const j = await r.json();
-          if (j.error_code === 0) { message.success('已删除'); refreshTokens(); }
-          else message.error(j.msg || '删除失败');
-        } catch { message.error('请求失败'); }
+          await apiFetch(`/api/tokens/${id}`, { method: 'DELETE' });
+          message.success('已删除'); refreshTokens();
+        } catch { /* apiFetch 已提示错误 */ }
       },
     });
   };
@@ -157,7 +154,7 @@ function SecurityTab() {
   };
 
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">安全</Title>
       <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center" className="py-2 border-b border-chip">
@@ -242,7 +239,7 @@ function SecurityTab() {
 
 function IntegrationsTab() {
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">已连接集成</Title>
       <Card size="small">
         <Empty description="暂无集成配置" />
@@ -257,7 +254,7 @@ function OrganizationsTab() {
   const { query: pq } = useCustom({ url: 'auth/me', method: 'get' });
   const profile = (pq?.data?.data ?? {}) as any;
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">组织</Title>
       <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center">
@@ -303,10 +300,10 @@ function NotificationsTab() {
     }
   };
 
-  if (loading) return <div className="py-24 text-center"><Spin /></div>;
+  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
 
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">通知偏好</Title>
       <Card size="small">
         {NOTIF_ITEMS.map((item, i, arr) => (
@@ -336,7 +333,7 @@ function NotificationsTab() {
 function ReferralsTab() {
   const { message } = App.useApp();
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">推荐计划</Title>
       <Card size="small">
         <Empty description="自托管版暂不支持推荐计划" />
@@ -374,10 +371,10 @@ function SystemTab() {
     form.setFieldsValue({ workspaceDir: '', sdkPath: '' });
   };
 
-  if (loading) return <div className="py-24 text-center"><Spin /></div>;
+  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
 
   return (
-    <div className="max-w-[600px]">
+    <div className={FORM_MAX_W}>
       <Title level={5} className="font-semibold mt-6">Actor 工作区</Title>
       <Card size="small" className="mb-4">
         <Paragraph type="secondary" className="text-sm mb-4">

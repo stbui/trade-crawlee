@@ -17,6 +17,7 @@ import {
   Typography, Divider, Space,
 } from 'antd';
 import { useState, useEffect } from 'react';
+import { FORM_MAX_W } from '@/components/lib/styles';
 import { useParams } from 'react-router';
 
 import { ACTOR_STATUS_LABELS as STATUS_LABELS, ContentContainer , DetailSkeleton } from '@/components';
@@ -183,7 +184,7 @@ export default function ActorSettingsPage() {
 
         {/* ─── 通用设置 ─── */}
         <Card title="通用设置" size="small" className="mb-6">
-          <Form layout="vertical" className="max-w-[600px]">
+          <Form layout="vertical" className={FORM_MAX_W}>
             <Form.Item label="名称">
               <Input
                 value={actorName}
@@ -219,7 +220,7 @@ export default function ActorSettingsPage() {
           <Form
             form={form}
             layout="vertical"
-            className="max-w-[600px]"
+            className={FORM_MAX_W}
             onValuesChange={(changed) => {
               if ('timeoutSec' in changed) setTimeoutSec(changed.timeoutSec);
               if ('maxRetries' in changed) setMaxRetries(changed.maxRetries);

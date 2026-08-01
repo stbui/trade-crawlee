@@ -1,0 +1,9 @@
+{
+  "name": "4daed5bb-72ef-4ac8-b9a0-f2a53a0f806b",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "crawlee": "^3.12.0",
+    "playwright": "^1.52.0"
+  }
+}

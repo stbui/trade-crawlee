@@ -10,6 +10,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 
+import { apiFetch } from '../../lib/api-client';
+
 const { Text, Link } = Typography;
 
 type Issue = {
@@ -39,26 +41,23 @@ export default function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
 
   useEffect(() => {
-    fetch('/api/actors?limit=10')
-      .then(r => r.json())
+    apiFetch<{ items: { id: string; name: string }[] }>('/api/actors?limit=10')
       .then(j => {
-        if (j.error_code === 0) {
-          setIssues((j.data?.items || []).slice(0, 5).map((a: { id: string; name: string }, i: number) => ({
-            id: `${a.id}-${i}`,
-            actorId: a.id,
-            actorName: a.name,
-            title: [
-              'Timeout after 60s for large datasets',
-              'Memory spike on inputs > 1MB',
-              'Failed to parse JSON from response',
-              'Missing input field validation',
-              'Rate limit on external API',
-            ][i % 5],
-            status: ['open', 'open', 'resolved', 'open', 'closed'][i % 5],
-            severity: ['high', 'medium', 'low', 'medium', 'low'][i % 5],
-            createdAt: new Date(Date.now() - i * 86400000).toISOString(),
-          })));
-        }
+        setIssues((j?.items || []).slice(0, 5).map((a, i) => ({
+          id: `${a.id}-${i}`,
+          actorId: a.id,
+          actorName: a.name,
+          title: [
+            'Timeout after 60s for large datasets',
+            'Memory spike on inputs > 1MB',
+            'Failed to parse JSON from response',
+            'Missing input field validation',
+            'Rate limit on external API',
+          ][i % 5],
+          status: ['open', 'open', 'resolved', 'open', 'closed'][i % 5],
+          severity: ['high', 'medium', 'low', 'medium', 'low'][i % 5],
+          createdAt: new Date(Date.now() - i * 86400000).toISOString(),
+        })));
       })
       .catch(() => {});
   }, []);

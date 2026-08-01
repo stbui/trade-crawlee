@@ -11,7 +11,7 @@ import { useState, useCallback } from 'react';
 import { useParams } from 'react-router';
 import { ContentContainer, StatusChip , TableSkeleton } from '@/components';
 import { cn } from '@/components/lib/cn';
-import { TABLE_TH_LG, TD_LG, TD_LG_MUTED, CARD_WRAP } from '@/components/lib/styles';
+import { TABLE_TH_LG, TD_LG, TD_LG_MUTED, CARD_WRAP, BTN_PRIMARY } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
 import type { Issue } from '@/types';
 
@@ -93,7 +93,7 @@ export default function ActorIssuesPage() {
 
   return (
     <ContentContainer>
-      <div className="mb-6 flex gap-1.5 border-b border-line">
+      <div className="mb-6 flex gap-2 border-b border-line">
         {(['open', 'resolved', 'closed'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={cn(
@@ -108,9 +108,9 @@ export default function ActorIssuesPage() {
 
       <div className="section-title">
         <div className="text-sm text-muted">
-          Actor: <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 3 }}>{actorId}</code>
+          Actor: <code className="rounded-sm bg-bg-muted px-2 py-1">{actorId}</code>
         </div>
-        <button onClick={() => setModalOpen(true)} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary-hover">+ Report issue</button>
+        <button onClick={() => setModalOpen(true)} className={BTN_PRIMARY}>+ Report issue</button>
       </div>
 
       {issues.length === 0 ? (
@@ -145,14 +145,14 @@ export default function ActorIssuesPage() {
                   ];
                 return (
                   <tr key={i.id}>
-                    <td className="px-3.5 py-3.5 align-middle text-sm font-medium text-body first:pl-6 last:pr-6">{i.title}</td>
+                    <td className={cn(TD_LG, 'font-medium')}>{i.title}</td>
                     <td className={TD_LG}><StatusChip label={sev.label} bg={sev.bg} color={sev.color} /></td>
                     <td className={TD_LG}><StatusChip label={sm.label} bg={sm.bg} color={sm.color} /></td>
                     <td className={TD_LG_MUTED}>{i.reporter}</td>
                     <td className={TD_LG_MUTED}>
                       {i.createdAt ? new Date(i.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '-'}
                     </td>
-                    <td className="px-3.5 py-3.5 align-middle text-sm text-body text-right first:pl-6 last:pr-6">
+                    <td className={cn(TD_LG, 'text-right')}>
                       <Dropdown menu={{ items: menu, onClick: ({ key }) => handleAction(key, i) }} trigger={['click']}>
                         <Button type="default" size="small" icon={<Dots />} />
                       </Dropdown>

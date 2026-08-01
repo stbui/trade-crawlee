@@ -190,14 +190,106 @@ export class RequestQueueService {
 
   /** 获取队列头部（第一个 pending 项，不改变状态） */
   async getHead(queueId: string): Promise<Record<string, unknown> | null> {
+    const items = await this.getHeadItems(queueId, 1);
+    return items[0] ? { id: items[0].id, url: items[0].url } : null;
+  }
+
+  /** 获取队列头部 N 个 pending 项（不改变状态，Crawlee listHead 适配用） */
+  async getHeadItems(queueId: string, limit = 1): Promise<Record<string, unknown>[]> {
     const drizzle = await this.db.getDb();
     const rows = await drizzle.select()
       .from(apifyRequestQueueItemTable)
       .where(and(eq(apifyRequestQueueItemTable.queue_id, queueId), eq(apifyRequestQueueItemTable.status, 'pending')))
       .orderBy(asc(apifyRequestQueueItemTable.priority), asc(apifyRequestQueueItemTable.created_at))
+      .limit(Math.max(1, limit)).execute();
+    return rows.map((r) => ({
+      id: r.id, retryCount: r.retry_count ?? 0,
+      uniqueKey: r.unique_key, url: r.url,
+      method: (r.method ?? 'GET').toUpperCase(),
+    }));
+  }
+
+  /** 获取单个请求条目详情（Crawlee getRequest 适配用） */
+  async getItem(queueId: string, itemId: string): Promise<Record<string, unknown> | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select()
+      .from(apifyRequestQueueItemTable)
+      .where(and(eq(apifyRequestQueueItemTable.id, itemId), eq(apifyRequestQueueItemTable.queue_id, queueId)))
       .limit(1).execute();
     if (!rows[0]) return null;
-    return { id: rows[0].id, url: rows[0].url };
+    const r = rows[0];
+    return {
+      id: r.id, url: r.url, uniqueKey: r.unique_key,
+      method: (r.method ?? 'GET').toUpperCase(),
+      headers: safeJson(r.headers, {}),
+      payload: r.payload ?? '',
+      priority: r.priority ?? 0,
+      retryCount: r.retry_count ?? 0,
+      maxRetries: r.max_retries ?? 3,
+      errorMessages: r.error ? r.error.split('\n').filter(Boolean) : [],
+      status: r.status ?? 'pending',
+      handledAt: r.handled_at ?? '',
+      createdAt: r.created_at ?? '',
+      updatedAt: r.updated_at ?? '',
+    };
+  }
+
+  /**
+   * 更新请求条目（Crawlee updateRequest 适配用）
+   *
+   * - body.handledAt 存在 → 标记 handled（幂等计数，等同 mark-handled）
+   * - 否则 → 回 pending 并更新字段（等同 reclaim + 字段更新；retryCount 未给时 +1）
+   */
+  async updateItem(
+    queueId: string,
+    itemId: string,
+    data: Record<string, unknown>,
+  ): Promise<{ requestId: string; wasAlreadyPresent: boolean; wasAlreadyHandled: boolean } | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select()
+      .from(apifyRequestQueueItemTable)
+      .where(and(eq(apifyRequestQueueItemTable.id, itemId), eq(apifyRequestQueueItemTable.queue_id, queueId)))
+      .limit(1).execute();
+    const item = rows[0];
+    if (!item) return null;
+
+    const ts = now();
+    const updates: Record<string, unknown> = { updated_at: ts };
+    if (data.url !== undefined) updates.url = data.url as string;
+    if (data.uniqueKey !== undefined) updates.unique_key = data.uniqueKey as string;
+    if (data.method !== undefined) updates.method = data.method as string;
+    if (data.headers !== undefined) updates.headers = JSON.stringify(data.headers);
+    if (data.payload !== undefined) updates.payload = data.payload as string;
+    if (data.priority !== undefined) updates.priority = data.priority as number;
+    if (data.maxRetries !== undefined) updates.max_retries = data.maxRetries as number;
+    if (data.errorMessages !== undefined) {
+      updates.error = Array.isArray(data.errorMessages)
+        ? (data.errorMessages as string[]).join('\n')
+        : String(data.errorMessages ?? '');
+    }
+
+    const wasAlreadyHandled = item.status === 'handled';
+    if (data.handledAt !== undefined) {
+      updates.status = 'handled';
+      updates.handled_at = (data.handledAt as string) || ts;
+      if (!wasAlreadyHandled) {
+        await drizzle.update(apifyRequestQueueTable)
+          .set({ handled_request_count: sql`handled_request_count + 1`, updated_at: ts })
+          .where(eq(apifyRequestQueueTable.id, queueId))
+          .execute();
+      }
+    } else {
+      if (item.status !== 'pending') updates.status = 'pending';
+      updates.retry_count = data.retryCount !== undefined
+        ? (data.retryCount as number)
+        : (item.retry_count ?? 0) + 1;
+    }
+
+    await drizzle.update(apifyRequestQueueItemTable)
+      .set(updates)
+      .where(eq(apifyRequestQueueItemTable.id, itemId))
+      .execute();
+    return { requestId: itemId, wasAlreadyPresent: false, wasAlreadyHandled };
   }
 
   /** 获取队列统计信息 */

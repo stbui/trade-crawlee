@@ -173,7 +173,7 @@ export default function ActorRunsPage() {
         const sc = STATUS_CONF[r.status] || STATUS_CONF.pending;
         return <>
           <StatusChip label={sc.label} bg={sc.bg} color={sc.fg} />
-          {r.statusMessage && <div className="text-sm text-muted mt-0.5">{r.statusMessage.substring(0, 60)}</div>}
+          {r.statusMessage && <div className="text-sm text-muted mt-1">{r.statusMessage.substring(0, 60)}</div>}
         </>;
       },
     },

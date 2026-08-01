@@ -44,7 +44,7 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-        <div className="flex items-center gap-1.5 text-muted">
+        <div className="flex items-center gap-2 text-muted">
           跳转到：
           <input
             type="text" value={goToVal}
@@ -56,7 +56,7 @@ export function Pagination({ pageNum, pageSize, total, onPageChange, onPageSizeC
           <Button size="small" onClick={handleGoTo} disabled={!goToVal}>Go</Button>
         </div>
 
-        <div className="inline-flex gap-1.5">
+        <div className="inline-flex gap-2">
           <Button
             size="small"
             type="text"

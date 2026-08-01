@@ -91,7 +91,7 @@
 @layer components {
   /* 按钮 */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-control px-3 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50;
   }
   .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
   .btn-secondary { @apply border border-line bg-bg-muted text-body hover:bg-chip; }
@@ -105,16 +105,16 @@
   .link-primary { @apply text-primary! no-underline! hover:text-primary-hover!; }
 
   /* 表格 */
-  .th { @apply bg-bg-muted px-3 py-3.5 text-left font-normal text-muted first:pl-6 first:rounded-tl-lg last:pr-6 last:rounded-tr-lg; }
-  .td { @apply border-b border-line px-3 py-3.5 first:pl-6 last:pr-6; }
-  .td-muted { @apply border-b border-line px-3 py-3.5 text-muted first:pl-6 last:pr-6; }
+  .th { @apply bg-bg-muted px-3 py-4 text-left font-normal text-muted first:pl-6 first:rounded-tl-lg last:pr-6 last:rounded-tr-lg; }
+  .td { @apply border-b border-line px-3 py-4 first:pl-6 last:pr-6; }
+  .td-muted { @apply border-b border-line px-3 py-4 text-muted first:pl-6 last:pr-6; }
 
   /* 其他 */
   .section-title { @apply mb-5 flex items-center justify-between; }
   .label { @apply text-xs font-medium text-muted; }
   .form-label { @apply mb-1 block text-sm font-medium; }
   .page-title { @apply m-0 truncate text-2xl leading-8 text-body; }
-  .inline-code { @apply rounded-tag bg-bg-muted px-1.5 py-0.5 font-mono text-sm; }
+  .inline-code { @apply rounded-tag bg-bg-muted px-2 py-1 font-mono text-sm; }
   .page { @apply min-h-full bg-surface font-sans text-sm text-body; }
   .layout-shell { @apply flex h-screen w-full min-w-0 bg-surface font-sans text-sm leading-6 text-body; }
   .main { @apply min-w-0 flex-1 overflow-y-auto bg-surface; }
@@ -161,11 +161,9 @@
 .markdown-body hr { border: none; border-top: 1px solid var(--color-line); margin: 32px 0; }
 .markdown-body strong { font-weight: 600; }
 
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* 注意: 不再手写 * { box-sizing/margin/padding: 0 } 重置 —
+   Tailwind 4 @layer base 已内置同样重置（正确位于 layer 内），
+   无 layer 的裸 reset 会压过 @layer utilities 的 px-*/p-* 工具类（cascade layers 规则）。 */
 
 html, body, #root {
   height: 100%;

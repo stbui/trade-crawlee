@@ -86,7 +86,7 @@ export default function ActorMonitoringPage() {
 
   return (
     <div className="max-w-[1000px]">
-      <div className="mb-6 flex gap-1.5">
+      <div className="mb-6 flex gap-2">
         {(['24h', '7d', '30d', '90d'] as Range[]).map(r => (
           <button key={r} onClick={() => setRange(r)}
             className={cn(
