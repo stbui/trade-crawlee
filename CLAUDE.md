@@ -98,6 +98,7 @@ trade-crawlee/
 │
 ├── apify-service/           # 后端 — NestJS
 │   ├── src/
+│   │   ├── v2/                       # Apify 官方 API v2 兼容层（acts/datasets/kv/rq/actor-runs/tasks/schedules/webhooks/users/console 扩展）
 │   │   ├── main.ts                   # 启动入口
 │   │   ├── app.module.ts             # 根模块
 │   │   ├── app.setup.ts              # 全局配置（CORS/管道/拦截器/过滤器）
@@ -164,23 +165,24 @@ trade-crawlee/
 - **SQLite** (libSQL/Turso) — 数据库
 - **class-validator/class-transformer** — DTO 校验
 - **jsonwebtoken** + **bcryptjs** — JWT 认证
+- **apify**（^3.7.2）+ **crawlee**（^3.17.0）— actor 运行时官方 SDK（package-gen KNOWN_PACKAGES 自动安装）
 - **cookie-parser** — Cookie 解析
 - **dotenv** — 环境变量
 
 ## API 规范
 
-### Apify 业务 API
-- 基础路径: `/api/apify`
-- 响应格式: `{ error_code: 0, data: T, msg?: string }`
-- 认证: JWT Token 存储在 Cookie 中
+### Apify 官方 API v2（唯一 API）
+- 基础路径: `/v2`（对齐 Apify 官方 API v2，官方 apify SDK / apify-client 零修改可用）
+- 响应格式: 成功 `{ data: T }`；错误 `{ error: { message, type, data } }`（2xx 以外）
+- 认证: `Authorization: Bearer <JWT>`（登录签发 7 天 JWT，存 localStorage）；直链下载用 `?token=` query
+- 分页: `offset/limit` + `x-apify-pagination-*` 响应头（dataset items）
+- 端点: acts / actor-runs / actor-tasks / datasets / key-value-stores / request-queues / schedules / webhooks / users / store 及自托管扩展（source-files / ai/generate / log/stream SSE / stats / billing 等）
 
-### 认证 API
-- 基础路径: `/api/auth`
-- 端点: `POST /login`, `POST /register`, `POST /logout`, `GET /me`
-- 响应格式同上
+### 认证端点（v2 风格）
+- `POST /v2/users/login`（{username, password} → {token, user}）、`POST /v2/users/register`、`GET/PUT /v2/users/me`
 
 ### 代理配置
-- 前端 Vite 开发服务器代理 `^/api/` → `http://localhost:3002`
+- 前端 Vite 开发服务器代理 `^/v2/` → `http://localhost:3002`
 
 ## 启动命令
 
@@ -212,7 +214,7 @@ cd apify-service && npm run db:studio
 7. **独立 Auth 模块**: 认证在独立的 `auth/` 模块，通过 `/api/auth/*` 路径与业务 API 分离，前端通过 `auth/client.tsx` 的 `AuthProvider` 统一管理状态
 8. **亮/暗主题双轨联动**: `ThemeProvider`（`components/theme-provider.tsx`）切换 `<html class="dark">`（Tailwind 变量侧）+ antd `ConfigProvider` algorithm（antd 侧），localStorage 持久化
 9. **Tailwind + antd 混用**: `globals.css` 引入 Tailwind，antd 组件级 token 在 App.tsx 的 `getComponentTokens` 中按亮/暗定义
-10. **SDK 层 Crawlee 适配**: `data/actors/sdk/crawlee-adapter.mjs` 实现 Crawlee 3.x `StorageClient` 接口，将 `Dataset/KeyValueStore/RequestQueue` 原生 API 映射到宿主 REST API（`setupCrawlee()` 注入 `Configuration.useStorageClient` + 日志 stdout 协议）；RequestQueue 锁语义经 fetch-next/updateRequest 端点映射，命名存储约定 `kv_run_<runId>_<name>` / `queue_run_<runId>_<name>`
+10. **官方 SDK 直跑**: actor 子进程安装官方 `apify`（3.7.x）+ `crawlee`（3.17.x）npm 包，注入官方环境变量（`APIFY_IS_AT_HOME=1` / `APIFY_TOKEN` / `APIFY_API_BASE_URL` / `ACTOR_DEFAULT_*`）以平台模式直连宿主 `/v2`——**官方 SDK 零修改**；输入/输出走默认 KV 的 `INPUT`/`OUTPUT` key；actor 级增量状态存 `kv_actor_<actorId>` store（`state:<name>` key，写时 `:` 转义为 `_` 以通过 SDK key 校验，旧数据零迁移）；日志解析官方 `@apify/log` 输出格式（ANSI 剥离 + LEVEL 识别）
 
 ## 数据库表 (18 张)
 

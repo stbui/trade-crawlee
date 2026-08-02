@@ -9,15 +9,12 @@ import { DatabaseService } from '../database/database.service';
 import { resolve } from 'node:path';
 
 const WORKSPACE_DIR_KEY = 'sys:workspace_dir';
-const SDK_PATH_KEY = 'sys:sdk_path';
 
 /** 默认值（与 workspace.service.ts 保持一致） */
 const DEFAULT_WORKSPACE_DIR = process.env.APIFY_WORKSPACE_DIR || resolve(process.cwd(), 'data/actors');
-const DEFAULT_SDK_PATH = process.env.APIFY_SDK_PATH || resolve(process.cwd(), 'data/actors/sdk/actor-kit.mjs');
 
 export interface WorkspaceConfig {
   workspaceDir: string;
-  sdkPath: string;
 }
 
 @Injectable()
@@ -31,7 +28,7 @@ export class SettingsService {
     const client = await this.db.getRawClient();
     const rows = await client.execute({
       sql: 'SELECT key, value FROM kv WHERE key IN (?, ?)',
-      args: [WORKSPACE_DIR_KEY, SDK_PATH_KEY],
+      args: [WORKSPACE_DIR_KEY],
     });
 
     const map = new Map<string, string>();
@@ -41,7 +38,7 @@ export class SettingsService {
 
     return {
       workspaceDir: (map.get(WORKSPACE_DIR_KEY) || DEFAULT_WORKSPACE_DIR || ''),
-      sdkPath: (map.get(SDK_PATH_KEY) || DEFAULT_SDK_PATH || ''),
+
     };
   }
 
@@ -55,12 +52,7 @@ export class SettingsService {
       sql: upsertSql,
       args: [WORKSPACE_DIR_KEY, config.workspaceDir || '', now],
     });
-    await client.execute({
-      sql: upsertSql,
-      args: [SDK_PATH_KEY, config.sdkPath || '', now],
-    });
-
-    this.logger.log(`工作区配置已更新: workspaceDir=${config.workspaceDir}, sdkPath=${config.sdkPath}`);
+    this.logger.log(`工作区配置已更新: workspaceDir=${config.workspaceDir}`);
     return config;
   }
 

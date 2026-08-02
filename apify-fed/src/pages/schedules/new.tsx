@@ -52,7 +52,7 @@ export default function ScheduleNewPage() {
         return;
       }
 
-      const j = await apiFetch<{ id: string }>('/api/schedules', {
+      const j = await apiFetch<{ id: string }>('/v2/schedules', {
         method: 'POST',
         body: JSON.stringify({
           name: values.name, description: values.description || '',

@@ -143,7 +143,8 @@ export const apifyRequestQueueItemTable = sqliteTable(
   (table) => [
     index('idx_apify_rqi_queue').on(table.queue_id),
     index('idx_apify_rqi_status').on(table.status),
-    index('idx_apify_rqi_unique').on(table.queue_id, table.unique_key),
+    // 与建库迁移保持一致（database.service.ts 实为 CREATE UNIQUE INDEX），批量入队 ON CONFLICT 依赖唯一性
+    uniqueIndex('idx_apify_rqi_unique').on(table.queue_id, table.unique_key),
   ],
 );
 

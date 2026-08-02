@@ -37,7 +37,7 @@ export default function ActorDevPage(){
   }, [selected]);
 
   useEffect(()=>{
-    apiFetch<Template[]>('/api/actor-templates').then(j=>{
+    apiFetch<Template[]>('/v2/actor-templates').then(j=>{
       setTemplates(j);setSelected(j[0]);setCode(j[0].sourceCode);setName(j[0].name);
     }).catch(()=>{});
   }, []);
@@ -49,7 +49,7 @@ export default function ActorDevPage(){
   const handleDeploy=async()=>{
     addLog('🚀 Deploying actor...', 'yellow');
     try{
-      const j=await apiFetch<{ id: string }>('/api/actors', { method: 'POST',
+      const j=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
         body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
       addLog(`✅ Actor created: ${j.id}`, 'green');navigate(`/apify/actors/${j.id}/input`);
     }catch(err:any){addLog(`❌ Failed: ${err?.message||'请求失败'}`, 'red');}
@@ -58,14 +58,14 @@ export default function ActorDevPage(){
   const handleRun=async()=>{
     setRunning(true);addLog('▶️ Starting run...', 'yellow');
     try{
-      const j1=await apiFetch<{ id: string }>('/api/actors', { method: 'POST',
+      const j1=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
         body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{} }) });
       const aid=j1.id;addLog(`Actor: ${aid}`, 'green');
-      const j2=await apiFetch<{ runId?: string; id?: string }>(`/api/actors/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: { startUrls: ['https://example.com'] } }) });
+      const j2=await apiFetch<{ runId?: string; id?: string }>(`/v2/acts/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: { startUrls: ['https://example.com'] } }) });
       const rid=j2?.runId||j2?.id;
       if(rid){
         addLog(`Run started: ${rid}`, 'green');
-        const evt=new EventSource(`/api/runs/${rid}/log/stream`);
+        const evt=new EventSource(`/v2/actor-runs/${rid}/log/stream`);
         evt.onmessage=(e)=>{const d=JSON.parse(e.data);
           if(d.type==='log')addLog(`[${d.timestamp}] ${d.message}`);
           if(d.type==='status')addLog(`📊 Status: ${d.status}`, d.status==='succeeded'?'green':d.status==='failed'?'red':'yellow');
@@ -100,8 +100,8 @@ export default function ActorDevPage(){
             AI
           </AiToggleBtn>
         </div>
-        <div className="relative flex-1 overflow-hidden"><textarea value={code} onChange={e=>setCode(e.target.value)} spellCheck={false} placeholder="// Write your Crawlee actor code here..." className="size-full resize-none border-0 bg-code-bg p-6 font-mono text-sm leading-relaxed text-code-text outline-none [tab-size:2]"/></div>
-        <div className="h-[200px] overflow-y-auto border-t border-line bg-code-bg px-6 py-4 font-mono text-sm leading-relaxed text-code-text">{logs.map((l, i)=><div key={i} className={l.includes('✅')||l.includes('succeeded')?'text-success':l.includes('❌')||l.includes('Failed')?'text-failed':l.includes('▶️')||l.includes('🚀')?'text-star':'text-code-text'}>{l}</div>)}</div>
+        <div className="relative flex-1 overflow-hidden"><textarea value={code} onChange={e=>setCode(e.target.value)} spellCheck={false} placeholder="// Write your Crawlee actor code here..." className="size-full resize-none border-0 bg-code-bg p-6 font-mono text-sm leading-6 text-code-text outline-none [tab-size:2]"/></div>
+        <div className="h-[200px] overflow-y-auto border-t border-line bg-code-bg px-6 py-4 font-mono text-sm leading-6 text-code-text">{logs.map((l, i)=><div key={i} className={l.includes('✅')||l.includes('succeeded')?'text-success':l.includes('❌')||l.includes('Failed')?'text-failed':l.includes('▶️')||l.includes('🚀')?'text-star':'text-code-text'}>{l}</div>)}</div>
       </div>
       <AiChatPanel
         open={aiOpen}

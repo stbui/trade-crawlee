@@ -12,16 +12,15 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  App, Card, Typography, Button, Space, Flex, Tag, Row, Col,
+  App, Card, Typography, Button, Space, Tag, Row, Col,
   Table, Empty, Result,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
-import { Page, StatCard , TableSkeleton } from '@/components';
-import PageLoader from '@/components/page-loader';
-import { apiFetch } from '../../lib/api-client';
+import { Page, StatCard, TableSkeleton } from '@/components';
+import { apiFetch } from '@/lib/api-client';
 
 const { Text, Title } = Typography;
 
@@ -60,11 +59,15 @@ export default function RequestQueueDetailPage() {
     setLoading(true);
     setError(null);
     const offset = (page - 1) * pageSize;
-    apiFetch<{ items?: QueueRequest[]; total?: number; pending?: number; handled?: number; failed?: number }>(`/api/request-queues/${id}?offset=${offset}&limit=${pageSize}`)
+    apiFetch<{ items?: QueueRequest[]; total?: number }>(`/v2/request-queues/${id}/requests?offset=${offset}&limit=${pageSize}`)
       .then(d => {
         setItems(d?.items || []);
         setTotal(d?.total || 0);
-        setStats({ total: d?.total || 0, pending: d?.pending || 0, handled: d?.handled || 0, failed: d?.failed || 0 });
+        // v2 requests 端点无 pending/handled/failed 统计，从队列详情补充
+        apiFetch<any>(`/v2/request-queues/${id}`).then((q) => {
+          setStats({ total: d?.total || 0, pending: q?.pendingRequestCount || 0, handled: q?.handledRequestCount || 0, failed: 0 });
+        }).catch(() => {});
+        setStats({ total: d?.total || 0, pending: 0, handled: 0, failed: 0 });
         setLoading(false);
       })
       .catch((e) => {
@@ -78,11 +81,20 @@ export default function RequestQueueDetailPage() {
   // 统计（使用 API 返回的全量计数，非当前页统计）
   // stats 在 loadData 中由 setStats 更新
 
-  // 柱状图数据
+  /**
+   * 状态语义图：颜色为状态语义色（等待=warning / 已处理=success / 失败=error），
+   * 与统计卡片保持同一映射；身份由 x 轴标签 + 顶部计数标签双重编码，非颜色单独编码。
+   */
+  const STATUS_COLORS: Record<string, string> = {
+    等待中: '#faad14',
+    已处理: 'var(--color-success)',
+    失败: '#ff4d4f',
+  };
+
   const chartData = useMemo(() => [
-    { status: 'Pending', count: stats.pending },
-    { status: 'Handled', count: stats.handled },
-    { status: 'Failed', count: stats.failed },
+    { status: '等待中', count: stats.pending },
+    { status: '已处理', count: stats.handled },
+    { status: '失败', count: stats.failed },
   ].filter(d => d.count > 0), [stats.handled, stats.pending, stats.failed]);
 
   // 删除 queue
@@ -96,7 +108,7 @@ export default function RequestQueueDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/request-queues/${id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/request-queues/${id}`, { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/storage/queues');
         } catch { /* apiFetch 已提示错误 */ }
@@ -154,7 +166,13 @@ export default function RequestQueueDetailPage() {
   ];
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <TableSkeleton />;
+  if (loading) {
+    return (
+      <Page title={id || '请求队列'} backTo="/apify/storage/queues">
+        <TableSkeleton rows={6} />
+      </Page>
+    );
+  }
   if (error) {
     return (
       <Card variant="borderless" styles={{ body: { padding: '32px' } }}>
@@ -179,12 +197,12 @@ export default function RequestQueueDetailPage() {
       actions={(
         <Space>
           <Button onClick={() => {
-            navigator.clipboard?.writeText(`${origin}/api/request-queues/${id}`);
+            navigator.clipboard?.writeText(`${origin}/v2/request-queues/${id}`);
             message.success('分享链接已复制');
           }}>
             分享
           </Button>
-          <Button onClick={() => window.open(`${origin}/api/request-queues/${id}`, '_blank')}>
+          <Button onClick={() => window.open(`${origin}/v2/request-queues/${id}`, '_blank')}>
             API
           </Button>
           <Button danger icon={<DeleteOutlined />} onClick={handleDelete}>删除</Button>
@@ -195,29 +213,29 @@ export default function RequestQueueDetailPage() {
       <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatCard label="总计" value={stats.total} size="2xl" color="#171717" />
+            <StatCard label="总计" value={stats.total} size="2xl" color="var(--color-body)" />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatCard label="等待中" value={stats.pending} size="2xl" color="#d48806" />
+            <StatCard label="等待中" value={stats.pending} size="2xl" color={STATUS_COLORS['等待中']} />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatCard label="已处理" value={stats.handled} size="2xl" color="#22b455" />
+            <StatCard label="已处理" value={stats.handled} size="2xl" color={STATUS_COLORS['已处理']} />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <StatCard label="失败" value={stats.failed} size="2xl" color="#e03c31" />
+            <StatCard label="失败" value={stats.failed} size="2xl" color={STATUS_COLORS['失败']} />
           </Card>
         </Col>
       </Row>
 
       {/* 柱状图 */}
       {chartData.length > 0 && (
-        <div className="mb-10">
+        <div className="mb-6">
           <Title level={5} className="mb-3">请求状态分布</Title>
           <Card size="small" styles={{ body: { padding: 16 } }}>
             <Bar
@@ -226,16 +244,10 @@ export default function RequestQueueDetailPage() {
               yField="count"
               colorField="status"
               height={220}
-              color={({ status }: { status: string }) => {
-                const colors: Record<string, string> = {
-                  Pending: '#d48806',
-                  Handled: '#22b455',
-                  Failed: '#e03c31',
-                };
-                return colors[status] || '#246dff';
-              }}
+              color={({ status }: { status: string }) => STATUS_COLORS[status] || '#246dff'}
               label={{ position: 'top' }}
               legend={false}
+              axis={{ y: { labelFormatter: (v: number) => v.toLocaleString() } }}
             />
           </Card>
         </div>
@@ -263,7 +275,7 @@ export default function RequestQueueDetailPage() {
               if (ps !== pageSize) setPageSize(ps);
             },
           }}
-          scroll={{ x: 800, y: 480 }}
+          scroll={{ x: 'max-content' }}
           size="small"
           locale={{ emptyText: <Empty description="暂无请求" /> }}
         />

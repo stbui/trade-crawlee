@@ -72,10 +72,10 @@ export default function ActorIssuesPage() {
     if (!actorId) return;
     try {
       if (action === 'resolve') {
-        await updateIssueStatus({ url: `/actors/${actorId}/issues/${issue.id}/status`, method: 'patch', values: { status: 'resolved' } });
+        await updateIssueStatus({ url: `/acts/${actorId}/issues/${issue.id}/status`, method: 'patch', values: { status: 'resolved' } });
         antMsg.success('已标记为 Resolved');
       } else if (action === 'reopen') {
-        await updateIssueStatus({ url: `/actors/${actorId}/issues/${issue.id}/status`, method: 'patch', values: { status: 'open' } });
+        await updateIssueStatus({ url: `/acts/${actorId}/issues/${issue.id}/status`, method: 'patch', values: { status: 'open' } });
         antMsg.success('已重新打开');
       } else if (action === 'delete') {
         await deleteIssue({ resource: `actors/${actorId}/issues`, id: issue.id });

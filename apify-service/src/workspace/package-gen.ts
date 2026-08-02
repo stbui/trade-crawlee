@@ -13,13 +13,14 @@
 
 /** 已知的外部包及其推荐版本 */
 const KNOWN_PACKAGES: Record<string, string> = {
-  crawlee: '^3.12.0',
-  '@crawlee/cheerio': '^3.12.0',
-  '@crawlee/playwright': '^3.12.0',
-  '@crawlee/puppeteer': '^3.12.0',
-  '@crawlee/http': '^3.12.0',
-  '@crawlee/jsdom': '^3.12.0',
-  '@crawlee/basic': '^3.12.0',
+  apify: '^3.7.2',
+  crawlee: '^3.17.0',
+  '@crawlee/cheerio': '^3.17.0',
+  '@crawlee/playwright': '^3.17.0',
+  '@crawlee/puppeteer': '^3.17.0',
+  '@crawlee/http': '^3.17.0',
+  '@crawlee/jsdom': '^3.17.0',
+  '@crawlee/basic': '^3.17.0',
   puppeteer: '^24.0.0',
   playwright: '^1.52.0',
   cheerio: '^1.0.0',
@@ -36,14 +37,14 @@ const NATIVE_MODULES = new Set([
   'module', 'process', 'timers', 'dns', 'net', 'tls', 'zlib',
 ]);
 
-/** 内置 SDK 引用（不添加到 dependencies） */
-const INTERNAL_PREFIXES = ['../sdk/', './sdk/', '/sdk/'];
-
 /** 从 import 语句中提取裸依赖包名 */
 export function extractBareSpecifiers(sourceCode: string): string[] {
   const specifiers = new Set<string>();
-  // import ... from '...'
-  const importPattern = /import\s+(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+  // import ... from '...' 或 import '...'（副作用导入）
+  // 注意：from 组用 [^;]*? 限定在单条 import 语句内，禁止跨分号扫描 ——
+  // 否则 "import 'x'"（无 from 形式）后面存在其他 " from " 时会被非贪婪组跨越吞掉（如
+  // crawlee-adapter.mjs 的 import 'playwright' 拼接 utils 后丢失的 bug）
+  const importPattern = /import\s+(?:[^;]*?\s+from\s+)?['"]([^'"]+)['"]/g;
   // import('...')
   const dynamicPattern = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
   // require('...')
@@ -62,9 +63,6 @@ export function extractBareSpecifiers(sourceCode: string): string[] {
       // 跳过 Node.js 原生模块（含 node: 前缀，如 node:fs）
       if (spec.startsWith('node:')) continue;
       if (NATIVE_MODULES.has(spec)) continue;
-
-      // 跳过 SDK 内部引用
-      if (INTERNAL_PREFIXES.some((p) => spec.startsWith(p))) continue;
 
       specifiers.add(spec);
     }

@@ -32,7 +32,7 @@ export function useSSELog(runId: string | undefined, activeTab: string) {
     setLiveLogs([]);
     setLogStatus('');
 
-    const es = new EventSource(`/api/runs/${runId}/log/stream`);
+    const es = new EventSource(`/v2/actor-runs/${runId}/log/stream`);
     let receivedEvent = false;
 
     es.onmessage = (e) => {
@@ -51,11 +51,17 @@ export function useSSELog(runId: string | undefined, activeTab: string) {
     es.onerror = () => {
       if (!receivedEvent) {
         // SSE 连接失败或未收到事件：通过 REST API 兜底
-        fetch(`/api/runs/${runId}/log`)
+        fetch(`/v2/actor-runs/${runId}/log`)
           .then(r => r.json())
           .then(j => {
-            if (j.error_code !== 0) return;
-            const logs: any[] = j.data?.items ?? [];
+            const data = j?.data ?? null;
+            if (!data) return;
+            // v2 返回纯文本（换行分隔）；兼容旧 {items} 形态
+            const logs: any[] = typeof data === 'string'
+              ? data.split('\n').filter(Boolean).map((line: string) => ({
+                  timestamp: new Date().toISOString(), level: 'info', message: line,
+                }))
+              : (data.items ?? []);
             if (Array.isArray(logs) && logs.length > 0) {
               setLiveLogs(logs.map((log: any) =>
                 toEntry(log.timestamp || log.createdAt, log.level || 'info', log.message || ''),

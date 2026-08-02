@@ -41,7 +41,7 @@ export default function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
 
   useEffect(() => {
-    apiFetch<{ items: { id: string; name: string }[] }>('/api/actors?limit=10')
+    apiFetch<{ items: { id: string; name: string }[] }>('/v2/acts?limit=10')
       .then(j => {
         setIssues((j?.items || []).slice(0, 5).map((a, i) => ({
           id: `${a.id}-${i}`,

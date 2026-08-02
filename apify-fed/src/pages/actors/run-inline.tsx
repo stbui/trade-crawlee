@@ -8,11 +8,12 @@
  */
 
 import { PlayCircleOutlined } from '@ant-design/icons';
-import { App, Empty, Button, Spin } from 'antd';
+import { App, Empty, Button } from 'antd';
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import RunDetailView from '@/pages/run-detail';
+import { TableSkeleton } from '@/components';
 import { useList, useInvalidate } from '@refinedev/core';
 import type { Run } from '@/types';
 
@@ -39,11 +40,11 @@ export default function RunInline({ actorId, onRun }: Props) {
   const handleStartRun = async () => {
     setStarting(true);
     try {
-      const resp = await fetch(`/api/actors/${actorId}/runs`, {
+      const resp = await fetch(`/v2/acts/${actorId}/runs`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: {} }),
       });
       const j = await resp.json();
-      if (j.error_code === 0) {
+      if (j && j.data !== undefined) {
         message.success('已启动运行');
         invalidate({ resource: 'runs', invalidates: ['list'] });
         onRun?.();
@@ -51,7 +52,7 @@ export default function RunInline({ actorId, onRun }: Props) {
     } catch { message.error('请求失败'); setStarting(false); }
   };
 
-  if (loading) return <Spin style={{ display: 'block', padding: 60, textAlign: 'center' }} />;
+  if (loading) return <TableSkeleton rows={5} />;
 
   if (!lastRun) {
     return (
@@ -64,7 +65,7 @@ export default function RunInline({ actorId, onRun }: Props) {
   }
 
   return (
-    <Suspense fallback={<Spin style={{ display: 'block', padding: 60, textAlign: 'center' }} />}>
+    <Suspense fallback={<TableSkeleton rows={5} />}>
       <RunDetailView runId={lastRun.id} onBack={() => navigate(`/apify/actors/${actorId}`)} />
     </Suspense>
   );

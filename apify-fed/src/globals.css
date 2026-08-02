@@ -88,6 +88,32 @@
   }
 }
 
+/* ════════════════════════════════════════════════════════════════
+   排版层级规范（Typography Hierarchy）
+   ────────────────────────────────────────────────────────────────
+   视觉层级 = 字号档位 × 行高 × 颜色语义，全站统一使用以下映射：
+
+   ┌────────────────┬──────────────┬───────────────┬───────────────────────┐
+   │ 层级            │ Tailwind      │ 行高          │ 颜色                  │
+   ├────────────────┼──────────────┼───────────────┼───────────────────────┤
+   │ 页面标题        │ text-2xl     │ leading-8     │ text-body (font-semibold) │
+   │ 区块标题        │ text-lg      │ leading-7     │ text-body (font-semibold) │
+   │ 卡片/字段标题   │ text-base    │ leading-6     │ text-body (font-medium)   │
+   │ 正文（基线）    │ text-sm      │ leading-6     │ text-body              │
+   │ 辅助文字        │ text-sm      │ leading-6     │ text-body-secondary    │
+   │ 元信息/辅助    │ text-xs      │ leading-4     │ text-muted             │
+   │ 占位说明        │ text-xs      │ leading-4     │ text-subtle            │
+   │ 代码块          │ text-sm      │ leading-6     │ font-mono + code 色    │
+   │ 角标/Badge      │ text-xs      │ leading-4     │ 按语义色               │
+   └────────────────┴──────────────┴───────────────┴───────────────────────┘
+
+   规则：
+   1. 禁止使用档位外的字号（text-[10px]/[11px]/[13px] 等），Tag/角标例外
+   2. 正文一律 leading-6（24px，CJK ≥1.6 行距比），不混用 leading-normal/relaxed
+   3. 页面标题统一 .page-title 或 text-2xl，不使用 text-3xl+
+   4. 颜色层级：正文 body → 辅助 body-secondary → 元信息 muted → 占位 subtle
+   ════════════════════════════════════════════════════════════════ */
+
 @layer components {
   /* 按钮 */
   .btn {
@@ -197,3 +223,114 @@ button:focus-visible,
 .ant-table-tbody > tr:hover > td {
   background: var(--color-hover) !important;
 }
+
+/* ================================================================
+   代码编辑器（actors/source Editor.tsx）— 亮/暗双主题
+   ================================================================ */
+
+.code-editor-wrapper {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  position: relative;
+  background: var(--color-surface);
+  color: var(--color-body);
+  font-family: 'SF Mono', 'IBM Plex Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  /* Prism token 色（GitHub Light 默认，暗色由 .dark 覆盖） */
+  --ce-gutter-bg: #f6f8fa;
+  --ce-gutter-border: #e6e8ea;
+  --ce-caret: #1f2328;
+  --ce-comment: #6e7781;
+  --ce-punct: #656d76;
+  --ce-literal: #cf222e;   /* property/tag/boolean/number/constant/symbol/deleted */
+  --ce-string: #116329;    /* selector/attr-name/string/char/builtin/inserted */
+  --ce-operator: #1a7f37;  /* operator/entity/url */
+  --ce-keyword: #8250df;   /* atrule/attr-value/keyword/function/class-name */
+  --ce-regex: #bf8700;     /* regex/important/variable */
+}
+.dark .code-editor-wrapper {
+  --ce-gutter-bg: var(--color-bg-muted);
+  --ce-gutter-border: var(--color-line);
+  --ce-caret: var(--color-body);
+  --ce-comment: #8b949e;
+  --ce-punct: #8b949e;
+  --ce-literal: #ff7b72;
+  --ce-string: #a5d6ff;
+  --ce-operator: #79c0ff;
+  --ce-keyword: #d2a8ff;
+  --ce-regex: #ffa657;
+}
+.code-editor-gutter {
+  flex-shrink: 0;
+  width: 52px;
+  overflow: hidden;
+  padding: 16px 0 0 0;
+  text-align: right;
+  user-select: none;
+  color: var(--color-muted);
+  background: var(--ce-gutter-bg);
+  border-right: 1px solid var(--ce-gutter-border);
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.code-editor-gutter .code-editor-ln {
+  padding: 0 12px 0 0;
+  min-height: 22.4px; /* 14px × 1.6 */
+}
+.code-editor-editor {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.code-editor-editor pre {
+  margin: 0 !important;
+  background: transparent !important;
+}
+.code-editor-textarea {
+  outline: none !important;
+  caret-color: var(--ce-caret);
+}
+/* Prism token 着色 */
+.code-editor-wrapper .token.comment,
+.code-editor-wrapper .token.prolog,
+.code-editor-wrapper .token.doctype,
+.code-editor-wrapper .token.cdata { color: var(--ce-comment); }
+.code-editor-wrapper .token.punctuation { color: var(--ce-punct); }
+.code-editor-wrapper .token.property,
+.code-editor-wrapper .token.tag,
+.code-editor-wrapper .token.boolean,
+.code-editor-wrapper .token.number,
+.code-editor-wrapper .token.constant,
+.code-editor-wrapper .token.symbol,
+.code-editor-wrapper .token.deleted { color: var(--ce-literal); }
+.code-editor-wrapper .token.selector,
+.code-editor-wrapper .token.attr-name,
+.code-editor-wrapper .token.string,
+.code-editor-wrapper .token.char,
+.code-editor-wrapper .token.builtin,
+.code-editor-wrapper .token.inserted { color: var(--ce-string); }
+.code-editor-wrapper .token.operator,
+.code-editor-wrapper .token.entity,
+.code-editor-wrapper .token.url,
+.code-editor-wrapper .language-css .token.string,
+.code-editor-wrapper .style .token.string { color: var(--ce-operator); }
+.code-editor-wrapper .token.atrule,
+.code-editor-wrapper .token.attr-value,
+.code-editor-wrapper .token.keyword { color: var(--ce-keyword); }
+.code-editor-wrapper .token.function,
+.code-editor-wrapper .token.class-name { color: var(--ce-keyword); }
+.code-editor-wrapper .token.regex,
+.code-editor-wrapper .token.important,
+.code-editor-wrapper .token.variable { color: var(--ce-regex); }
+.code-editor-wrapper .token.important,
+.code-editor-wrapper .token.bold { font-weight: bold; }
+.code-editor-wrapper .token.italic { font-style: italic; }
+.code-editor-wrapper .token.entity { cursor: help; }

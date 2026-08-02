@@ -214,10 +214,10 @@ function createRunColumns(
       render: (_, record) => {
         const tags: ReactNode[] = [];
         if (record.buildTag) {
-          tags.push(<Tag key="build" className="text-xs leading-[18px] m-0">{record.buildTag}</Tag>);
+          tags.push(<Tag key="build" className="text-xs leading-4 m-0">{record.buildTag}</Tag>);
         }
         if (record.origin) {
-          tags.push(<Tag key="origin" color="default" className="text-xs leading-[18px] m-0">{record.origin}</Tag>);
+          tags.push(<Tag key="origin" color="default" className="text-xs leading-4 m-0">{record.origin}</Tag>);
         }
         return tags.length > 0 ? <Flex gap={4} wrap="wrap">{tags}</Flex> : <Text type="secondary">—</Text>;
       },
@@ -280,7 +280,7 @@ export default function RunsPage() {
     let success = 0;
     for (const id of selectedKeys) {
       try {
-        await customMutate({ url: `/runs/${id}/abort`, method: 'post', values: {} });
+        await customMutate({ url: `/actor-runs/${id}/abort`, method: 'post', values: {} });
         success++;
       } catch { /* 忽略单条失败 */ }
     }
@@ -327,7 +327,7 @@ export default function RunsPage() {
   /** 中止单条 */
   const handleAbortOne = useCallback(async (id: string) => {
     try {
-      await customMutate({ url: `/runs/${id}/abort`, method: 'post', values: {} });
+      await customMutate({ url: `/actor-runs/${id}/abort`, method: 'post', values: {} });
       message.success('已发送中止请求');
       refetch();
     } catch {
@@ -339,7 +339,7 @@ export default function RunsPage() {
   const handleRetryOne = useCallback(async (record: Run) => {
     try {
       const result = await customMutate({
-        url: `/actors/${record.actorId}/runs`,
+        url: `/acts/${record.actorId}/runs`,
         method: 'post',
         values: { input: record.input ?? {} },
       });

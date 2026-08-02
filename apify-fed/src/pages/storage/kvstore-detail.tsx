@@ -12,16 +12,15 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  App, Card, Typography, Button, Space, Flex, Tag, Row, Col,
+  App, Card, Typography, Button, Space, Tag, Row, Col,
   Modal, Input, Select, Empty, Table, Result, Tooltip, Form,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
-import { Page, StatCard , TableSkeleton } from '@/components';
-import PageLoader from '@/components/page-loader';
-import { apiFetch } from '../../lib/api-client';
+import { Page, StatCard, TableSkeleton } from '@/components';
+import { apiFetch } from '@/lib/api-client';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -56,9 +55,20 @@ export default function KvStoreDetailPage() {
     if (!id) return;
     setLoading(true);
     setError(null);
-    apiFetch<{ items?: KvEntry[] }>(`/api/kv-stores/${id}`)
-      .then(j => {
-        setEntries(j?.items || []);
+    apiFetch<any>(`/v2/key-value-stores/${id}/keys`)
+      .then(async j => {
+        const keys: { key: string; contentType: string }[] = j?.items || [];
+        const entries = await Promise.all(
+          keys.map(async (k) => {
+            const value = await apiFetch<any>(`/v2/key-value-stores/${id}/records/${encodeURIComponent(k.key)}`).catch(() => null);
+            return {
+              key: k.key,
+              value: typeof value === 'string' || value === null ? value : JSON.stringify(value),
+              contentType: k.contentType,
+            };
+          }),
+        );
+        setEntries(entries.filter((e) => e.value !== null));
         setLoading(false);
       })
       .catch((e) => {
@@ -89,15 +99,12 @@ export default function KvStoreDetailPage() {
   const handleNewKey = useCallback(async () => {
     try {
       const values = await newKeyForm.validateFields();
-      await apiFetch('/api/kv-stores', {
-        method: 'POST',
-        body: JSON.stringify({
-          storeId: id,
-          storeName: id,
-          key: values.key,
-          value: values.value,
-          contentType: values.contentType || 'json',
-        }),
+      await apiFetch(`/v2/key-value-stores/${id}/records/${encodeURIComponent(values.key)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': values.contentType?.startsWith('text') ? 'text/plain' : 'application/json',
+        },
+        body: values.contentType?.startsWith('text') ? String(values.value ?? '') : JSON.stringify(values.value ?? null),
       });
       message.success('Key 已创建');
       setNewKeyModal(false);
@@ -116,7 +123,7 @@ export default function KvStoreDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/kv-stores/${id}?key=${encodeURIComponent(key)}`, {
+          await apiFetch(`/v2/key-value-stores/${id}/records/${encodeURIComponent(key)}`, {
             method: 'DELETE',
           });
           message.success('已删除');
@@ -143,7 +150,7 @@ export default function KvStoreDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/kv-stores/${id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/key-value-stores/${id}`, { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/storage');
         } catch { /* apiFetch 已提示错误 */ }
@@ -224,7 +231,13 @@ export default function KvStoreDetailPage() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <TableSkeleton />;
+  if (loading) {
+    return (
+      <Page title={id || 'Key-Value Store'} backTo="/apify/storage/kv-stores">
+        <TableSkeleton rows={6} />
+      </Page>
+    );
+  }
   if (error) {
     return (
       <Card variant="borderless" styles={{ body: { padding: '32px' } }}>
@@ -247,12 +260,12 @@ export default function KvStoreDetailPage() {
       actions={(
         <Space>
           <Button onClick={() => {
-            navigator.clipboard?.writeText(`${origin}/api/kv-stores/${id}`);
+            navigator.clipboard?.writeText(`${origin}/v2/key-value-stores/${id}`);
             message.success('分享链接已复制');
           }}>
             分享
           </Button>
-          <Button onClick={() => window.open(`${origin}/api/kv-stores/${id}`, '_blank')}>
+          <Button onClick={() => window.open(`${origin}/v2/key-value-stores/${id}`, '_blank')}>
             API
           </Button>
           <Button icon={<PlusOutlined />} onClick={() => setNewKeyModal(true)}>
@@ -263,12 +276,12 @@ export default function KvStoreDetailPage() {
       )}
     >
       {/* 统计卡片 */}
-      <Row gutter={[12, 12]} className="mb-10">
+      <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
-          <StatCard label="Keys" value={entries.length} size="2xl" color="#171717" />
+          <StatCard label="Keys" value={entries.length} size="2xl" color="var(--color-body)" />
         </Col>
         <Col xs={12} sm={6}>
-          <StatCard label="大小" value={fmtBytes(totalBytes)} size="2xl" color="#171717" />
+          <StatCard label="大小" value={fmtBytes(totalBytes)} size="2xl" color="var(--color-body)" />
         </Col>
       </Row>
 

@@ -1,3 +1,4 @@
+import { Actor, Dataset, log } from 'apify';
 /**
  * 冷水滩区人民政府 — 政府采购公告采集器
  *
@@ -5,13 +6,17 @@
  * 政府采购公告列表与详情内容。
  *
  * 通信协议：通过 Actor SDK（HTTP API）推送数据到 Dataset
- *          通过 ActorKit.log.info/warn/error 输出日志
+ *          通过 log.info/warn/error 输出日志
  * 运行环境：Node.js ESM，依赖 axios + cheerio
+ * 编码处理/分页构建/正文净化/增量状态来自 SDK 公共层 crawlee-utils
  */
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
-import { ActorKit as Actor } from '../sdk/actor-kit.mjs';
+import {
+  detectCharset, decodeBuffer, buildPageUrl,
+  saveCrawlSummary, bumpRunCounter, createIncrementalState,
+} from './utils.mjs';
 
 // ==================== 配置 ====================
 
@@ -21,7 +26,7 @@ const BASE_URL = 'http://www.lst.gov.cn';
 /** 默认列表页 URL（冷水滩区-政府采购栏目） */
 const DEFAULT_LIST_URL = '/lst/ggzyjy/xbqxzwgk_right.shtml';
 
-const input = Actor.getInput();
+const input = (await Actor.getInput()) || {};
 
 const config = {
   listUrl: input.listUrl || DEFAULT_LIST_URL,
@@ -31,10 +36,14 @@ const config = {
   detailDelay: input.detailDelay || 800,       // 详情页请求间隔(ms)
   listDelay: input.listDelay || 1200,           // 列表页请求间隔(ms)
   timeout: input.timeout || 30000,              // 请求超时(ms)
+  incremental: input.incremental ?? true,       // 增量采集（跳过已采集 URL）
 };
 
 /** 采集统计 */
 const stats = { totalListItems: 0, scrapedDetails: 0, failedDetails: 0 };
+
+/** 增量状态（启用时非 null） */
+let _state = null;
 
 // ==================== HTTP 客户端 ====================
 
@@ -69,43 +78,18 @@ function extractDate(text) {
   return match ? `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}` : '';
 }
 
-/** 安全获取页面 HTML，支持编码检测 */
+/** 安全获取页面 HTML（编码检测/解码走 SDK 公共层，兼容 GBK 老站） */
 async function fetchHtml(url) {
   const resp = await http.get(url, { responseType: 'arraybuffer' });
   const buffer = Buffer.from(resp.data);
-
-  // 尝试从 Content-Type 或 HTML meta 检测编码
-  const contentType = resp.headers['content-type'] || '';
-  const charsetMatch = contentType.match(/charset\s*=\s*([^\s;]+)/i);
-  let encoding = 'utf-8';
-
-  if (charsetMatch) {
-    const c = charsetMatch[1].toLowerCase().replace(/["']/g, '');
-    if (c !== 'utf-8' && c !== 'utf8') encoding = c;
-  } else {
-    // 从 HTML meta 检测编码
-    const sample = buffer.slice(0, 2000).toString('ascii').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
-    const metaMatch = sample.match(/<meta[^>]*charset\s*=\s*["']?\s*([^"'>\s]+)/i);
-    if (metaMatch) {
-      const c = metaMatch[1].toLowerCase().replace(/["']/g, '');
-      if (c !== 'utf-8' && c !== 'utf8') encoding = c;
-    }
-  }
-
+  const charset = detectCharset(buffer, resp.headers['content-type'] || '');
   let html;
-  if (encoding === 'utf-8' || encoding === 'utf8') {
+  try {
+    html = await decodeBuffer(buffer, charset);
+  } catch {
+    log.warning('解码失败，使用 UTF-8 回退');
     html = buffer.toString('utf-8');
-  } else {
-    // 非 UTF-8 编码（如 GBK）需要使用 iconv-lite
-    try {
-      const iconv = await import('iconv-lite');
-      html = iconv.decode(buffer, encoding);
-    } catch {
-      Actor.log.warn('iconv-lite 不可用，使用 UTF-8 回退解码');
-      html = buffer.toString('utf-8');
-    }
   }
-
   return cheerio.load(html);
 }
 
@@ -181,26 +165,6 @@ function parseListPage($) {
   return articles;
 }
 
-/**
- * 构建分页 URL
- * 目标站点规律：
- *   第 1 页：xbqxzwgk_right.shtml
- *   第 N 页：xbqxzwgk_right_N.shtml
- */
-function buildPageUrl(baseUrl, page) {
-  if (page <= 1) return baseUrl;
-
-  // 匹配文件名前的路径，如 /lst/ggzyjy/xbqxzwgk_right.shtml
-  const match = baseUrl.match(/^(.*\/)([^/]+?)(\.\w+)$/);
-  if (match) {
-    return `${match[1]}${match[2]}_${page}${match[3]}`;
-  }
-
-  // 如果 URL 本身已有查询参数，追加 page 参数
-  const separator = baseUrl.includes('?') ? '&' : '?';
-  return `${baseUrl}${separator}page=${page}`;
-}
-
 // ==================== 详情页解析 ====================
 
 /**
@@ -214,7 +178,7 @@ function buildPageUrl(baseUrl, page) {
 function parseDetailPage($, url) {
   const result = {
     title: '',
-    publishDate: '',
+    pubDate: '',
     source: '',
     content: '',
     summary: '',
@@ -240,15 +204,15 @@ function parseDetailPage($, url) {
   // — 发布日期 —
   const metaPubDate = $('meta[name="PubDate"]').attr('content');
   if (metaPubDate) {
-    result.publishDate = extractDate(metaPubDate) || metaPubDate.trim();
+    result.pubDate = extractDate(metaPubDate) || metaPubDate.trim();
   }
   // 回退：PUBLISHTIME 标签
-  if (!result.publishDate) {
+  if (!result.pubDate) {
     const pubTime = $('PUBLISHTIME').first().text().trim();
-    if (pubTime) result.publishDate = extractDate(pubTime) || pubTime;
+    if (pubTime) result.pubDate = extractDate(pubTime) || pubTime;
   }
   // 再回退：常见日期选择器
-  if (!result.publishDate) {
+  if (!result.pubDate) {
     const dateSelectors = [
       '.publish-date', '.article-date', '.detail-date', '.news-date',
       '.time', '.date', '.bt_date', '.info-time', '.source-time',
@@ -256,8 +220,8 @@ function parseDetailPage($, url) {
     for (const sel of dateSelectors) {
       const text = $(sel).first().text().trim();
       if (text) {
-        result.publishDate = extractDate(text) || text;
-        if (result.publishDate) break;
+        result.pubDate = extractDate(text) || text;
+        if (result.pubDate) break;
       }
     }
   }
@@ -315,88 +279,123 @@ function parseDetailPage($, url) {
 // ==================== 主流程 ====================
 
 async function main() {
-  Actor.log.info('冷水滩区人民政府政府采购公告采集器启动');
-  Actor.log.info(`配置: 第 ${config.startPage}-${config.endPage} 页, 最多 ${config.maxItems} 条`);
-  Actor.log.info(`列表页: ${resolveUrl(config.listUrl)}`);
+  log.info('冷水滩区人民政府政府采购公告采集器启动');
+  log.info(`配置: 第 ${config.startPage}-${config.endPage} 页, 最多 ${config.maxItems} 条, 增量=${config.incremental}`);
+  log.info(`列表页: ${resolveUrl(config.listUrl)}`);
 
-  // 遍历列表页
-  for (let page = config.startPage; page <= config.endPage; page++) {
-    if (stats.scrapedDetails >= config.maxItems) {
-      Actor.log.info(`已达最大采集条数 (${config.maxItems})，停止`);
-      break;
-    }
+  // 增量采集状态（actor 级 KV 持久化，跨运行保持）
+  if (config.incremental) {
+    _state = await createIncrementalState('crawled:urls', { enabled: true });
+    log.info(`增量采集已开启，历史已采集 ${_state.size()} 条`);
+  }
 
-    const pageUrl = buildPageUrl(resolveUrl(config.listUrl), page);
-    Actor.log.info(`▌列表页 ${page}: ${pageUrl}`);
+  try {
+    // 遍历列表页
+    for (let page = config.startPage; page <= config.endPage; page++) {
+      if (stats.scrapedDetails >= config.maxItems) {
+        log.info(`已达最大采集条数 (${config.maxItems})，停止`);
+        break;
+      }
 
-    let $;
-    try {
-      $ = await fetchHtml(pageUrl);
-    } catch (err) {
-      Actor.log.error(`列表页 ${page} 请求失败: ${err.message}`);
-      continue;
-    }
+      const pageUrl = buildPageUrl(resolveUrl(config.listUrl), page, { mode: 'suffix' });
+      log.info(`▌列表页 ${page}: ${pageUrl}`);
 
-    // 解析列表
-    const articles = parseListPage($);
-    stats.totalListItems += articles.length;
-    Actor.log.info(`列表页 ${page} 解析到 ${articles.length} 条 (累计 ${stats.totalListItems})`);
-
-    if (articles.length === 0) {
-      Actor.log.warn(`列表页 ${page} 无有效条目，可能已达末页`);
-      break;
-    }
-
-    // 遍历详情页
-    for (const article of articles) {
-      if (stats.scrapedDetails >= config.maxItems) break;
-
-      // 请求间隔，避免触发反爬
-      await sleep(config.detailDelay);
-
+      let $;
       try {
-        const detail$ = await fetchHtml(article.url);
-        const detail = parseDetailPage(detail$, article.url);
-
-        // 补充列表页已有信息
-        if (!detail.title) detail.title = article.title;
-        if (!detail.publishDate) detail.publishDate = article.date;
-
-        // 构造输出数据，通过 HTTP API 推送到 Dataset
-        await Actor.pushData({
-          title: detail.title,
-          publishDate: detail.publishDate,
-          source: detail.source,
-          content: detail.content,
-          summary: detail.summary,
-          category: detail.category,
-          department: detail.department,
-          sourceUrl: article.url,
-          listPage: pageUrl,
-          scrapedAt: new Date().toISOString(),
-        });
-        stats.scrapedDetails++;
-
-        Actor.log.info(`  ✓ [${stats.scrapedDetails}] ${truncate(detail.title, 40)}`);
+        $ = await fetchHtml(pageUrl);
       } catch (err) {
-        stats.failedDetails++;
-        Actor.log.error(`  ✗ 详情页失败: ${article.url} — ${err.message}`);
+        log.error(`列表页 ${page} 请求失败: ${err.message}`);
+        continue;
+      }
+
+      // 解析列表 + 增量过滤
+      const articles = parseListPage($);
+      stats.totalListItems += articles.length;
+      const fresh = _state ? articles.filter((a) => !_state.has(a.url)) : articles;
+      log.info(`列表页 ${page} 解析到 ${articles.length} 条 (累计 ${stats.totalListItems})，增量过滤 ${articles.length - fresh.length} 条`);
+
+      if (fresh.length === 0) {
+        if (articles.length > 0) {
+          log.info(`列表页 ${page} 全部已采集，跳过`);
+          continue;
+        }
+        log.warning(`列表页 ${page} 无有效条目，可能已达末页`);
+        break;
+      }
+
+      // 遍历详情页
+      for (const article of fresh) {
+        if (stats.scrapedDetails >= config.maxItems) break;
+
+        // 请求间隔，避免触发反爬
+        await sleep(config.detailDelay);
+
+        try {
+          const detail$ = await fetchHtml(article.url);
+          const detail = parseDetailPage(detail$, article.url);
+
+          // 补充列表页已有信息
+          if (!detail.title) detail.title = article.title;
+          if (!detail.pubDate) detail.pubDate = article.date;
+
+          // 构造输出数据，通过 HTTP API 推送到 Dataset（检查返回值，失败计入 failedDetails）
+          await Dataset.pushData({
+            title: detail.title,
+            pubDate: detail.pubDate,
+            source: detail.source,
+            content: detail.content,
+            summary: detail.summary,
+            category: detail.category,
+            department: detail.department,
+            url: article.url,
+            listPage: pageUrl,
+            crawledAt: new Date().toISOString(),
+          });
+            stats.scrapedDetails++;
+            if (_state) _state.add(article.url);
+            log.info(`  ✓ [${stats.scrapedDetails}] ${truncate(detail.title, 40)}`);
+        } catch (err) {
+          stats.failedDetails++;
+          log.error(`  ✗ 详情页失败: ${article.url} — ${err.message}`);
+        }
+      }
+
+      // 页间间隔
+      if (page < config.endPage && stats.scrapedDetails < config.maxItems) {
+        await sleep(config.listDelay);
       }
     }
-
-    // 页间间隔
-    if (page < config.endPage && stats.scrapedDetails < config.maxItems) {
-      await sleep(config.listDelay);
-    }
+  } finally {
+    // 无论成功失败都落盘增量状态
+    if (_state) await _state.flush();
   }
 
   // 输出采集报告
-  Actor.log.info('═══════════════════════════════════');
-  Actor.log.info('  采集完成');
-  Actor.log.info(`  列表条目: ${stats.totalListItems}`);
-  Actor.log.info(`  采集成功: ${stats.scrapedDetails}`);
-  Actor.log.info(`  采集失败: ${stats.failedDetails}`);
-  Actor.log.info('═══════════════════════════════════');
+  log.info('═══════════════════════════════════');
+  log.info('  采集完成');
+  log.info(`  列表条目: ${stats.totalListItems}`);
+  log.info(`  采集成功: ${stats.scrapedDetails}`);
+  log.info(`  采集失败: ${stats.failedDetails}`);
+  log.info('═══════════════════════════════════');
+
+  // 统计 + 运行计数（actor 级持久）
+  await saveCrawlSummary({
+    name: '冷水滩区政府采购公告采集',
+    config,
+    totalListItems: stats.totalListItems,
+    scraped: stats.scrapedDetails,
+    failed: stats.failedDetails,
+    crawledAt: new Date().toISOString(),
+  });
+  const runNo = await bumpRunCounter();
+  log.info(`运行完成 #${runNo}`);
+
+  // 输出（宿主回填到运行记录）
+  await Actor.setValue('OUTPUT', {
+    totalListItems: stats.totalListItems,
+    scraped: stats.scrapedDetails,
+    failed: stats.failedDetails,
+  });
 }
 
 /** 截断字符串 */
@@ -408,6 +407,6 @@ function truncate(str, maxLen) {
 // ==================== 启动 ====================
 
 main().catch(err => {
-  Actor.log.error(`采集器异常终止: ${err.message}`);
+  log.error(`采集器异常终止: ${err.message}`);
   process.exit(1);
 });

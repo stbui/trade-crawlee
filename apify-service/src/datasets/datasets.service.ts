@@ -68,6 +68,21 @@ export class DatasetService {
     return (await this.getDatasetById(id))!;
   }
 
+  /** 按 name 查找（getOrCreate 幂等用） */
+  async getDatasetByName(name: string): Promise<DatasetResult | null> {
+    const drizzle = await this.db.getDb();
+    const rows = await drizzle.select().from(apifyDatasetTable)
+      .where(and(eq(apifyDatasetTable.name, name), eq(apifyDatasetTable.cleaned, 0)))
+      .limit(1).execute();
+    if (!rows[0]) return null;
+    const r = rows[0];
+    return {
+      id: r.id, name: r.name ?? '', actorId: r.actor_id ?? '', description: '',
+      itemCount: r.item_count ?? 0, cleaned: r.cleaned === 1,
+      createdAt: r.created_at ?? '', updatedAt: r.created_at ?? '',
+    };
+  }
+
   async getDatasetById(id: string): Promise<DatasetResult | null> {
     const drizzle = await this.db.getDb();
     const rows = await drizzle.select().from(apifyDatasetTable)
@@ -123,10 +138,12 @@ export class DatasetService {
     return cleaned;
   }
 
-  async getDatasetItems(id: string, opts?: { offset?: number; limit?: number }): Promise<DatasetItemResult[]> {
+  async getDatasetItems(id: string, opts?: { offset?: number; limit?: number; desc?: boolean }): Promise<DatasetItemResult[]> {
     const drizzle = await this.db.getDb();
     let query = drizzle.select().from(apifyDatasetItemTable)
-      .where(eq(apifyDatasetItemTable.dataset_id, id)).orderBy(asc(apifyDatasetItemTable.index)).$dynamic();
+      .where(eq(apifyDatasetItemTable.dataset_id, id))
+      .orderBy(opts?.desc ? desc(apifyDatasetItemTable.index) : asc(apifyDatasetItemTable.index))
+      .$dynamic();
     if (opts?.limit) query = query.limit(opts.limit).offset(opts?.offset ?? 0);
     const rows = await query.execute();
     return rows.map((r) => ({

@@ -4,11 +4,11 @@
  * 职责：KV 存储 CRUD
  */
 import { Module } from '@nestjs/common';
-import { KvStoresController } from './kv-stores.controller';
+
 import { KvStoreService } from './kv-stores.service';
 
 @Module({
-  controllers: [KvStoresController],
+  controllers: [],
   providers: [KvStoreService],
   exports: [KvStoreService],
 })

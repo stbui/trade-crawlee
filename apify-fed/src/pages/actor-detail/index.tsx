@@ -20,6 +20,7 @@ import { Suspense, useState } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 
 import { ACTOR_STATUS_LABELS as STATUS_LABELS, DetailSkeleton, useAppThemeColors } from '@/components';
+import { cn } from '@/components/lib/cn';
 import PageLoader from '@/components/page-loader';
 import type { Actor } from '@/types';
 import { apiFetch } from '../../lib/api-client';
@@ -117,7 +118,6 @@ function isRunDetailPath(segments: string[]): boolean {
 function CreateActorView() {
   const { message } = App.useApp();
   const navigate = useNavigate();
-  const theme = useAppThemeColors();
   const [newType, setNewType] = useState('crawlee');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -127,7 +127,7 @@ function CreateActorView() {
     if (!newName.trim()) return;
     setCreating(true);
     try {
-      const j = await apiFetch<{ id: string }>('/api/actors', {
+      const j = await apiFetch<{ id: string }>('/v2/acts', {
         method: 'POST',
         body: JSON.stringify({
           name: newName.trim(),
@@ -155,11 +155,10 @@ function CreateActorView() {
             <Col key={t.type} xs={24} sm={12} md={8}>
               <Card
                 size="small"
-                style={{
-                  border: `2px solid ${newType === t.type ? theme.primary : theme.border}`,
-                  background: newType === t.type ? '#f0f5ff' : undefined,
-                  cursor: 'pointer',
-                }}
+                className={cn(
+                  'cursor-pointer',
+                  newType === t.type ? 'border-primary! bg-running-bg' : 'border-line',
+                )}
                 onClick={() => setNewType(t.type)}
               >
                 <div className="text-base mb-1">{t.icon}</div>
@@ -306,7 +305,7 @@ function ActorTabsBar({
       );
     }
     if (key === 'copy-url') {
-      navigator.clipboard?.writeText(`${window.location.origin}/api/actors/${actorId}`).then(
+      navigator.clipboard?.writeText(`${window.location.origin}/v2/acts/${actorId}`).then(
         () => message.success('API URL 已复制'),
         () => {},
       );
@@ -364,7 +363,7 @@ function ActorTabsBar({
         </Flex>
 
         <Flex align="center" gap={8} wrap="wrap" className="min-h-6">
-          <Text style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, color: theme.textMuted }}>
+          <Text className="font-mono text-xs leading-4 text-muted">
             {owner}/{slug}
           </Text>
           <Button
@@ -372,7 +371,7 @@ function ActorTabsBar({
             size="small"
             icon={<CopyOutlined />}
             onClick={() => navigator.clipboard?.writeText(`${owner}/${slug}`)}
-            style={{ color: theme.textMuted }}
+            className="text-muted"
           />
           <Text type="secondary">· 创建者：{owner}</Text>
         </Flex>
@@ -454,7 +453,7 @@ export default function ActorDetailPage() {
     setRunning(true);
     try {
       const result = await customMutate({
-        url: `/actors/${actorId}/runs`,
+        url: `/acts/${actorId}/runs`,
         method: 'post',
         values: { input: {} },
       });

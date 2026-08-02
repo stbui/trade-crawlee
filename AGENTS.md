@@ -28,12 +28,13 @@ Actor 源码存储在 `data/actors/<id>/` 目录。数据库 `apify_actor.source
 - **实时数据**：通过 `refetchInterval` 或手动 `refetch` 控制轮询
 - **静默刷新**：`useTable`/`useList` 等 hook 返回的 `refetch` 方法默认不触发 loading 状态
 
-### 3. API 响应格式
-所有后端接口统一返回：
+### 3. API 响应格式（Apify 官方 API v2）
+所有后端接口统一返回（`/v2` 前缀）：
 ```typescript
-{ error_code: 0, data: T, msg?: string }
+成功: { data: T }
+失败: { error: { message: string, type: string, data?: unknown } }  // 非 2xx
 ```
-前端 `data-provider.ts` 的 `handleResponse` 函数统一解析错误，后端 `ResponseInterceptor` 全局拦截并包装成功响应。
+前端 `lib/api-client.ts` 的 `handleResponse` 统一解析（成功取 `json.data`，失败 throw `error.message`）；认证为 `Authorization: Bearer <JWT>`（登录后存 localStorage，键 `apify_token`）。
 
 ### 4. 四种采集模式
 | mode | 说明 | 提取方式 |
@@ -88,7 +89,7 @@ Actor 源码存储在 `data/actors/<id>/` 目录。数据库 `apify_actor.source
 - 前端: Vite dev server on `localhost:5173`
 - 后端: NestJS on `localhost:3002`（支持热重载 `start:dev`）
 - 数据库: `apify-service/data/app.db`，可用 Drizzle Studio (`npm run db:studio`)
-- 前端 → 后端代理: Vite 配置 `/api/*` → `http://localhost:3002`
+- 前端 → 后端代理: Vite 配置 `/v2/*` → `http://localhost:3002`
 
 ## 不要做的事情
 

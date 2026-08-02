@@ -321,12 +321,12 @@ export default function ActorInputPage() {
     setSaving(true);
     try {
       const schema = fieldsToSchema(fields);
-      const r = await fetch(`/api/actors/${actorId}`, {
+      const r = await fetch(`/v2/acts/${actorId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ inputSchema: schema }),
       });
       const j = await r.json();
-      if (j.error_code === 0) message.success(`Input Schema 已保存（${fields.length} 个字段）`);
+      if (j && j.data !== undefined) message.success(`Input Schema 已保存（${fields.length} 个字段）`);
       else message.error(j.msg || '保存失败');
     } catch { message.error('请求失败'); }
     setSaving(false);
@@ -338,12 +338,12 @@ export default function ActorInputPage() {
     setSavingOutput(true);
     try {
       JSON.parse(outputSchemaText); // validate
-      const r = await fetch(`/api/actors/${actorId}`, {
+      const r = await fetch(`/v2/acts/${actorId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ outputSchema: outputSchemaText }),
       });
       const j = await r.json();
-      if (j.error_code === 0) message.success('Output Schema 已保存');
+      if (j && j.data !== undefined) message.success('Output Schema 已保存');
       else message.error(j.msg || '保存失败');
     } catch {
       message.error('JSON 格式错误，请检查后重试');
@@ -365,12 +365,12 @@ export default function ActorInputPage() {
   const handleStart = async () => {
     setRunning(true);
     try {
-      const r = await fetch(`/api/actors/${actorId}/runs`, {
+      const r = await fetch(`/v2/acts/${actorId}/runs`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: formValues }),
       });
       const j = await r.json();
-      if (j.error_code === 0) navigate(`/apify/actors/runs/${j.data.runId || j.data.id}#log`);
+      if (j && j.data !== undefined) navigate(`/apify/actors/runs/${j.data?.runId || j.data?.id}#log`);
       else { setRunning(false); message.error(j.msg || '启动失败'); }
     } catch { setRunning(false); message.error('请求失败'); }
   };

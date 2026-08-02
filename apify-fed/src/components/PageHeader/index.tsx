@@ -27,19 +27,19 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions, backTo, onBack, bordered, className }: PageHeaderProps) {
   return (
-    <div className={cn('px-8 py-7', bordered && 'border-b border-line', className)}>
+    <div className={cn('px-4 py-2', bordered && 'border-b border-line', className)}>
       <div className="flex flex-col items-start gap-5">
         <div className="flex w-full items-center justify-between">
           <div className="flex items-center gap-3">
             {(backTo || onBack) && <BackButton to={backTo} onBack={onBack} />}
-            <div className="text-2xl">
+            <div className="text-2xl font-semibold leading-8 text-body">
               {title}
             </div>
           </div>
           {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
         </div>
         {description && (
-          <div className="text-sm font-medium leading-6 text-muted">{description}</div>
+          <div className="text-sm font-medium leading-6 text-body-secondary">{description}</div>
         )}
       </div>
     </div>

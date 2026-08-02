@@ -75,9 +75,9 @@ export default function IntegrationsPage() {
     form.setFieldsValue({
       name: w.name,
       actorId: w.actorId,
-      eventType: w.eventType,
+      eventType: w.eventTypes?.[0],
       requestUrl: w.requestUrl,
-      requestMethod: w.requestMethod || 'POST',
+      requestMethod: 'POST',
       isEnabled: w.isEnabled,
     });
     setModalOpen(true);

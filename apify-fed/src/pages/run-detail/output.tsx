@@ -1,8 +1,10 @@
+import { getToken } from '../../lib/api-client';
 'use client';
 
 import { SettingOutlined, EyeOutlined } from '@ant-design/icons';
-import { Table, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Popover, Checkbox, Button, Drawer, Descriptions, Image, Card } from 'antd';
+import { Table, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Popover, Checkbox, Button, Drawer, Descriptions, Image, Card, Space } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import dayjs from 'dayjs';
 import { useMemo, useRef, useEffect, useState } from 'react';
 
 import type { DatasetItem, Run } from '@/types';
@@ -11,6 +13,12 @@ import { renderCell } from './cell';
 import { isImageUrl, isLinkUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
 
 const { Text, Link } = Typography;
+/** v2 items 为裸对象（字段在顶层）；兼容旧 { data: 条目 } 嵌套 */
+function itemData(it: any): Record<string, unknown> {
+  const d = it?.data;
+  return d && typeof d === 'object' && !Array.isArray(d) ? d : (it ?? {});
+}
+
 
 interface ViewGroup {
   key: string
@@ -97,7 +105,7 @@ function renderDetailValue(value: unknown) {
 
   if (typeof value === 'object') {
     return (
-      <pre className="m-0 max-h-[240px] overflow-auto whitespace-pre-wrap break-words text-xs leading-normal">
+      <pre className="m-0 max-h-[240px] overflow-auto whitespace-pre-wrap break-words text-xs leading-6">
         {JSON.stringify(value, null, 2)}
       </pre>
     );
@@ -107,7 +115,7 @@ function renderDetailValue(value: unknown) {
 }
 
 function ItemDetail({ item }: { item: DatasetItem }) {
-  const data = item.data as Record<string, unknown>;
+  const data = itemData(item);
   const keys = Object.keys(data);
 
   return (
@@ -118,10 +126,10 @@ function ItemDetail({ item }: { item: DatasetItem }) {
         </Descriptions.Item>
         <Descriptions.Item label="索引">{item.index}</Descriptions.Item>
         <Descriptions.Item label="创建时间">
-          {item.createdAt || <Text type="secondary">—</Text>}
+          {item.createdAt ? dayjs(item.createdAt).format('YYYY-MM-DD HH:mm:ss') : <Text type="secondary">—</Text>}
         </Descriptions.Item>
         <Descriptions.Item label="所属数据集">
-          <Text copyable={{ text: item.datasetId }} className="text-xs">{item.datasetId}</Text>
+
         </Descriptions.Item>
       </Descriptions>
 
@@ -230,7 +238,7 @@ export function Output(props: OutputTabProps) {
     });
 
     for (const item of sample) {
-      const data = item.data as Record<string, unknown>;
+      const data = itemData(item);
       for (const field of effectiveFields) {
         const v = data[field];
         if (v !== undefined && v !== null && v !== '') counts[field]++;
@@ -268,7 +276,7 @@ export function Output(props: OutputTabProps) {
         ),
         key: field,
         width: meta.image ? 60 : undefined,
-        render: (_: unknown, record: DatasetItem) => renderCell((record.data as Record<string, unknown>)[field]),
+        render: (_: unknown, record: DatasetItem) => renderCell(itemData(record)[field]),
       });
     });
     return cols;
@@ -291,10 +299,12 @@ export function Output(props: OutputTabProps) {
       width: 56,
       align: 'center' as const,
       render: (_: unknown, record: DatasetItem) => (
-        <Button type="text" size="small"
-          icon={<EyeOutlined />}
-          onClick={(e) => { e.stopPropagation(); setSelectedItem(record); }}
-        />
+        <Tooltip title="查看条目详情">
+          <Button type="text" size="small"
+            icon={<EyeOutlined />}
+            onClick={(e) => { e.stopPropagation(); setSelectedItem(record); }}
+          />
+        </Tooltip>
       ),
     };
     return [rowNumCol, ...stableColumns, actionCol];
@@ -311,14 +321,23 @@ export function Output(props: OutputTabProps) {
     if (!datasetId) {
       return fill(
         <Flex justify="center" align="center" className="h-full">
-          <Empty description="该运行未产出数据。当前为 stub 模式，实际采集引擎部署后将自动写入数据。" />
+          <Empty description="该运行未产出数据。可检查输入配置后重新运行，或查看日志了解详情。" />
+        </Flex>,
+      );
+    }
+
+    // 全部列被隐藏 → 提示恢复
+    if (effectiveFields.length === 0) {
+      return fill(
+        <Flex justify="center" align="center" className="h-full">
+          <Empty description="已隐藏全部字段列" />
         </Flex>,
       );
     }
 
     if (outFormat === 'json') {
       return fill(
-        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-line bg-bg-muted p-6 font-mono text-sm leading-relaxed">{JSON.stringify(datasetItems.map(it => it.data), null, 2)}</pre>,
+        <pre className="m-0 h-full max-h-[70vh] overflow-x-auto overflow-y-auto rounded-lg border border-line bg-bg-muted p-6 font-mono text-sm leading-6">{JSON.stringify(datasetItems.map(it => itemData(it)), null, 2)}</pre>,
       );
     }
 
@@ -354,13 +373,13 @@ export function Output(props: OutputTabProps) {
         />
       </div>
     );
-  }, [datasetId, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY]);
+  }, [datasetId, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY, effectiveFields.length]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {runOutput && typeof runOutput === 'object' && Object.keys(runOutput).length > 0 && (
         <Card size="small" title="运行输出" className="mb-3">
-          <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-normal">
+          <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-6">
             {JSON.stringify(runOutput, null, 2)}
           </pre>
         </Card>
@@ -379,38 +398,53 @@ export function Output(props: OutputTabProps) {
 
         {datasetId && (
           <Link
-            href={`/api/datasets/${datasetId}/items?format=html&view=${viewKey}&limit=1000&clean=true`}
+            href={`/v2/datasets/${datasetId}/items/download?format=html&view=${viewKey}&limit=1000&clean=true&token=${getToken()}`}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Preview in new tab
+            在新标签页中预览
           </Link>
         )}
 
         {datasetId && allFields.length > 0 && (
           <Popover
             content={
-              <div className="max-h-[300px] overflow-auto min-w-[180px]">
-                {allFields.map(field => {
-                  const checked = !hiddenCols.has(field);
-                  return (
-                    <div key={field} className="py-1">
-                      <Checkbox
-                        checked={checked}
-                        onChange={() => {
-                          setHiddenCols(prev => {
-                            const next = new Set(prev);
-                            if (checked) next.add(field);
-                            else next.delete(field);
-                            return next;
-                          });
-                        }}
-                      >
-                        <Text className="text-xs">{fieldLabel(field)}</Text>
-                      </Checkbox>
-                    </div>
-                  );
-                })}
+              <div className="min-w-[180px]">
+                <Flex justify="space-between" align="center" className="mb-1">
+                  <Text type="secondary" className="text-xs">
+                    {effectiveFields.length}/{allFields.length} 列显示中
+                  </Text>
+                  <Space size={0}>
+                    <Button type="link" size="small" className="p-1 text-xs" onClick={() => setHiddenCols(new Set())}>
+                      全选
+                    </Button>
+                    <Button type="link" size="small" className="p-1 text-xs" onClick={() => setHiddenCols(new Set(allFields))}>
+                      清除
+                    </Button>
+                  </Space>
+                </Flex>
+                <div className="max-h-[300px] overflow-auto">
+                  {allFields.map(field => {
+                    const checked = !hiddenCols.has(field);
+                    return (
+                      <div key={field} className="py-1">
+                        <Checkbox
+                          checked={checked}
+                          onChange={() => {
+                            setHiddenCols(prev => {
+                              const next = new Set(prev);
+                              if (checked) next.add(field);
+                              else next.delete(field);
+                              return next;
+                            });
+                          }}
+                        >
+                          <Text className="text-xs">{fieldLabel(field)}</Text>
+                        </Checkbox>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             }
             title="列设置"

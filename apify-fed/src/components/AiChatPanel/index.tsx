@@ -5,6 +5,7 @@ import { Button, Input, Typography, Spin, Empty } from 'antd';
 import { useState, useRef, useEffect } from 'react';
 
 import { cn } from '../lib/cn';
+import type { AiGenerateRequest } from '@/types/ai';
 
 interface ChatMessage {
   role: 'user' | 'ai'
@@ -46,27 +47,25 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+  const [urlError, setUrlError] = useState('');
   const msgsEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     msgsEnd.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = async () => {
-    const q = input.trim();
-    if (!q || loading) return;
-    setInput('');
-    setMessages(m => [...m, { role: 'user', content: q }]);
+  /** 统一生成请求：聊天与 URL 快速生成共用 */
+  const doGenerate = async (payload: AiGenerateRequest) => {
     setLoading(true);
-
     try {
-      const r = await fetch('/api/ai/generate', {
+      const r = await fetch('/v2/ai/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentCode, prompt: q, inputSchema }),
+        body: JSON.stringify(payload),
       });
       const j = await r.json();
-      if (j.error_code === 0 && j.data) {
+      if (j && j.data !== undefined) {
         const aiMsg: ChatMessage = {
           role: 'ai',
           content: j.data.explanation || j.data.raw || '已生成代码',
@@ -75,13 +74,44 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
         };
         setMessages(m => [...m, aiMsg]);
       } else {
-        setMessages(m => [...m, { role: 'ai', content: `出错了: ${j.msg}` }]);
+        setMessages(m => [...m, { role: 'ai', content: `出错了: ${j.msg || '生成失败'}` }]);
       }
     } catch (e: any) {
       setMessages(m => [...m, { role: 'ai', content: `请求失败: ${e.message}` }]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSend = async () => {
+    const q = input.trim();
+    if (!q || loading) return;
+    setInput('');
+    setMessages(m => [...m, { role: 'user', content: q }]);
+    await doGenerate({ currentCode, prompt: q, inputSchema });
+  };
+
+  /** URL 快速生成：校验地址 → 确认 → 后端抓取页面结构后生成代码 */
+  const handleUrlConfirm = async () => {
+    const raw = urlInput.trim();
+    if (!raw || loading) return;
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error();
+    } catch {
+      setUrlError('请输入合法的 http/https 地址');
+      return;
+    }
+    setUrlError('');
+    setUrlInput('');
+    setMessages(m => [...m, { role: 'user', content: `请为 ${parsed.href} 生成采集代码` }]);
+    await doGenerate({
+      currentCode,
+      prompt: `请为 URL ${parsed.href} 生成 Crawlee 采集代码，先抓取页面并基于真实页面结构设计提取逻辑。`,
+      inputSchema,
+      targetUrl: parsed.href,
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -111,6 +141,31 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
             )}
             <Button type="text" size="small" icon={<CloseOutlined />} onClick={_onToggle} />
           </div>
+        </div>
+        <div className="border-b border-line px-5 py-3">
+          <div className="mb-1 text-sm font-medium">URL 快速生成</div>
+          <div className="flex items-center gap-2">
+            <Input
+              value={urlInput}
+              onChange={e => { setUrlInput(e.target.value); if (urlError) setUrlError(''); }}
+              onPressEnter={handleUrlConfirm}
+              placeholder="输入目标页面地址，如 https://example.com"
+              disabled={loading}
+              allowClear
+              status={urlError ? 'error' : undefined}
+              className="text-sm"
+            />
+            <Button
+              type="primary"
+              disabled={!urlInput.trim() || loading}
+              loading={loading}
+              onClick={handleUrlConfirm}
+            >
+              确认
+            </Button>
+          </div>
+          {urlError && <div className="mt-1 text-xs text-failed">{urlError}</div>}
+          <div className="mt-1 text-xs text-muted">服务端将先抓取页面分析结构，再生成对应的采集代码</div>
         </div>
         <div className={cn('flex flex-1 flex-col gap-4 overflow-y-auto p-5')}>
           {messages.length === 0 ? (

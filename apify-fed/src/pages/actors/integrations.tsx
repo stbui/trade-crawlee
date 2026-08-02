@@ -52,25 +52,25 @@ export default function ActorIntegrationsPage() {
   const [whSaving, setWhSaving] = useState(false);
 
   const openCreateModal = () => { setWhName('Actor 集成'); setWhUrl(''); setWhEvent('RUN.FINISHED'); setWhMethod('POST'); setWhModal({ open: true }); };
-  const openEditModal = (wh: Webhook) => { setWhName(wh.name || 'Actor 集成'); setWhUrl(wh.requestUrl || wh.url || ''); setWhEvent(wh.eventType || wh.event || 'RUN.FINISHED'); setWhMethod(wh.requestMethod || wh.method || 'POST'); setWhModal({ open: true, edit: wh }); };
+  const openEditModal = (wh: Webhook) => { setWhName(wh.name || 'Actor 集成'); setWhUrl(wh.requestUrl || ''); setWhEvent(wh.eventTypes?.[0] || 'RUN.FINISHED'); setWhMethod('POST'); setWhModal({ open: true, edit: wh }); };
 
   const handleWhSave = async () => {
     if (!whUrl.trim()) { message.warning('请输入 URL'); return; }
     setWhSaving(true);
     try {
-      const body = { name: whName.trim() || 'Actor 集成', actorId, eventType: whEvent, requestUrl: whUrl.trim(), requestMethod: whMethod };
+      const body = { name: whName.trim() || 'Actor 集成', actorId, eventTypes: [whEvent], requestUrl: whUrl.trim() };
       if (whModal.edit) {
-        const r = await fetch(`/api/webhooks/${whModal.edit.id}`, {
+        const r = await fetch(`/v2/webhooks/${whModal.edit.id}`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         });
         const j = await r.json();
-        if (j.error_code === 0) { message.success('已更新'); } else { message.error(j.msg || '更新失败'); }
+        if (j && j.data !== undefined) { message.success('已更新'); } else { message.error(j.msg || '更新失败'); }
       } else {
-        const r = await fetch('/api/webhooks', {
+        const r = await fetch('/v2/webhooks', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         });
         const j = await r.json();
-        if (j.error_code === 0) { message.success('已创建'); } else { message.error(j.msg || '创建失败'); }
+        if (j && j.data !== undefined) { message.success('已创建'); } else { message.error(j.msg || '创建失败'); }
       }
       setWhModal({ open: false }); rh();
     } catch { message.error('请求失败'); }
@@ -96,14 +96,14 @@ export default function ActorIntegrationsPage() {
     if (key === 'edit') {
       openEditModal(wh);
     } else if (key === 'test') {
-      fetch(`/api/webhooks/${wh.id}/test`, { method: 'POST' })
+      fetch(`/v2/webhooks/${wh.id}/test`, { method: 'POST' })
         .then(r => r.json())
-        .then(j => j.error_code === 0 ? message.success('已发送测试事件') : message.error(j.msg || '失败'))
+        .then(j => j && j.data !== undefined ? message.success('已发送测试事件') : message.error(j?.error?.message || '失败'))
         .catch(() => message.error('请求失败'));
     } else if (key === 'delete') {
-      fetch(`/api/webhooks/${wh.id}`, { method: 'DELETE' })
+      fetch(`/v2/webhooks/${wh.id}`, { method: 'DELETE' })
         .then(r => r.json())
-        .then(j => { if (j.error_code === 0) { message.success('已删除'); rh(); } else message.error(j.msg || '失败'); })
+        .then(j => { if (j && j.data !== undefined) { message.success('已删除'); rh(); } else message.error(j.msg || '失败'); })
         .catch(() => message.error('请求失败'));
     }
   };
@@ -111,16 +111,16 @@ export default function ActorIntegrationsPage() {
   /** Schedule 行内操作 */
   const handleScheduleAction = (key: string, sch: Schedule) => {
     if (key === 'run-now') {
-      fetch(`/api/schedules/${sch.id}/run-now`, { method: 'POST' })
+      fetch(`/v2/schedules/${sch.id}/run-now`, { method: 'POST' })
         .then(r => r.json())
-        .then(j => j.error_code === 0 ? message.success('已触发运行') : message.error(j.msg || '失败'))
+        .then(j => j && j.data !== undefined ? message.success('已触发运行') : message.error(j?.error?.message || '失败'))
         .catch(() => message.error('请求失败'));
     } else if (key === 'edit') {
       navigate(`/apify/schedules/${sch.id}`);
     } else if (key === 'delete') {
-      fetch(`/api/schedules/${sch.id}`, { method: 'DELETE' })
+      fetch(`/v2/schedules/${sch.id}`, { method: 'DELETE' })
         .then(r => r.json())
-        .then(j => { if (j.error_code === 0) { message.success('已删除'); refreshSchedules(); } else message.error(j.msg || '失败'); })
+        .then(j => { if (j && j.data !== undefined) { message.success('已删除'); refreshSchedules(); } else message.error(j.msg || '失败'); })
         .catch(() => message.error('请求失败'));
     }
   };
@@ -143,10 +143,11 @@ export default function ActorIntegrationsPage() {
     },
     {
       title: '触发方式',
-      dataIndex: 'eventType',
-      key: 'eventType',
+      dataIndex: 'eventTypes',
+      key: 'eventTypes',
       width: 120,
-      render: (eventType: string) => {
+      render: (eventTypes: string[]) => {
+        const eventType = Array.isArray(eventTypes) ? eventTypes[0] : eventTypes;
         const meta = EVENT_META[eventType] || EVENT_META['RUN.FINISHED'];
         return <StatusChip label={meta.label} bg={meta.bg} color={meta.color} />;
       },
@@ -183,11 +184,11 @@ export default function ActorIntegrationsPage() {
       render: (isEnabled: boolean, wh: Webhook) => (
         <Switch size="small" defaultChecked={isEnabled}
           onChange={checked => {
-            fetch(`/api/webhooks/${wh.id}`, {
+            fetch(`/v2/webhooks/${wh.id}`, {
               method: 'PUT', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ isEnabled: checked }),
             }).then(r => r.json()).then(j => {
-              if (j.error_code === 0) message.success(checked ? '已启用' : '已禁用');
+              if (j && j.data !== undefined) message.success(checked ? '已启用' : '已禁用');
               else message.error('更新失败');
             });
           }} />

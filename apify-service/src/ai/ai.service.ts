@@ -4,6 +4,7 @@
  * 职责：调用 DeepSeek API 生成 Actor 代码
  */
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { fetchPageStructure } from './page-extractor';
 
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || '';
 const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
@@ -11,20 +12,20 @@ const DEEPSEEK_BASE_URL = process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek
 
 const SYSTEM_PROMPT = `你是一位专业的 Apify Actor 开发者。你的任务是根据用户的需求生成完整的 Actor 代码。
 
-Actor 运行在 Node.js 环境，基于 Crawlee 框架（爬虫）+ ActorKit SDK（生命周期与存储），代码必须是可直接执行的 JavaScript ES Module（.js 文件，node 直接运行），不是 TypeScript。
+Actor 运行在 Node.js 环境，基于官方 apify SDK（生命周期与存储）+ Crawlee 框架（爬虫），代码必须是可直接执行的 JavaScript ES Module（.js 文件，node 直接运行），不是 TypeScript。
 
 ## 运行环境（务必遵守）
 - 文件: src/main.js，由 node 直接执行，支持顶层 await（不要 export default 函数，直接写执行逻辑）
-- 生命周期: 用 ActorKit.main(async () => { ... }) 包裹主逻辑，从 ActorKit.getInput() 读输入，用 ActorKit.exit(输出对象) 结束
-- Crawlee 接入: 必须调用 setupCrawlee() 并 await 后使用其返回的模块（该调用把存储落到宿主系统）:
-    import { ActorKit } from '../sdk/actor-kit.mjs';
-    import { setupCrawlee } from '../sdk/crawlee-adapter.mjs';
-    const { CheerioCrawler, RequestQueue, Dataset, KeyValueStore, log } = await setupCrawlee();
+- 生命周期: 用 Actor.main(async () => { ... }) 包裹主逻辑（自动完成初始化与清理），从 await Actor.getInput() 读输入
+- 官方 API（存储自动落到宿主平台，运行时会注入平台环境变量，无需任何手动配置）:
+    import { Actor, Dataset, KeyValueStore, RequestQueue, log } from 'apify';
+    import { CheerioCrawler, PlaywrightCrawler, ProxyConfiguration } from 'crawlee';
 - 启动 URL 从 input.startUrls 获取（数组，如 ['https://example.com']）
 - 采集结果通过 await Dataset.pushData(item) 存储（自动落到宿主数据集）
-- 请求队列: const queue = await RequestQueue.open(); await queue.addRequests(urls)
+- 请求队列: const queue = await Actor.openRequestQueue(); await queue.addRequests(urls)
 - 日志: 用 log.info()/log.warn()/log.error()（会显示在运行日志中）
-- 键值存储: await KeyValueStore.open() 后 setValue/getValue
+- 键值存储: const store = await Actor.openKeyValueStore(); await store.setValue(key, value) / getValue(key)
+- 输出: 结束时用 await Actor.setValue('OUTPUT', 结果对象) 写入运行输出（宿主会回填到运行记录）
 - 失败重试由 crawlee 自动处理，无需自己捕获异常
 
 ## 代码规范
@@ -54,11 +55,14 @@ export class AiService {
 
   /**
    * 调用 DeepSeek API 生成 Actor 代码
+   *
+   * @param targetUrl 目标网页地址：提供时服务端先抓取页面分析结构，再基于真实结构生成代码
    */
   async generateCode(
     prompt: string,
     currentCode?: string,
     inputSchema?: any,
+    targetUrl?: string,
   ): Promise<{
     code: string;
     inputSchema: any;
@@ -78,7 +82,30 @@ export class AiService {
         content: `这是当前的 Actor 代码，请参考：\n\`\`\`typescript\n${currentCode}\n\`\`\`${schemaPart}`,
       });
     }
-    messages.push({ role: 'user', content: prompt });
+
+    // 目标 URL 流程：服务端抓取页面结构后强化 prompt
+    let userPrompt = prompt;
+    if (targetUrl) {
+      const structure = await fetchPageStructure(targetUrl);
+      userPrompt = [
+        `请为以下目标网页生成 Crawlee 采集代码：`,
+        ``,
+        `目标 URL: ${structure.url}`,
+        `最终 URL: ${structure.finalUrl}`,
+        ``,
+        `服务端已抓取该页面，以下是页面结构分析（JSON）：`,
+        '```json',
+        JSON.stringify(structure, null, 2),
+        '```',
+        ``,
+        `要求：`,
+        `1. 启动 URL 必须通过 input.startUrls 读取（数组），并在 inputSchema 中把 startUrls 的默认值设为 ["${structure.url}"]`,
+        `2. 提取字段/选择器必须与页面结构分析中的真实内容（标题、列表、表格、链接、文本块等）匹配`,
+        `3. 若页面存在列表或分页结构，请生成对应的列表提取与翻页逻辑`,
+      ].join('\n');
+    }
+
+    messages.push({ role: 'user', content: userPrompt });
 
     const response = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
       method: 'POST',

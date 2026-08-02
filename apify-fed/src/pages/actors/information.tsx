@@ -36,7 +36,7 @@ export default function ActorInformationPage() {
   useEffect(() => {
     if (tab !== 'changelog' || !actorId || versions.length > 0) return;
     setVersionsLoading(true);
-    apiFetchSilent<{ items?: any[] }>(`/api/actors/${actorId}/versions`)
+    apiFetchSilent<{ items?: any[] }>(`/v2/acts/${actorId}/versions`)
       .then(j => { if (j) setVersions(j?.items || []); })
       .finally(() => setVersionsLoading(false));
   }, [tab, actorId]);

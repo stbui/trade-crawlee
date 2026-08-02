@@ -1,61 +1,34 @@
 /**
  * DatasetsTab — 数据集 Tab
  *
- * 使用 antd Table 直接渲染数据集列表，支持搜索、筛选、分页、批量删除、导出等操作。
+ * 数据集列表：搜索、分页、行选择批量删除、导出。
  */
 import { useList } from '@refinedev/core';
-import { App, Dropdown, Flex, Input, Space, Spin, Table, Typography, Button } from 'antd';
+import { App, Button, Dropdown, Empty, Flex, Input, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar , TableSkeleton } from '@/components';
+import { BulkActionBar, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 import type { Dataset } from '@/types';
-import { apiFetch } from '../../../lib/api-client';
+import { apiFetch , getToken } from '@/lib/api-client';
 
 import { EXPORT_FORMATS } from '../constants';
+import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
 
 const { Text } = Typography;
 
-/* ================================================================
-   工具函数
-   ================================================================ */
-
-function fmtBytes(bytes: number): string {
-  if (!bytes || bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-/* ================================================================
-   组件
-   ================================================================ */
+/** 搜索匹配文本（模块级稳定函数） */
+const toText = (d: Dataset) => `${d.id} ${d.name || ''}`;
 
 export default function DatasetsTab() {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const { query: { isLoading: loading, refetch: refresh = () => {} } = {}, result: { data = [] } = {} } = useList<Dataset>({ resource: 'datasets', pagination: { mode: 'off' } });
-
-  /* ── 列表状态（搜索/选择） ── */
-
-  const [search, setSearch] = useState('');
+  const { search, setSearch, filtered } = useStoreFilter(data, toText);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
-
-  /* ── 过滤 ── */
-
-  const filtered = useMemo(
-    () => data.filter(d => {
-      if (search) {
-        const q = search.toLowerCase();
-        return d.id.toLowerCase().includes(q) || (d.name || '').toLowerCase().includes(q);
-      }
-      return true;
-    }),
-    [data, search],
-  );
 
   /* ── 删除单个 ── */
 
@@ -68,7 +41,7 @@ export default function DatasetsTab() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/datasets/${id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
           message.success('已删除');
           refresh();
         } catch { /* apiFetch 已提示错误 */ }
@@ -82,7 +55,7 @@ export default function DatasetsTab() {
     if (!selectedRowKeys.length) return;
     modal.confirm({
       title: '批量删除',
-      content: `确定删除选中的 ${selectedRowKeys.length} 个数据集吗？`,
+      content: `确定删除选中的 ${selectedRowKeys.length} 个数据集吗？此操作不可撤销。`,
       okText: '删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
@@ -90,7 +63,7 @@ export default function DatasetsTab() {
         let success = 0;
         for (const id of selectedRowKeys) {
           try {
-            await apiFetch(`/api/datasets/${id}`, { method: 'DELETE' });
+            await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
             success++;
           } catch { /* 忽略单个失败 */ }
         }
@@ -104,7 +77,7 @@ export default function DatasetsTab() {
   /* ── 导出 ── */
 
   const handleExport = useCallback((id: string, fmt: string) => {
-    window.open(`/api/datasets/${id}/export?format=${fmt}`, '_blank');
+    window.open(`/v2/datasets/${id}/items/download?format=${fmt}&token=${getToken()}`, '_blank');
   }, []);
 
   /* ── 列定义 ── */
@@ -115,8 +88,8 @@ export default function DatasetsTab() {
       title: 'ID',
       width: 320,
       render: (_, record) => (
-        <Button type="link" size="small"
-          onClick={e => { navigate(`/apify/storage/datasets/${record.id}`); }}
+        <Button type="link" size="small" className="p-0 font-mono"
+          onClick={e => { e.stopPropagation(); navigate(`/apify/storage/datasets/${record.id}`); }}
         >
           {record.id}
         </Button>
@@ -126,6 +99,7 @@ export default function DatasetsTab() {
       key: 'name',
       title: '名称',
       dataIndex: 'name',
+      render: (name: string) => name || <Text type="secondary">未命名</Text>,
     },
     {
       key: 'itemCount',
@@ -137,23 +111,24 @@ export default function DatasetsTab() {
       key: 'storageBytes',
       title: '大小',
       align: 'right',
-      render: (_, record) => fmtBytes((record as Dataset & { storageBytes?: number }).storageBytes || 0),
+      render: (_, record) => fmtBytes(record.stats?.storageBytes),
     },
     {
       key: 'createdAt',
       title: '创建时间',
-      render: (_, record) => record.createdAt ? dayjs(record.createdAt).format('YYYY-MM-DD HH:mm:ss') : '—',
+      render: (_, record) => record.createdAt ? dayjs(record.createdAt).format('YYYY-MM-DD HH:mm') : '—',
     },
     {
       key: 'updatedAt',
       title: '修改时间',
-      render: (_, record) => record.updatedAt ? dayjs(record.updatedAt).format('YYYY-MM-DD HH:mm:ss') : '—',
+      render: (_, record) => record.modifiedAt ? dayjs(record.modifiedAt).format('YYYY-MM-DD HH:mm') : '—',
     },
     {
       key: '_actions',
-      width: 180, title: '操作',
+      width: 180,
+      title: '操作',
       render: (_, record) => (
-        <Space size={0}>
+        <Space size={0} onClick={e => e.stopPropagation()}>
           <Button type="link" size="small" onClick={() => navigate(`/apify/storage/datasets/${record.id}`)}>查看详情</Button>
           <Dropdown
             menu={{
@@ -182,40 +157,38 @@ export default function DatasetsTab() {
   /* ── 加载中 ── */
 
   if (loading) {
-    return (
-      <TableSkeleton rows={5} />
-    );
+    return <TableSkeleton rows={5} />;
   }
 
   /* ── 渲染 ── */
 
   return (
     <div>
-      {/* 描述区 */}
-      <Text className="block mb-1">
+      <StoreDescription
+        retention={<>未命名的数据集将在 7 天后自动删除。{' '}<a className="link-primary" href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a></>}
+      >
         数据集用于存储结构化数据，可导出为 JSON、JSONL、CSV、Excel 或 HTML 等格式。{' '}
-        <a href="https://docs.apify.com/platform/storage/dataset" target="_blank" className="text-primary" rel="noreferrer">了解更多</a>
-      </Text>
-      <Text type="secondary" className="block mb-5">
-        未命名的数据集将在 7 天后自动删除。{' '}
-        <a href="https://docs.apify.com/platform/storage/usage#data-retention" target="_blank" rel="noreferrer">了解更多</a>
-      </Text>
+        <a className="link-primary" href="https://docs.apify.com/platform/storage/dataset" target="_blank" rel="noreferrer">了解更多</a>
+      </StoreDescription>
 
-      {/* 搜索框 + 批量操作 */}
-      <Flex gap="small" className="mb-3">
-        <Input.Search
-          placeholder="搜索名称或 ID..."
-          value={search}
-          onChange={e => { setSearch(e.target.value); setSelectedRowKeys([]); }}
-          className="w-[300px]"
-          allowClear
-          onClear={() => { setSearch(''); setSelectedRowKeys([]); }}
-        />
-        <BulkActionBar
-          selectedCount={selectedRowKeys.length}
-          onClear={() => setSelectedRowKeys([])}
-          actions={bulkActions}
-        />
+      {/* 搜索 + 批量操作 + 计数 */}
+      <Flex justify="space-between" align="center" wrap gap="small" className="mb-3">
+        <Flex gap="small" align="center">
+          <Input.Search
+            placeholder="搜索名称或 ID..."
+            value={search}
+            onChange={e => { setSearch(e.target.value); setSelectedRowKeys([]); }}
+            className="w-[300px]"
+            allowClear
+            onClear={() => { setSearch(''); setSelectedRowKeys([]); }}
+          />
+          <BulkActionBar
+            selectedCount={selectedRowKeys.length}
+            onClear={() => setSelectedRowKeys([])}
+            actions={bulkActions}
+          />
+        </Flex>
+        <Text type="secondary" className="font-medium">{filtered.length} 个数据集</Text>
       </Flex>
 
       {/* 表格 */}
@@ -227,16 +200,21 @@ export default function DatasetsTab() {
           onChange: keys => setSelectedRowKeys(keys),
         }}
         columns={columns}
-        pagination={{
-          showQuickJumper: true,
-          showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50, 100],
-          defaultPageSize: 20,
-          showTotal: (total, range) => `共 ${range[0]}/${total} 条`,
-        }}
+        pagination={PAGINATION}
         size="small"
         scroll={{ x: 'max-content' }}
-        locale={{ emptyText: '暂无数据集' }}
+        onRow={(record) => ({
+          className: 'cursor-pointer',
+          onClick: () => navigate(`/apify/storage/datasets/${record.id}`),
+        })}
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={search ? '没有匹配的数据集' : '暂无数据集'}
+            />
+          ),
+        }}
       />
     </div>
   );

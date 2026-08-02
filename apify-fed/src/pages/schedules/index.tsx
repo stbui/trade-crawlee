@@ -105,7 +105,7 @@ function renderNameCell(
       </a>
       {record.isExclusive && (
         <Tooltip title="排他模式：前次运行未完成则跳过">
-          <Tag color="purple" className="text-xs leading-[18px]">排他</Tag>
+          <Tag color="purple" className="text-xs leading-4">排他</Tag>
         </Tooltip>
       )}
     </Space>
@@ -119,7 +119,7 @@ function renderActionsCell(record: Schedule) {
 function renderCronCell(cron: string) {
   return (
     <Tooltip title={explainCron(cron)}>
-      <Tag icon={<ClockCircleOutlined />} className="text-xs" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
+      <Tag icon={<ClockCircleOutlined />} className="text-xs font-mono">
         {cron || '手动'}
       </Tag>
     </Tooltip>
@@ -314,7 +314,7 @@ export default function SchedulesPage() {
     for (const action of schedule.actions) {
       try {
         if (action.type === 'RUN_ACTOR' && action.actorId) {
-          await apiFetch(`/api/actors/${action.actorId}/runs`, {
+          await apiFetch(`/v2/acts/${action.actorId}/runs`, {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
@@ -469,7 +469,7 @@ export default function SchedulesPage() {
           }}
           onRow={(record) => ({
             className: 'cursor-pointer',
-            onDoubleClick: () => navigate(`/apify/schedules/${record.id}`),
+            onClick: () => navigate(`/apify/schedules/${record.id}`),
           })}
           locale={{ emptyText: '暂无定时任务' }}
           size="middle"

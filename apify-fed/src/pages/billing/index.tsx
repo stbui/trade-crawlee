@@ -3,7 +3,7 @@
 /**
  * Apify Billing — 账单与用量
  *
- * 数据来源: GET /api/billing
+ * 数据来源: GET /v2/billing
  */
 
 import { CrownOutlined } from '@ant-design/icons';

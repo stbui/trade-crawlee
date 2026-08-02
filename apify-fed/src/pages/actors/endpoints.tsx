@@ -32,16 +32,16 @@ interface EndpointDef {
 
 function getEndpoints(actorId: string): EndpointDef[] {
   return [
-    { method: 'GET', path: `/api/actors/${actorId}`, description: '获取 Actor 详情' },
-    { method: 'PUT', path: `/api/actors/${actorId}`, description: '更新 Actor', hasBody: true,
+    { method: 'GET', path: `/v2/acts/${actorId}`, description: '获取 Actor 详情' },
+    { method: 'PUT', path: `/v2/acts/${actorId}`, description: '更新 Actor', hasBody: true,
       defaultBody: JSON.stringify({ sourceCode: '// 修改代码...\nreturn { success: true };' }, null, 2) },
-    { method: 'POST', path: `/api/actors/${actorId}/runs`, description: '运行 Actor', hasBody: true,
+    { method: 'POST', path: `/v2/acts/${actorId}/runs`, description: '运行 Actor', hasBody: true,
       defaultBody: JSON.stringify({ input: {} }, null, 2) },
-    { method: 'GET', path: `/api/actors/${actorId}/runs`, description: '获取运行记录列表' },
-    { method: 'GET', path: `/api/actors/${actorId}/builds`, description: '获取构建版本列表' },
-    { method: 'GET', path: `/api/actors/${actorId}/versions`, description: '获取版本历史' },
-    { method: 'GET', path: `/api/actors/${actorId}/issues`, description: '获取 Issue 列表' },
-    { method: 'GET', path: `/api/actors/${actorId}/schedules`, description: '获取调度配置' },
+    { method: 'GET', path: `/v2/acts/${actorId}/runs`, description: '获取运行记录列表' },
+    { method: 'GET', path: `/v2/acts/${actorId}/builds`, description: '获取构建版本列表' },
+    { method: 'GET', path: `/v2/acts/${actorId}/versions`, description: '获取版本历史' },
+    { method: 'GET', path: `/v2/acts/${actorId}/issues`, description: '获取 Issue 列表' },
+    { method: 'GET', path: `/v2/acts/${actorId}/schedules`, description: '获取调度配置' },
   ];
 }
 
@@ -145,7 +145,7 @@ export default function ActorEndpointsPage() {
                       value={bodyVal}
                       onChange={e => handleBodyChange(ep.path, e.target.value)}
                       spellCheck={false}
-                      className="w-full min-h-[120px] resize-y rounded-md border border-line bg-code-bg p-3 font-mono text-sm leading-relaxed text-code-text focus:border-primary focus:outline-none"
+                      className="w-full min-h-[120px] resize-y rounded-md border border-line bg-code-bg p-3 font-mono text-sm leading-6 text-code-text focus:border-primary focus:outline-none"
                     />
                   </>
                 )}

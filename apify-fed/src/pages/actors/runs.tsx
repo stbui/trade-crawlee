@@ -73,7 +73,7 @@ export default function ActorRunsPage() {
   const handleRetry = useCallback(async (run: Run) => {
     try {
       const result = await customMutate({
-        url: `/actors/${actorId}/runs`,
+        url: `/acts/${actorId}/runs`,
         method: 'post',
         values: { input: run.input ?? {} },
       });
@@ -89,7 +89,7 @@ export default function ActorRunsPage() {
 
   const handleAbort = useCallback(async (runId: string) => {
     try {
-      await customMutate({ url: `/runs/${runId}/abort`, method: 'post', values: {} });
+      await customMutate({ url: `/actor-runs/${runId}/abort`, method: 'post', values: {} });
       message.success('已发送中止请求');
       refetch();
     } catch {

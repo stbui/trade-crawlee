@@ -1,20 +1,19 @@
 'use client';
 
-import { ArrowLeftOutlined, LeftOutlined, DownOutlined } from '@ant-design/icons';
+import { LeftOutlined, DownOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   App, Button, Space, Flex, Typography, Segmented, Descriptions,
-  Table, Empty, Dropdown, Card, Tooltip, Result
+  Table, Empty, Dropdown, Tooltip, Result, Form, Select, Modal,
 } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
 import { useInvalidate } from '@refinedev/core';
-import { Page , TableSkeleton } from '@/components';
-import PageLoader from '@/components/page-loader';
+import { Page, TableSkeleton } from '@/components';
 import type { Dataset, DatasetItem } from '@/types';
-import { apiFetch, apiFetchSilent } from '../../lib/api-client';
+import { apiFetch, apiFetchSilent , getToken } from '@/lib/api-client';
 
 import { EXPORT_FORMATS } from './constants';
 
@@ -27,7 +26,7 @@ const PAGE_SIZE = 20;
 
 function renderCellValue(v: unknown) {
   if (v === null || v === undefined)
-    return <Text type="secondary" className="text-subtle">—</Text>;
+    return <Text type="secondary">—</Text>;
   const str = typeof v === 'object' ? JSON.stringify(v) : String(v);
   return <Tooltip title={str}><span>{str.slice(0, 150)}</span></Tooltip>;
 }
@@ -66,12 +65,13 @@ export default function DatasetDetailPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      apiFetch<Dataset>(`/api/datasets/${id}`),
-      apiFetch<{ items?: DatasetItem[]; total?: number }>(`/api/datasets/${id}/items?offset=0&limit=500`),
+      apiFetch<Dataset>(`/v2/datasets/${id}`),
+      apiFetch<{ items?: DatasetItem[]; total?: number }>(`/v2/datasets/${id}/items?offset=0&limit=500`),
     ]).then(([metaRes, itemsRes]) => {
       setMeta(metaRes);
-      setItems(itemsRes?.items || []);
-      setTotal(itemsRes?.total || 0);
+      // v2 items 端点为裸数组（官方协议）；兼容 { items, total } 包装
+      setItems(Array.isArray(itemsRes) ? itemsRes : (itemsRes?.items || []));
+      setTotal(Array.isArray(itemsRes) ? itemsRes.length : (itemsRes?.total || 0));
       setLoading(false);
     }).catch((e) => {
       setError(e.message || '网络请求失败，请稍后重试');
@@ -85,7 +85,7 @@ export default function DatasetDetailPage() {
   const [actorSchema, setActorSchema] = useState<Record<string, unknown> | undefined>(undefined);
   useEffect(() => {
     if (!meta?.actorId) return;
-    apiFetchSilent<{ datasetSchema?: Record<string, unknown> }>(`/api/actors/${meta.actorId}`)
+    apiFetchSilent<{ datasetSchema?: Record<string, unknown> }>(`/v2/acts/${meta.actorId}`)
       .then(j => {
         if (j?.datasetSchema) {
           setActorSchema(j.datasetSchema);
@@ -107,7 +107,11 @@ export default function DatasetDetailPage() {
   const allFields = useMemo(() => {
     if (items.length === 0) return [];
     const set = new Set<string>();
-    items.forEach(it => { if (it.data) Object.keys(it.data).forEach(k => set.add(k)); });
+    items.forEach(it => {
+      // v2 items 为裸对象（条目字段直接在顶层）；兼容旧 { data: 条目 } 嵌套
+      const obj = it.data && typeof it.data === 'object' && !Array.isArray(it.data) ? it.data : it;
+      Object.keys(obj || {}).forEach(k => set.add(k));
+    });
     return Array.from(set);
   }, [items]);
 
@@ -123,11 +127,8 @@ export default function DatasetDetailPage() {
     () => allFields.filter(f => !f.startsWith('#')),
     [allFields],
   );
+  /** 当前页数据（客户端分页） */
   const paged = useMemo(() => items.slice((page - 1) * pageSize, page * pageSize), [items, page, pageSize]);
-  const allData = useMemo(
-    () => items.map(item => ({ _key: item.id, ...item.data })),
-    [items],
-  );
 
   const [showHidden, setShowHidden] = useState(false);
   const visibleFields = view === 'all' ? (showHidden ? allFields : coreFields) : coreFields;
@@ -139,7 +140,7 @@ export default function DatasetDetailPage() {
       key: '_rowNum',
       width: 48,
       render: (_: unknown, __: unknown, idx: number) => (
-        <div>{(page - 1) * PAGE_SIZE + idx + 1}</div>
+        <div>{(page - 1) * pageSize + idx + 1}</div>
       ),
     },
     ...visibleFields.map(f => ({
@@ -147,7 +148,6 @@ export default function DatasetDetailPage() {
         <div>
           {fieldLabels[f] || f.split('.').pop() || f} <span className="text-xs text-muted">{f}</span>
         </div>
-
       ),
       dataIndex: f,
       key: f,
@@ -155,19 +155,14 @@ export default function DatasetDetailPage() {
       width: 250,
       render: (val: unknown) => renderCellValue(val),
     })),
-  ], [visibleFields, fieldLabels, page]);
-
-  const dataSource = useMemo(
-    () => allData,
-    [allData],
-  );
+  ], [visibleFields, fieldLabels, page, pageSize]);
 
   /* ---- 操作回调 ---- */
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   const handleExport = useCallback((fmt: string) => {
     if (!id) return;
-    window.open(`/api/datasets/${id}/export?format=${fmt}`, '_blank');
+    window.open(`/v2/datasets/${id}/items/download?format=${fmt}&token=${getToken()}`, '_blank');
   }, [id]);
 
   const handleDelete = useCallback(() => {
@@ -180,28 +175,38 @@ export default function DatasetDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/datasets/${id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
           message.success('已删除');
           invalidate({ resource: 'datasets', invalidates: ['list'] });
           navigate('/apify/storage');
         } catch { /* apiFetch 已提示错误 */ }
       },
     });
-  }, [id, message, modal, navigate]);
+  }, [id, message, modal, navigate, invalidate]);
 
-  const handleClean = useCallback(async () => {
+  /* ---- 清理数据集（Modal 表单） ---- */
+  const [cleanOpen, setCleanOpen] = useState(false);
+  const [cleanForm] = Form.useForm();
+  const [cleaning, setCleaning] = useState(false);
+
+  const handleCleanConfirm = useCallback(async () => {
     if (!id) return;
-    const fields = prompt('输入要保留的字段名（逗号分隔）:', visibleFields.join(','));
-    if (!fields) return;
     try {
-      const j = await apiFetch<{ cleaned?: number }>(`/api/datasets/${id}`, {
+      const values = await cleanForm.validateFields();
+      setCleaning(true);
+      const j = await apiFetch<{ cleaned?: number }>(`/v2/datasets/${id}`, {
         method: 'POST',
-        body: JSON.stringify({ action: 'clean', fields: fields.split(',').map(f => f.trim()) }),
+        body: JSON.stringify({ action: 'clean', fields: values.fields as string[] }),
       });
-      message.success(`已清理 ${j?.cleaned} 条`);
-      window.location.reload();
-    } catch { /* apiFetch 已提示错误 */ }
-  }, [id, visibleFields, message]);
+      message.success(`已清理 ${j?.cleaned ?? 0} 条记录`);
+      setCleanOpen(false);
+      cleanForm.resetFields();
+      loadData();
+      invalidate({ resource: 'datasets', invalidates: ['list'] });
+    } catch { /* 表单校验失败或 apiFetch 已提示错误 */ } finally {
+      setCleaning(false);
+    }
+  }, [id, message, cleanForm, loadData, invalidate]);
 
   /* ---- Dropdown 菜单配置 ---- */
   const actionMenuItems: MenuProps['items'] = useMemo(() => [
@@ -210,10 +215,10 @@ export default function DatasetDetailPage() {
     { key: 'jsonl', label: '导出 JSONL', onClick: () => handleExport('jsonl') },
     { key: 'xlsx', label: '导出 XLSX', onClick: () => handleExport('xlsx') },
     { type: 'divider' },
-    { key: 'clean', label: '清理数据集', onClick: () => handleClean() },
+    { key: 'clean', label: '清理数据集', onClick: () => setCleanOpen(true) },
     { type: 'divider' },
     { key: 'delete', label: '删除', danger: true, onClick: () => handleDelete() },
-  ], [handleExport, handleClean, handleDelete]);
+  ], [handleExport, handleDelete]);
 
   const exportMenuItems: MenuProps['items'] = useMemo(() =>
     EXPORT_FORMATS.map(f => ({
@@ -224,10 +229,16 @@ export default function DatasetDetailPage() {
     [handleExport]);
 
   /* ---- 加载态 / 错误态 / 空态 ---- */
-  if (loading) return <TableSkeleton />;
+  if (loading) {
+    return (
+      <Page title={id || '数据集'} backTo="/apify/storage">
+        <TableSkeleton rows={6} />
+      </Page>
+    );
+  }
   if (error) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '40px 48px' } }}>
+      <div className="p-12">
         <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Result
           status="error"
@@ -235,15 +246,15 @@ export default function DatasetDetailPage() {
           subTitle={error}
           extra={<Button type="primary" onClick={loadData}>重试</Button>}
         />
-      </Card>
+      </div>
     );
   }
   if (!meta && items.length === 0) {
     return (
-      <Card variant="borderless" styles={{ body: { padding: '40px 48px' } }}>
+      <div className="p-12">
         <Button icon={<LeftOutlined />} onClick={() => navigate('/apify/storage')} className="mb-6" />
         <Empty description="数据集不存在或已被删除" />
-      </Card>
+      </div>
     );
   }
 
@@ -252,18 +263,18 @@ export default function DatasetDetailPage() {
      ================================================================ */
   return (
     <Page
-      title={meta?.name || '未命名'}
+      title={meta?.name || id || '未命名'}
       backTo="/apify/storage"
       actions={(
         <Space>
           <Dropdown menu={{ items: actionMenuItems }} trigger={['click']}>
             <Button>操作 <DownOutlined /></Button>
           </Dropdown>
-          <Button onClick={() => window.open(`${origin}/api/datasets/${id}`, '_blank')}>
+          <Button onClick={() => window.open(`${origin}/v2/datasets/${id}`, '_blank')}>
             API
           </Button>
           <Button onClick={() => {
-            navigator.clipboard?.writeText(`${origin}/api/datasets/${id}/items`);
+            navigator.clipboard?.writeText(`${origin}/v2/datasets/${id}/items`);
             message.success('分享链接已复制');
           }}>
             分享
@@ -276,7 +287,7 @@ export default function DatasetDetailPage() {
     >
       {/* ===== Subtitle ===== */}
       <Space>
-        <Typography.Link href={`/api/datasets/${id}`} target="_blank">#{id}</Typography.Link>
+        <Typography.Link href={`/v2/datasets/${id}`} target="_blank" className="font-mono">#{id}</Typography.Link>
         <Text type="secondary">
           所有者 <Text strong className="text-body">{meta?.username || '当前用户'}</Text>
         </Text>
@@ -291,25 +302,22 @@ export default function DatasetDetailPage() {
           size="small"
           column={3}
           bordered
-          labelStyle={{ color: '#919191', fontWeight: 500, width: 120 }}
+          labelStyle={{ color: 'var(--color-muted)', fontWeight: 500, width: 120 }}
           className="mb-8"
         >
           <Descriptions.Item label="条目数">{(total || 0).toLocaleString()}</Descriptions.Item>
           <Descriptions.Item label="字段">{allFields.length}</Descriptions.Item>
-          <Descriptions.Item label="大小">{fmtBytes((meta as any)?.stats?.storageBytes || 0)}</Descriptions.Item>
+          <Descriptions.Item label="大小">{fmtBytes(meta?.stats?.storageBytes || 0)}</Descriptions.Item>
           <Descriptions.Item label="创建时间">{meta?.createdAt ? dayjs(meta.createdAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
-          <Descriptions.Item label="修改时间">{meta?.updatedAt ? dayjs(meta.updatedAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
+          <Descriptions.Item label="修改时间">{meta?.modifiedAt ? dayjs(meta.modifiedAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
           <Descriptions.Item label="数据集 ID">
             <Typography.Text code>{id}</Typography.Text>
           </Descriptions.Item>
         </Descriptions>
       )}
 
-
-
-      {/* ===== 顶栏：预览链接 + 表格/JSON 切换 ===== */}
+      {/* ===== 顶栏：概览/全部字段 + 表格/JSON 切换 ===== */}
       <Flex align="center" className="mb-5">
-
         <Segmented
           value={view}
           onChange={(v) => setView(v as 'overview' | 'all')}
@@ -319,10 +327,9 @@ export default function DatasetDetailPage() {
           ]}
         />
         <div className="flex-auto"></div>
-        <Button type="link" href={`/api/datasets/${id}/export?format=html`} target="_blank">
+        <Button type="link" href={`/v2/datasets/${id}/items/download?format=html&token=${getToken()}`} target="_blank">
           在新标签页中预览
         </Button>
-
         <Segmented
           value={format}
           onChange={(v) => setFormat(v as 'table' | 'json')}
@@ -346,19 +353,19 @@ export default function DatasetDetailPage() {
 
       {/* ===== 内容区 ===== */}
       {format === 'json' ? (
-        <Card size="small" styles={{ body: { background: '#fafafa' } }}>
-          <pre className="m-0 overflow-auto">
-            {JSON.stringify(paged.map(it => it.data), null, 2)}
+        <div className="max-h-[70vh] overflow-auto rounded-card border border-line bg-bg-muted">
+          <pre className="m-0 p-4 font-mono text-sm leading-6">
+            {JSON.stringify(paged.map(it => (it.data && typeof it.data === 'object' && !Array.isArray(it.data) ? it.data : it)), null, 2)}
           </pre>
-        </Card>
+        </div>
       ) : paged.length === 0 ? (
         <Empty description="暂无数据" />
       ) : (
         <Table
           columns={columns}
-          dataSource={dataSource}
+          dataSource={paged}
           scroll={{ x: 'max-content' }}
-          rowKey="_key"
+          rowKey={(record: DatasetItem) => record.id}
           pagination={{
             current: page,
             pageSize,
@@ -366,6 +373,7 @@ export default function DatasetDetailPage() {
             showQuickJumper: true,
             showSizeChanger: true,
             pageSizeOptions: [10, 20, 50, 100],
+            showTotal: (t) => `共 ${t} 条`,
             onChange: (p, ps) => {
               setPage(p);
               if (ps !== pageSize) setPageSize(ps);
@@ -374,8 +382,24 @@ export default function DatasetDetailPage() {
           size="small"
         />
       )}
+
+      {/* ===== 清理数据集弹窗 ===== */}
+      <Modal title="清理数据集" open={cleanOpen} onOk={handleCleanConfirm} confirmLoading={cleaning}
+        onCancel={() => { setCleanOpen(false); cleanForm.resetFields(); }}
+        okText="清理" cancelText="取消"
+      >
+        <Text type="secondary">仅保留所选字段，其余字段将从每条记录中移除。此操作不可撤销。</Text>
+        <Form form={cleanForm} layout="vertical" className="mt-4">
+          <Form.Item name="fields" label="保留字段" rules={[{ required: true, message: '请选择至少一个字段' }]}>
+            <Select
+              mode="multiple"
+              placeholder="选择要保留的字段"
+              options={visibleFields.map(f => ({ value: f, label: f }))}
+              maxTagCount="responsive"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Page>
   );
 }
-
-// ── Styled components ──

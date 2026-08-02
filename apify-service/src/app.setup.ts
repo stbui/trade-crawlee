@@ -3,7 +3,7 @@
  *
  * 集中管理 CORS、管道、拦截器、过滤器等全局设置。
  */
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe, RequestMethod } from '@nestjs/common';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import cookieParser from 'cookie-parser';
@@ -11,11 +11,13 @@ import { json, urlencoded } from 'express';
 
 /** 配置全局中间件、管道、拦截器、过滤器 */
 export function setupApp(app: INestApplication): void {
-  // 全局路由前缀
-  app.setGlobalPrefix('api');
+  // 全局路由前缀：/api/* 业务路由保留；/v2/* 为 Apify 官方 API 兼容层，不走前缀
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'v2/(.*)', method: RequestMethod.ALL }],
+  });
 
   // JSON body parser（限制 5MB，Actor 批量入库大负载需要）
-  app.use(json({ limit: '5mb' }));
+  app.use(json({ limit: '5mb', strict: false }));
   app.use(urlencoded({ extended: true, limit: '5mb' }));
 
   // 全局参数校验（自动验证 DTO）

@@ -8,7 +8,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
-  getStatusConf, StrokeIcon, ICONS, Page, CardSection, StatusChip, CardGridSkeleton,
+  getStatusConf, StrokeIcon, ICONS, Page, CardSection, StatusChip, CardGridSkeleton, EmptyState,
 } from '@/components';
 import { cn } from '@/components/lib/cn';
 import { TABLE_TH, TABLE_TD, TABLE_TD_MUTED, LINK_PRIMARY, CARD_PADDED } from '@/components/lib/styles';
@@ -63,7 +63,13 @@ export default function DashboardPage() {
     <Page
       title="仪表盘"
       actions={(
-        <Button size="middle" iconPlacement="end" icon={<StrokeIcon d={ICONS.chevronDown} />}>
+        <Button
+          type="primary"
+          size="middle"
+          iconPlacement="end"
+          icon={<StrokeIcon d={ICONS.chevronDown} />}
+          // TODO: 接入创建流程（当前无 onClick handler）
+        >
           创建
         </Button>
       )}
@@ -73,7 +79,7 @@ export default function DashboardPage() {
           <CardSection title="最近查看">
             <div className="px-6 py-5">
               {recentViewed.length === 0 ? (
-                <div className="p-8 text-center text-sm text-muted">暂无最近活动</div>
+                <EmptyState className="py-8">暂无最近活动</EmptyState>
               ) : recentViewed.map((r, i) => (
                 <a key={i} href="#" onClick={e => { e.preventDefault(); navigate(r.h); }} className="flex cursor-pointer items-center justify-between border-b border-line py-4 text-body! no-underline! hover:text-primary! last:border-b-0">
                   <div className="flex min-w-0 flex-1 items-center">
@@ -118,7 +124,7 @@ export default function DashboardPage() {
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
             {suggestedActors.length === 0 ? (
-              <div className="p-8 text-sm text-muted">暂无执行器</div>
+              <EmptyState className="py-8">暂无执行器</EmptyState>
             ) : suggestedActors.map(a => (
               <a
                 key={a.id}
@@ -130,7 +136,7 @@ export default function DashboardPage() {
                   {a.icon ? (
                     <img src={a.icon} alt={a.name} className="size-10 shrink-0 rounded-lg bg-chip" />
                   ) : (
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chip text-3xl text-muted">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chip text-lg text-muted">
                       {a.name?.charAt(0)}
                     </div>
                   )}
@@ -182,9 +188,9 @@ export default function DashboardPage() {
           </div>
           <div className="overflow-hidden rounded-lg border border-line bg-surface">
             {allRuns.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">暂无运行记录</div>
+              <EmptyState className="py-8">暂无运行记录</EmptyState>
             ) : (
-              <table className="w-full border-separate">
+              <table className="w-full border-separate [&>tbody>tr]:transition-colors [&>tbody>tr:hover>td]:bg-hover">
                 <thead>
                   <tr>
                     <th className={TABLE_TH}>状态</th>

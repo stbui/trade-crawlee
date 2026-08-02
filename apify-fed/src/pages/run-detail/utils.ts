@@ -51,7 +51,11 @@ export function fmtBytes(n: number): string {
 export function calcCoverage(items: DatasetItem[], field: string): number {
   if (items.length === 0) return 0;
   const count = items.filter(it => {
-    const v = (it.data as Record<string, unknown>)[field];
+    // v2 items 为裸对象（字段在顶层）；兼容旧 { data: 条目 } 嵌套
+    const obj = it.data && typeof it.data === 'object' && !Array.isArray(it.data)
+      ? (it.data as Record<string, unknown>)
+      : (it as unknown as Record<string, unknown>);
+    const v = obj[field];
     return v !== undefined && v !== null && v !== '';
   }).length;
   return Math.round((count / items.length) * 100);

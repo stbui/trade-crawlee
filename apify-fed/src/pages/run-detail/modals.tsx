@@ -1,3 +1,4 @@
+import { getToken } from '../../lib/api-client';
 'use client';
 
 import { Modal, Checkbox, Input, Select, Button, Tabs as AntTabs, Typography, Flex, Alert, App } from 'antd';
@@ -25,11 +26,12 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
   // 拉取一份数据用于预选字段
   useEffect(() => {
     if (!datasetId) return;
-    fetch(`/api/datasets/${datasetId}/items?offset=0&limit=1`)
+    fetch(`/v2/datasets/${datasetId}/items?offset=0&limit=1`)
       .then(r => r.json())
       .then(j => {
-        if (j.error_code === 0 && j.data?.items?.[0]) {
-          const ks = Object.keys(j.data.items[0].data || {});
+        const first = Array.isArray(j) ? j[0] : undefined;
+        if (first) {
+          const ks = Object.keys(first || {});
           setPreviewFields(ks);
           setFields(ks); // 默认全选
         }
@@ -47,12 +49,12 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
     } else {
       params.set('limit', '10000');
     }
-    return `/api/datasets/${datasetId}/export?${params.toString()}`;
+    return `/v2/datasets/${datasetId}/items/download?${params.toString()}&token=${getToken()}`;
   }, [datasetId, format, scope, limit, fields, previewFields.length]);
 
   return (
     <Modal
-      title="Export dataset"
+      title="导出数据集"
       open
       onCancel={onClose}
       width={680}
@@ -120,15 +122,16 @@ interface ApiModalProps {
 }
 
 export function ApiModalContent({ run, onClose }: ApiModalProps) {
+  const { message } = App.useApp();
   const [token, setToken] = useState<string>('');
   const [tabKey, setTabKey] = useState('curl');
 
   // 拉取 API token
   useEffect(() => {
-    fetch('/api/tokens')
+    fetch('/v2/api-tokens')
       .then(r => r.json())
       .then(j => {
-        if (j.error_code === 0 && j.data?.items?.[0]) {
+        if (j && j.data !== undefined && j.data?.items?.[0]) {
           setToken(j.data.items[0].token || 'YOUR_API_TOKEN');
         } else {
           setToken('YOUR_API_TOKEN');
@@ -181,15 +184,12 @@ for item in dataset_items:
 
   const copyText = (txt: string) => {
     navigator.clipboard?.writeText(txt);
-    // 静态组件中无 message，使用全局事件
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('apify-copy', { detail: '已复制' }));
-    }
+    message.success('已复制');
   };
 
   return (
     <Modal
-      title="API access"
+      title="API 访问"
       open
       onCancel={onClose}
       width={760}
@@ -205,8 +205,8 @@ for item in dataset_items:
           { key: 'js', label: 'JavaScript' },
           { key: 'python', label: 'Python' },
         ]} />
-        <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-code-bg px-6 py-5 font-mono text-sm leading-relaxed text-code-text">
-          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-1 text-code-text hover:bg-white/20">Copy</button>
+        <pre className="relative m-0 mb-5 max-h-[40vh] overflow-x-auto overflow-y-auto rounded-md bg-code-bg px-6 py-5 font-mono text-sm leading-6 text-code-text">
+          <button onClick={() => copyText(samples[tabKey])} className="absolute right-2 top-2 cursor-pointer rounded-sm border border-white/20 bg-white/10 px-2 py-1 text-code-text hover:bg-white/20">复制</button>
           <code>{samples[tabKey]}</code>
         </pre>
       </div>
@@ -238,7 +238,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
     }
     setSaving(true);
     try {
-      const r = await fetch('/api/webhooks', {
+      const r = await fetch('/v2/webhooks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -251,7 +251,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
         }),
       });
       const j = await r.json();
-      if (j.error_code === 0) {
+      if (j && j.data !== undefined) {
         message.success('Webhook 已保存');
         setSavedId(j.data?.id);
       } else {
@@ -266,18 +266,18 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
 
   return (
     <Modal
-      title="Add webhook integration"
+      title="添加 Webhook 集成"
       open
       onCancel={onClose}
       width={640}
       footer={
         savedId ? (
-          <Button type="primary" onClick={onClose}>Done</Button>
+          <Button type="primary" onClick={onClose}>完成</Button>
         ) : (
           <Flex justify="flex-end" gap={8}>
             <Button onClick={onClose}>取消</Button>
             <Button type="primary" onClick={save} loading={saving}>
-              {saving ? 'Saving...' : 'Save webhook'}
+              {saving ? '保存中…' : '保存 Webhook'}
             </Button>
           </Flex>
         )

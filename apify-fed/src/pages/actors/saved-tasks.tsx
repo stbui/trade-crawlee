@@ -181,7 +181,7 @@ export default function ActorSavedTasksPage() {
   return (
     <ContentContainer>
       <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h2 className="m-0 text-3xl font-semibold text-body">已保存的任务</h2>
+        <h2 className="m-0 text-2xl font-semibold text-body">已保存的任务</h2>
         <Input
           placeholder="搜索任务名称..."
           prefix={<SearchOutlined />}

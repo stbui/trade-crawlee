@@ -4,9 +4,9 @@
  * Settings 设置页 — antd 重构
  *
  * 数据来源:
- * - 账户: GET /api/auth/me + PUT /api/auth/me
- * - 安全: GET /api/tokens + POST/DELETE
- * - 通知: GET/PUT /api/notification-preferences
+ * - 账户: GET /v2/users/me + PUT /v2/users/me
+ * - 安全: GET /v2/api-tokens + POST/DELETE
+ * - 通知: GET/PUT /v2/notification-preferences
  */
 
 import {
@@ -14,14 +14,15 @@ import {
   PlusOutlined, CopyOutlined, DeleteOutlined, KeyOutlined, SettingOutlined,
 } from '@ant-design/icons';
 import { useList, useCustom, useCustomMutation } from '@refinedev/core';
-import { FORM_MAX_W, PAGE_LOADING } from '@/components/lib/styles';
+import { FORM_MAX_W } from '@/components/lib/styles';
+import { cn } from '@/components/lib/cn';
 import {
   App, Button, Input, Switch, Tabs, Card, Typography, Space, Tag, Form, Spin, Empty, Modal, Flex, Row, Col,
 } from 'antd';
 import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { Page } from '@/components';
+import { DetailSkeleton, Page } from '@/components';
 import { apiFetch } from '../../lib/api-client';
 
 
@@ -31,9 +32,9 @@ const { Text, Title, Paragraph } = Typography;
 
 function AccountTab() {
   const { message } = App.useApp();
-  const { query: pq } = useCustom({ url: 'auth/me', method: 'get' });
+  const { query: pq } = useCustom({ url: 'users/me', method: 'get' });
   const { mutateAsync: updateProfile } = useCustomMutation();
-  const profile = (pq?.data?.data ?? {}) as any;
+  const profile = (pq?.data ?? {}) as any;
   const loading = pq?.isLoading ?? false;
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
@@ -42,7 +43,7 @@ function AccountTab() {
     try {
       const values = await form.validateFields();
       setSaving(true);
-      await updateProfile({ url: '/auth/me', method: 'put', values });
+      await updateProfile({ url: '/users/me', method: 'put', values });
       message.success('已保存');
     } catch (err: any) {
       if (err?.message) message.error(err.message);
@@ -51,11 +52,11 @@ function AccountTab() {
     }
   };
 
-  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
+  if (loading) return <DetailSkeleton />;
 
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">账户设置</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">账户设置</Title>
       <Card size="small" className="mb-4">
         <Form
           form={form}
@@ -81,7 +82,7 @@ function AccountTab() {
         </Form>
       </Card>
 
-      <Title level={5} className="font-semibold">危险操作</Title>
+      <Title level={5} className="font-semibold text-lg leading-7 text-body">危险操作</Title>
       <Card size="small">
         <Flex justify="space-between" align="center">
           <div>
@@ -120,7 +121,7 @@ function SecurityTab() {
     if (!newTokenName.trim()) { message.warning('请输入令牌名称'); return; }
     setCreating(true);
     try {
-      const j = await apiFetch<{ token?: string }>('/api/tokens', {
+      const j = await apiFetch<{ token?: string }>('/v2/api-tokens', {
         method: 'POST',
         body: JSON.stringify({ name: newTokenName.trim() }),
       });
@@ -141,7 +142,7 @@ function SecurityTab() {
       okText: '删除', okType: 'danger',
       onOk: async () => {
         try {
-          await apiFetch(`/api/tokens/${id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/api-tokens/${id}`, { method: 'DELETE' });
           message.success('已删除'); refreshTokens();
         } catch { /* apiFetch 已提示错误 */ }
       },
@@ -155,9 +156,9 @@ function SecurityTab() {
 
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">安全</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">安全</Title>
       <Card size="small" className="mb-4">
-        <Flex justify="space-between" align="center" className="py-2 border-b border-chip">
+        <Flex justify="space-between" align="center" className="py-2 border-b border-line">
           <div>
             <Text strong>双因素认证 (2FA)</Text>
             <br /><Text type="secondary" className="text-xs">使用 Authenticator App 增强安全</Text>
@@ -173,7 +174,7 @@ function SecurityTab() {
         </Flex>
       </Card>
 
-      <Title level={5} className="font-semibold">API 令牌</Title>
+      <Title level={5} className="font-semibold text-lg leading-7 text-body">API 令牌</Title>
       <Card size="small">
         <div className="mb-4">
           <Text type="secondary" className="text-xs block mb-1">新建 Token</Text>
@@ -195,7 +196,7 @@ function SecurityTab() {
                 <div className="flex-1">
                   <Text strong className="text-sm">{t.name || 'Default Token'}</Text>
                   <br />
-                  <Tag color="green" className="text-[10px]">启用</Tag>
+                  <Tag color="green" className="text-xs">启用</Tag>
                   <Text type="secondary" className="text-xs ml-2">ID: {t.id}</Text>
                 </div>
                 <div className="max-w-[200px] overflow-hidden whitespace-nowrap rounded-md bg-chip px-2 py-1 font-mono text-xs text-ellipsis">
@@ -240,7 +241,7 @@ function SecurityTab() {
 function IntegrationsTab() {
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">已连接集成</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">已连接集成</Title>
       <Card size="small">
         <Empty description="暂无集成配置" />
       </Card>
@@ -251,11 +252,11 @@ function IntegrationsTab() {
 // ─── 组织 Tab ───
 
 function OrganizationsTab() {
-  const { query: pq } = useCustom({ url: 'auth/me', method: 'get' });
-  const profile = (pq?.data?.data ?? {}) as any;
+  const { query: pq } = useCustom({ url: 'users/me', method: 'get' });
+  const profile = (pq?.data ?? {}) as any;
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">组织</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">组织</Title>
       <Card size="small" className="mb-4">
         <Flex justify="space-between" align="center">
           <div>
@@ -280,7 +281,7 @@ function NotificationsTab() {
   const { message } = App.useApp();
   const { query: nq } = useCustom({ url: 'notification-preferences', method: 'get' });
   const { mutateAsync: updateNotifPrefs } = useCustomMutation();
-  const prefs = (nq?.data?.data ?? {}) as any;
+  const prefs = (nq?.data ?? {}) as any;
   const loading = nq?.isLoading ?? false;
 
   const NOTIF_ITEMS = [
@@ -300,18 +301,18 @@ function NotificationsTab() {
     }
   };
 
-  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
+  if (loading) return <DetailSkeleton />;
 
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">通知偏好</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">通知偏好</Title>
       <Card size="small">
         {NOTIF_ITEMS.map((item, i, arr) => (
           <Flex
             key={item.key}
             justify="space-between"
             align="center"
-            style={{ padding: '12px 0', borderBottom: i < arr.length - 1 ? '1px solid #f0f0f0' : 'none' }}
+            className={cn('py-3', i < arr.length - 1 && 'border-b border-line')}
           >
             <div>
               <Text strong>{item.label}</Text>
@@ -334,7 +335,7 @@ function ReferralsTab() {
   const { message } = App.useApp();
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">推荐计划</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">推荐计划</Title>
       <Card size="small">
         <Empty description="自托管版暂不支持推荐计划" />
       </Card>
@@ -371,11 +372,11 @@ function SystemTab() {
     form.setFieldsValue({ workspaceDir: '', sdkPath: '' });
   };
 
-  if (loading) return <div className={PAGE_LOADING}><Spin /></div>;
+  if (loading) return <DetailSkeleton />;
 
   return (
     <div className={FORM_MAX_W}>
-      <Title level={5} className="font-semibold mt-6">Actor 工作区</Title>
+      <Title level={5} className="font-semibold mt-6 text-lg leading-7 text-body">Actor 工作区</Title>
       <Card size="small" className="mb-4">
         <Paragraph type="secondary" className="text-sm mb-4">
           配置 Actor 源码文件系统的存储路径。留空则使用环境变量或默认路径。

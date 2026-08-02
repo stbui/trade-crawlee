@@ -355,6 +355,21 @@ export class RunService {
     return this.getRunById(id, userFilter);
   }
 
+  /** 更新运行状态消息（官方 PUT /v2/actor-runs/{runId}，Actor.setStatusMessage 调用） */
+  async updateStatusMessage(
+    runId: string,
+    statusMessage: string,
+    userFilter?: UserFilter,
+  ): Promise<RunResult | null> {
+    const drizzle = await this.db.getDb();
+    await drizzle
+      .update(apifyRunTable)
+      .set({ status_message: statusMessage, updated_at: now() })
+      .where(eq(apifyRunTable.id, runId))
+      .execute();
+    return this.getRunById(runId, userFilter);
+  }
+
   async deleteRun(id: string, userFilter?: UserFilter): Promise<boolean> {
     const drizzle = await this.db.getDb();
     if (userFilter) {
@@ -365,6 +380,7 @@ export class RunService {
     // 取该运行的存储关联（per-run 模型下这些存储只属于本次运行）
     const rows = await drizzle
       .select({
+        actorId: apifyRunTable.actor_id,
         datasetId: apifyRunTable.dataset_id,
         kvStoreId: apifyRunTable.kv_store_id,
         requestQueueId: apifyRunTable.request_queue_id,
@@ -444,6 +460,16 @@ export class RunService {
       .delete(apifyRunTable)
       .where(eq(apifyRunTable.id, id))
       .execute();
+
+    // 6. 同步回减 Actor 总运行数计数器（列表展示以实时聚合为准，此处保持计数器不漂移）
+    if (r?.actorId) {
+      await drizzle
+        .update(apifyActorTable)
+        .set({ total_runs: sql`MAX(0, total_runs - 1)`, updated_at: now() })
+        .where(eq(apifyActorTable.id, r.actorId))
+        .execute();
+    }
+
     return true;
   }
 
@@ -641,6 +667,25 @@ export class RunService {
       runId: id,
     });
 
+    // 3.1 官方 SDK 输入约定：把 input 写入默认 KV 的 INPUT key（Actor.getInput() 读取）
+    await drizzle
+      .insert(apifyKvStoreTable)
+      .values({
+        id: kvStoreId,
+        name: 'default',
+        actor_id: actorId,
+        key: 'INPUT',
+        value: JSON.stringify(input ?? {}),
+        content_type: 'application/json; charset=utf-8',
+        created_at: ts,
+        updated_at: ts,
+      })
+      .onConflictDoUpdate({
+        target: [apifyKvStoreTable.id, apifyKvStoreTable.key],
+        set: { value: JSON.stringify(input ?? {}), updated_at: ts },
+      })
+      .execute();
+
     // 4. 创建运行记录
     await drizzle
       .insert(apifyRunTable)
@@ -758,7 +803,6 @@ export class RunService {
 
     // 确保工作区文件完整
     await this.workspaceService.ensureWorkspace(actor.id);
-    await this.workspaceService.syncSdk(actor.id);
     const mainJs = path.join(root, mainFile);
     if (!fs.existsSync(mainJs)) {
       await this.finishRun(runId, 'failed', '源码文件不存在', 0, datasetId);
@@ -773,19 +817,10 @@ export class RunService {
       // 忽略
     }
 
-    // 依赖分析并入 SDK 适配器源码（crawlee-adapter.mjs 动态 import('crawlee')）
+    // 依赖分析：基于 main.js 源码（官方 SDK 写法，import 裸依赖即可被检测）
     let dependencySource = mainJsContent;
-    try {
-      const adapterSource = await fs.promises.readFile(
-        path.join(root, 'sdk', 'crawlee-adapter.mjs'),
-        'utf-8',
-      );
-      dependencySource += '\n' + adapterSource;
-    } catch {
-      // 忽略
-    }
 
-    // 自动生成/合并 package.json（依赖检测并入 SDK 适配器源码，无变化不写）
+    // 自动生成/合并 package.json（无变化不写）
     const pkgPath = path.join(root, 'package.json');
     let existingPkgJson: string | null = null;
     if (fs.existsSync(pkgPath)) {
@@ -832,7 +867,7 @@ export class RunService {
       }
     }
 
-    // 生成 API Token — 短时效 JWT，供 Actor 调用宿主 REST API
+    // 生成 API Token — 短时效 JWT，供官方 apify SDK（apify-client）以 Bearer 头调用宿主 v2 API
     const JWT_SECRET = process.env.JWT_SECRET;
     const actorToken = JWT_SECRET
       ? jwt.sign(
@@ -851,17 +886,23 @@ export class RunService {
       .filter(Boolean)
       .join(',');
 
+    // 官方 apify SDK 环境变量契约（APIFY_IS_AT_HOME=1 平台模式直连宿主 /v2）
     const env: Record<string, string> = {
-      ACTOR_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
-      ACTOR_API_TOKEN: actorToken,
-      ACTOR_INPUT: JSON.stringify(input),
+      APIFY_IS_AT_HOME: '1',
+      APIFY_TOKEN: actorToken,
+      APIFY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
+      APIFY_API_PUBLIC_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       ACTOR_RUN_ID: runId,
-      ACTOR_DATASET_ID: datasetId,
-      ACTOR_DEFAULT_KV_STORE_ID: kvStoreId || '',
-      // Crawlee 平台标准环境变量名（crawlee Configuration 读取默认存储 id 用）
+      ACTOR_ID: actor.id,
+      // SDK resolveStoreId 依赖此变量决定 actor 级持久 store（kv_actor_<id>），跨运行保持 state
+      ACTOR_ACTOR_ID: actor.id,
+      // 默认存储 id 必须注入实际 per-run id（官方默认值是 'default'）
+      ACTOR_DEFAULT_DATASET_ID: datasetId,
       ACTOR_DEFAULT_KEY_VALUE_STORE_ID: kvStoreId || '',
       ACTOR_DEFAULT_REQUEST_QUEUE_ID: requestQueueId || '',
       ACTOR_PROXY_URLS: proxyUrls,
+      APIFY_PROXY_URLS: proxyUrls,
+      APIFY_LOG_LEVEL: 'DEBUG',
       PATH: process.env.PATH || '',
       HOME: process.env.HOME || '',
       USER: process.env.USER || '',
@@ -928,36 +969,53 @@ export class RunService {
       );
     }, timeoutMs);
 
+    // 日志解析：官方 @apify/log 输出格式 `\x1b[32m INFO\x1b[39m \x1b[33mActor\x1b[39m: message`，
+    // 剥离 ANSI 颜色码后识别 LEVEL；裸行（堆栈续行等）沿用上一行级别
+    let lastLevel = 'info';
+    const parseLogLine = (line: string, fallbackLevel: string) => {
+      // 剥离 ANSI escape codes
+      const plain = line.replace(/\x1b\[[0-9;]*m/g, '');
+      const trimmed = plain.trim();
+      if (!trimmed) return null;
+
+      // 官方格式：`<LEVEL> <prefix>: <message>` 或 `<LEVEL>  <message>`（无 prefix）
+      const levelMatch = trimmed.match(/^(OFF|ERROR|WARN|WARNING|INFO|DEBUG|PERF|SFAIL|SOFT_FAIL|EXCEPTION)\s+(.*)$/);
+      if (levelMatch) {
+        const rawLevel = levelMatch[1].toUpperCase();
+        const level =
+          rawLevel === 'ERROR' || rawLevel === 'EXCEPTION'
+            ? 'error'
+            : rawLevel === 'WARN' || rawLevel === 'WARNING' || rawLevel === 'SFAIL' || rawLevel === 'SOFT_FAIL'
+              ? 'warn'
+              : rawLevel === 'DEBUG' || rawLevel === 'PERF'
+                ? 'debug'
+                : 'info';
+        lastLevel = level;
+        // 去掉 `<prefix>:` 前缀（冒号后保留 message）
+        const message = levelMatch[2].replace(/^[^:]+:\s*/, '');
+        return { level, message: message || trimmed };
+      }
+
+      // 旧 `[warn]/[error]` 前缀（存量兜底）
+      const legacy = trimmed.match(/^\[(warn|error|debug|log)\]\s*(.*)$/);
+      if (legacy) {
+        const level = legacy[1] === 'log' ? 'info' : legacy[1];
+        lastLevel = level;
+        return { level, message: legacy[2] };
+      }
+
+      // 裸行：沿用上一行级别（fallback 用于首行/无上下文）
+      return { level: lastLevel, message: trimmed };
+    };
+
     child.stdout?.on('data', (chunk: Buffer) => {
       stdoutBuffer += chunk.toString();
       const lines = stdoutBuffer.split('\n');
       stdoutBuffer = lines.pop() || '';
 
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-
-        // __DATA__ → 已迁移到 HTTP API（actor-kit.mjs 改用 POST /api/datasets/:id/items）
-        if (trimmed.startsWith('__DATA__')) {
-          continue;
-        }
-
-        // __ERROR__ → 致命错误
-        if (trimmed.startsWith('__ERROR__')) {
-          const errMsg = trimmed.slice(9);
-          this.appendRunLogInternal(runId, 'error', errMsg);
-          continue;
-        }
-
-        const level = trimmed.startsWith('[warn]')
-          ? 'warn'
-          : trimmed.startsWith('[error]')
-            ? 'error'
-            : trimmed.startsWith('[debug]')
-              ? 'debug'
-              : 'info';
-        const message = trimmed.replace(/^\[(log|warn|error|debug)\]\s*/, '');
-        this.appendRunLogInternal(runId, level, message);
+        const parsed = parseLogLine(line, 'info');
+        if (parsed) this.appendRunLogInternal(runId, parsed.level, parsed.message);
       }
     });
 
@@ -966,8 +1024,9 @@ export class RunService {
       const lines = stderrBuffer.split('\n');
       stderrBuffer = lines.pop() || '';
       for (const line of lines) {
-        const t = line.trim();
-        if (t) this.appendRunLogInternal(runId, 'error', t);
+        // @apify/log 的 ERROR 级走 console.error（stderr）；其余裸行按 error 记
+        const parsed = parseLogLine(line, 'error');
+        if (parsed) this.appendRunLogInternal(runId, parsed.level === 'info' ? 'error' : parsed.level, parsed.message);
       }
     });
 
@@ -1029,11 +1088,12 @@ export class RunService {
     const drizzle = await this.db.getDb();
     const ts = now();
 
-    // 先查 run 行（actor_id / dataset_id / status），再做更新——保证更新失败也不影响 actor 状态回写
+    // 先查 run 行（actor_id / dataset_id / status / kv_store_id），再做更新——保证更新失败也不影响 actor 状态回写
     const runRows = await drizzle
       .select({
         actorId: apifyRunTable.actor_id,
         datasetId: apifyRunTable.dataset_id,
+        kvStoreId: apifyRunTable.kv_store_id,
         status: apifyRunTable.status,
       })
       .from(apifyRunTable)
@@ -1041,6 +1101,18 @@ export class RunService {
       .limit(1)
       .execute();
     const runRow = runRows[0];
+
+    // 官方 SDK 输出约定：从默认 KV 的 OUTPUT key 读取 actor 输出，回填 run.output
+    let outputValue: unknown = null;
+    if (runRow?.kvStoreId) {
+      const outputRows = await drizzle
+        .select({ value: apifyKvStoreTable.value })
+        .from(apifyKvStoreTable)
+        .where(and(eq(apifyKvStoreTable.id, runRow.kvStoreId), eq(apifyKvStoreTable.key, 'OUTPUT')))
+        .limit(1)
+        .execute();
+      if (outputRows[0]?.value) outputValue = safeJson(outputRows[0].value, outputRows[0].value);
+    }
 
     // aborted 优先：用户已中止的运行不允许被晚到的退出回调覆盖为 succeeded/failed/timeout。
     // abortRun/stopActor 先落库 'aborted'，这里发现后只补统计字段，状态保持 aborted。
@@ -1075,6 +1147,7 @@ export class RunService {
     }
     if (calibrated !== undefined) updateData.items_count = calibrated;
     if (datasetId) updateData.dataset_id = datasetId;
+    if (outputValue !== null) updateData.output = JSON.stringify(outputValue);
     await drizzle
       .update(apifyRunTable)
       .set(updateData)
@@ -1157,7 +1230,6 @@ export class RunService {
     const fs = await import('fs');
     const root = await this.workspaceService.getWorkspacePath(actor.id);
     await this.workspaceService.ensureWorkspace(actor.id);
-    await this.workspaceService.syncSdk(actor.id);
 
     const mainJs = this.buildCrawleeMainJs(actor.httpTemplate || {}, input);
     await fs.promises.writeFile(path.join(root, 'src', 'crawlee-main.js'), mainJs, 'utf-8');
@@ -1199,13 +1271,15 @@ export class RunService {
     return `/**
  * 由系统生成的 Crawlee 配置驱动脚本（sourceType=crawlee）
  * 配置来源: httpTemplate，修改请在 Actor 配置中操作
+ * 基于官方 apify SDK（Actor.main）运行
  */
-import { ActorKit } from '../sdk/actor-kit.mjs';
-import { setupCrawlee } from '../sdk/crawlee-adapter.mjs';
+import { Actor, Dataset, log } from 'apify';
+import { CheerioCrawler, ProxyConfiguration } from 'crawlee';
 
-const { CheerioCrawler, RequestQueue, Dataset, ProxyConfiguration, log, proxyUrls } = await setupCrawlee();
+await Actor.init();
 
 const CONFIG = ${JSON.stringify(config, null, 2)};
+const proxyUrls = (process.env.ACTOR_PROXY_URLS || '').split(',').filter(Boolean);
 
 /** 简易 JSONPath 取值（http 模式用） */
 function resolveJsonPath(obj, path) {
@@ -1238,8 +1312,8 @@ function castField(v, f) {
   return String(v);
 }
 
-await ActorKit.main(async () => {
-  const queue = await RequestQueue.open();
+await Actor.main(async () => {
+  const queue = await Actor.openRequestQueue();
   await queue.addRequests(CONFIG.startUrls.map((url) => ({ url })));
 
   const crawler = new CheerioCrawler({
@@ -1290,9 +1364,9 @@ await ActorKit.main(async () => {
   });
 
   await crawler.run();
-  const dataset = await Dataset.open();
+  const dataset = await Actor.openDataset();
   const info = await dataset.getInfo();
-  await ActorKit.exit({ items: info?.itemCount ?? 0 });
+  await Actor.setValue('OUTPUT', { items: info?.itemCount ?? 0 });
 });
 `;
   }

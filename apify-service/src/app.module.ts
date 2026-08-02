@@ -21,8 +21,9 @@ import { ScraperModule } from './scraper/scraper.module';
 import { AuthModule } from './auth/auth.module';
 import { SettingsModule } from './settings/settings.module';
 
-import { ApifyController } from './apify.controller';
-import { AppService } from './app.service';
+
+
+import { V2Module } from './v2/v2.module';
 
 @Module({
   imports: [
@@ -45,8 +46,9 @@ import { AppService } from './app.service';
     ScraperModule,
     AuthModule,
     SettingsModule,
+    V2Module,
   ],
-  controllers: [ApifyController],
-  providers: [AppService],
+  controllers: [],
+  providers: [],
 })
 export class AppModule {}

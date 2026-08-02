@@ -1,0 +1,35 @@
+{
+  "title": "采集配置",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "startPage": {
+      "title": "起始页码",
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "endPage": {
+      "title": "结束页码",
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "maxItems": {
+      "title": "最大采集数",
+      "type": "integer",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 500
+    },
+    "maxConcurrency": {
+      "title": "并发数",
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 20
+    }
+  }
+}

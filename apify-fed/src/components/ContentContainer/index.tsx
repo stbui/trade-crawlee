@@ -17,7 +17,7 @@ interface ContentContainerProps {
 
 export function ContentContainer({ children, className }: ContentContainerProps) {
   return (
-    <div className={cn('mx-auto w-full px-8 py-8', className)}>
+    <div className={cn('mx-auto w-full px-4 py-2', className)}>
       {children}
     </div>
   );

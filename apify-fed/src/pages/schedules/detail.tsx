@@ -141,7 +141,7 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
 
   return (
     <>
-      <Title level={5} className="mb-3">输入参数</Title>
+      <Title level={5} className="mb-3 text-lg leading-7 text-body">输入参数</Title>
       {allInputs.map((action, i) => (
         <Card key={i} size="small" className="mb-3" title={
           <Space>
@@ -149,7 +149,7 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
             <Text code>{action.actorId || action.actorTaskId}</Text>
           </Space>
         }>
-          <pre className="m-0 overflow-auto rounded-lg border border-line bg-bg-muted p-4 font-mono text-xs">
+          <pre className="m-0 overflow-auto rounded-lg border border-line bg-bg-muted p-4 font-mono text-sm leading-6">
             {JSON.stringify(action.input, null, 2)}
           </pre>
         </Card>
@@ -176,7 +176,7 @@ export default function ScheduleDetailPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    apiFetch<Schedule>(`/api/schedules/${scheduleId}`)
+    apiFetch<Schedule>(`/v2/schedules/${scheduleId}`)
       .then(s => {
         if (s) setSchedule(s);
         else setNotFound(true);
@@ -211,7 +211,7 @@ export default function ScheduleDetailPage() {
   const handleToggle = async (checked: boolean) => {
     if (!schedule) return;
     try {
-      await apiFetch(`/api/schedules/${schedule.id}`, {
+      await apiFetch(`/v2/schedules/${schedule.id}`, {
         method: 'PUT',
         body: JSON.stringify({ isEnabled: checked }),
       });
@@ -227,7 +227,7 @@ export default function ScheduleDetailPage() {
     for (const action of schedule.actions) {
       if (action.type === 'RUN_ACTOR' && action.actorId) {
         try {
-          await apiFetch(`/api/actors/${action.actorId}/runs`, {
+          await apiFetch(`/v2/acts/${action.actorId}/runs`, {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
@@ -247,7 +247,7 @@ export default function ScheduleDetailPage() {
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/schedules/${schedule.id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/schedules/${schedule.id}`, { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/schedules');
         } catch { /* apiFetch 已提示错误 */ }
@@ -258,7 +258,7 @@ export default function ScheduleDetailPage() {
   const handleDuplicate = async () => {
     if (!schedule) return;
     try {
-      await apiFetch('/api/schedules', {
+      await apiFetch('/v2/schedules', {
         method: 'POST',
         body: JSON.stringify({
           name: `${schedule.name} (副本)`, description: schedule.description,
@@ -345,13 +345,13 @@ export default function ScheduleDetailPage() {
       )}
 
       {/* 概览卡片 */}
-      <Title level={5} className="mb-3">概览</Title>
+      <Title level={5} className="mb-3 text-lg leading-7 text-body">概览</Title>
       <Row gutter={[12, 12]} className="mb-6">
         <Col xs={12} sm={6}>
           <StatCard label="总运行数" value={stats.total} sub="历史运行次数" size="2xl" />
         </Col>
         <Col xs={12} sm={6}>
-          <StatCard label="成功率" value={`${stats.successRate}%`} sub={`${stats.succeeded} 成功 / ${stats.failed} 失败`} color="#22b455" size="2xl" />
+          <StatCard label="成功率" value={`${stats.successRate}%`} sub={`${stats.succeeded} 成功 / ${stats.failed} 失败`} color="var(--color-success)" size="2xl" />
         </Col>
         <Col xs={12} sm={6}>
           <StatCard label="平均耗时" value={`${stats.avgDur}s`} sub="平均执行时间" size="2xl" />
@@ -362,13 +362,13 @@ export default function ScheduleDetailPage() {
       </Row>
 
       {/* 执行动作列表 */}
-      <Title level={5} className="mb-3">执行动作</Title>
+      <Title level={5} className="mb-3 text-lg leading-7 text-body">执行动作</Title>
       <Card size="small" className="mb-6">
         <ActionDisplay actions={schedule.actions} />
       </Card>
 
       {/* 最近运行 */}
-      <Title level={5} className="mb-3">最近运行</Title>
+      <Title level={5} className="mb-3 text-lg leading-7 text-body">最近运行</Title>
       <Card size="small" className="mb-6">
         <RecentRunsTable runs={scheduleRuns} loading={runsLoading} onRowClick={(id) => navigate(`/apify/actors/runs/${id}`)} />
       </Card>

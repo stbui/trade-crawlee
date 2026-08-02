@@ -1,10 +1,8 @@
 /**
- * Refine Data Provider — 封装 /api/* 接口
+ * Refine Data Provider — 封装 Apify API v2 接口
  *
- * 将现有 REST 接口适配为 Refine DataProvider 接口。
- * 后端响应格式：{ error_code: 0, data: { items?: T[], total?: number } | T, msg?: string }
- *
- * deleteMany / updateMany：后端无批量端点，逐个请求 + 容错（单条失败不阻断其余）
+ * 后端响应格式：成功 { data: T }；分页 { data: { items?, total?, ... } }
+ * v2 无 by-ids/batch-delete 批量端点：getMany 逐个查询、deleteMany 逐个删除（容错）
  */
 
 import type {
@@ -35,29 +33,51 @@ import type {
 
 import { BASE, apiFetch } from '../lib/api-client';
 
-/** 将 Refine Pagination 转换为后端 page/pageSize */
-function toPageParams(pagination?: Pagination): { page: number; pageSize: number } | null {
+/** 将 Refine Pagination 转换为 v2 offset/limit */
+function toOffsetLimit(pagination?: Pagination): { offset: number; limit: number } | null {
   if (!pagination || pagination.mode === 'off') return null;
   const page = pagination.currentPage || 1;
   const pageSize = pagination.pageSize || 20;
-  return { page, pageSize };
+  return { offset: (page - 1) * pageSize, limit: pageSize };
+}
+
+/** 旧资源名 → Apify v2 资源路径映射（Refine resource 名与 v2 端点名不同） */
+function mapResource(resource: string): string {
+  const map: Record<string, string> = {
+    actors: 'acts',
+    runs: 'actor-runs',
+    tasks: 'actor-tasks',
+    'kv-stores': 'key-value-stores',
+    'request-queues': 'request-queues',
+    'notification-preferences': 'notification-preferences',
+    'settings/workspace': 'settings/workspace',
+    tokens: 'api-tokens',
+  };
+  // 嵌套资源：actors/{id}/runs → acts/{id}/runs
+  for (const [from, to] of Object.entries(map)) {
+    if (resource === from || resource.startsWith(`${from}/`)) {
+      return to + resource.slice(from.length);
+    }
+  }
+  return resource;
 }
 
 export const dataProvider: DataProvider = {
   getApiUrl: () => BASE,
 
-  /** 列表查询 GET /api/{resource} */
+  /** 列表查询 GET /v2/{resource}?offset&limit */
   async getList<TData extends BaseRecord = BaseRecord>(
     params: GetListParams,
   ): Promise<GetListResponse<TData>> {
     const { resource, pagination, filters } = params;
+    const mappedResource = mapResource(resource);
     const queryParams = new URLSearchParams();
 
-    // 分页参数
-    const page = toPageParams(pagination);
-    if (page) {
-      queryParams.set('page', String(page.page));
-      queryParams.set('pageSize', String(page.pageSize));
+    // 分页参数（v2 offset/limit）
+    const offsetLimit = toOffsetLimit(pagination);
+    if (offsetLimit) {
+      queryParams.set('offset', String(offsetLimit.offset));
+      queryParams.set('limit', String(offsetLimit.limit));
     }
 
     // 筛选参数
@@ -70,77 +90,90 @@ export const dataProvider: DataProvider = {
     }
 
     const qs = queryParams.toString();
-    const url = qs ? `${BASE}/${resource}?${qs}` : `${BASE}/${resource}`;
-    const data = await apiFetch<{ items?: TData[]; total?: number }>(url);
+    const url = qs ? `${BASE}/${mappedResource}?${qs}` : `${BASE}/${mappedResource}`;
+    const data = (await apiFetch<unknown>(url)) as any;
+
+    // v2 dataset items 返回裸数组；分页资源返回 { items, total }
+    const items: TData[] = Array.isArray(data) ? data : (data?.items ?? []);
+    const total = Array.isArray(data) ? data.length : (data?.total ?? 0);
 
     return {
-      data: data.items ?? ([] as TData[]),
-      total: data.total ?? 0,
+      data: items,
+      total,
     };
   },
 
-  /** 单条查询 GET /api/{resource}/{id} */
+  /** 单条查询 GET /v2/{resource}/{id} */
   async getOne<TData extends BaseRecord = BaseRecord>(
     params: GetOneParams,
   ): Promise<GetOneResponse<TData>> {
     const { resource, id } = params;
-    const data = await apiFetch<TData>(`${BASE}/${resource}/${id}`);
+    const mappedResource = mapResource(resource);
+    const data = await apiFetch<TData>(`${BASE}/${mappedResource}/${id}`);
     return { data };
   },
 
-  /** 批量查询 GET /api/{resource}/by-ids?ids=1,2,3 */
+  /** 批量查询（v2 无 by-ids 端点，逐个 getOne 并行） */
   async getMany<TData extends BaseRecord = BaseRecord>(
     params: GetManyParams,
   ): Promise<GetManyResponse<TData>> {
     const { resource, ids } = params;
-    const qs = new URLSearchParams({ ids: ids.join(',') });
-    const data = await apiFetch<TData[]>(`${BASE}/${resource}/by-ids?${qs}`);
-    return { data };
+    const mappedResource = mapResource(resource);
+    const settled = await Promise.allSettled(
+      ids.map((id) => apiFetch<TData>(`${BASE}/${mappedResource}/${id}`)),
+    );
+    return {
+      data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value),
+    };
   },
 
-  /** 创建 POST /api/{resource} */
+  /** 创建 POST /v2/{resource} */
   async create<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: CreateParams<TVariables>,
   ): Promise<CreateResponse<TData>> {
     const { resource, variables } = params;
-    const data = await apiFetch<TData>(`${BASE}/${resource}`, {
+    const mappedResource = mapResource(resource);
+    const data = await apiFetch<TData>(`${BASE}/${mappedResource}`, {
       method: 'POST',
       body: JSON.stringify(variables),
     });
     return { data };
   },
 
-  /** 更新 PUT /api/{resource}/{id} */
+  /** 更新 PUT /v2/{resource}/{id} */
   async update<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: UpdateParams<TVariables>,
   ): Promise<UpdateResponse<TData>> {
     const { resource, id, variables } = params;
-    const data = await apiFetch<TData>(`${BASE}/${resource}/${id}`, {
+    const mappedResource = mapResource(resource);
+    const data = await apiFetch<TData>(`${BASE}/${mappedResource}/${id}`, {
       method: 'PUT',
       body: JSON.stringify(variables),
     });
     return { data };
   },
 
-  /** 删除 DELETE /api/{resource}/{id} */
+  /** 删除 DELETE /v2/{resource}/{id} */
   async deleteOne<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: DeleteOneParams<TVariables>,
   ): Promise<DeleteOneResponse<TData>> {
     const { resource, id } = params;
-    const data = await apiFetch<TData>(`${BASE}/${resource}/${id}`, {
+    const mappedResource = mapResource(resource);
+    const data = await apiFetch<TData>(`${BASE}/${mappedResource}/${id}`, {
       method: 'DELETE',
     });
     return { data };
   },
 
-  /** 批量创建 POST /api/{resource} — 并行创建，容错 */
+  /** 批量创建 POST /v2/{resource} — 并行创建，容错 */
   async createMany<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: CreateManyParams<TVariables>,
   ): Promise<CreateManyResponse<TData>> {
     const { resource, variables } = params;
+    const mappedResource = mapResource(resource);
     const settled = await Promise.allSettled(
       variables.map((item) =>
-        apiFetch<TData>(`${BASE}/${resource}`, {
+        apiFetch<TData>(`${BASE}/${mappedResource}`, {
           method: 'POST', body: JSON.stringify(item),
         }),
       ),
@@ -148,14 +181,15 @@ export const dataProvider: DataProvider = {
     return { data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value) };
   },
 
-  /** 批量更新 PUT /api/{resource}/{id} — 并行更新，容错 */
+  /** 批量更新 PUT /v2/{resource}/{id} — 并行更新，容错 */
   async updateMany<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: UpdateManyParams<TVariables>,
   ): Promise<UpdateManyResponse<TData>> {
     const { resource, ids, variables } = params;
+    const mappedResource = mapResource(resource);
     const settled = await Promise.allSettled(
       ids.map((id) =>
-        apiFetch<TData>(`${BASE}/${resource}/${id}`, {
+        apiFetch<TData>(`${BASE}/${mappedResource}/${id}`, {
           method: 'PUT', body: JSON.stringify(variables),
         }),
       ),
@@ -163,37 +197,16 @@ export const dataProvider: DataProvider = {
     return { data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value) };
   },
 
-  /** 批量删除 — 优先尝试批量端点 DELETE /api/{resource}，否则逐个删除容错 */
+  /** 批量删除 — 逐个 DELETE 容错（v2 无 batch-delete 端点） */
   async deleteMany<TData extends BaseRecord = BaseRecord, TVariables = object>(
     params: DeleteManyParams<TVariables>,
   ): Promise<DeleteManyResponse<TData>> {
     const { resource, ids } = params;
+    const mappedResource = mapResource(resource);
     const results: TData[] = [];
-
-    // 尝试批量端点 POST /api/{resource}/batch-delete
-    try {
-      const batchRes = await fetch(`${BASE}/${resource}/batch-delete`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ ids }),
-      });
-      if (batchRes.ok) {
-        const json = await batchRes.json();
-        if (json.error_code === 0) {
-          const batchData = json.data as { deleted?: number } | TData[];
-          if (Array.isArray(batchData)) return { data: batchData };
-          // { deleted: count } 格式，补齐 results
-          const count = (batchData as { deleted?: number }).deleted ?? ids.length;
-          return { data: ids.slice(0, count).map(() => ({} as TData)) };
-        }
-      }
-    } catch { /* 无批量端点时降级为逐个删除 */ }
-
-    // 降级：逐个删除，单条失败不阻断其余
     for (const id of ids) {
       try {
-        const data = await apiFetch<TData>(`${BASE}/${resource}/${id}`, {
+        const data = await apiFetch<TData>(`${BASE}/${mappedResource}/${id}`, {
           method: 'DELETE',
         });
         results.push(data);

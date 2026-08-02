@@ -168,7 +168,7 @@ export default function TasksPage() {
       dataIndex: 'updatedAt',
       key: 'updatedAt',
       width: 170,
-      sorter: (a, b) => (a.updatedAt || '').localeCompare(b.updatedAt || ''),
+      sorter: (a, b) => (a.modifiedAt || '').localeCompare(b.modifiedAt || ''),
       render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
     },
     {

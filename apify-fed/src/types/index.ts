@@ -26,7 +26,7 @@ export interface Actor {
   lastRunStatus: string;
   createdBy: string;
   createdAt: string;
-  updatedAt: string;
+  modifiedAt: string;
   envVars?: { name: string; value: string; isSecret: boolean }[];
   nodeVersion?: string;
   changeNote?: string;
@@ -53,12 +53,13 @@ export interface Run {
   /** 关联用户 ID */
   userId?: string;
   error: string;
-  datasetId: string;
-  /** KV Store ID */
-  kvStoreId?: string;
-  /** Request Queue ID */
-  requestQueueId?: string;
-  /** 运行关联存储信息（GET /api/runs/:id 附带返回） */
+  /** 官方字段：默认数据集 ID */
+  defaultDatasetId: string;
+  /** 官方字段：默认 KV Store ID */
+  defaultKeyValueStoreId?: string;
+  /** 官方字段：默认 Request Queue ID */
+  defaultRequestQueueId?: string;
+  /** 运行关联存储信息（GET /v2/actor-runs/:id 附带返回） */
   storage?: {
     datasetItemCount: number;
     datasetStorageBytes: number;
@@ -112,7 +113,7 @@ export interface Dataset {
   cleanItemCount?: number;
   cleaned: boolean;
   createdAt: string;
-  updatedAt: string;
+  modifiedAt: string;
   accessedAt?: string;
   actId?: string;
   actRunId?: string;
@@ -133,8 +134,8 @@ export interface DatasetItem {
 }
 
 export interface KvStoreGroup {
-  storeId: string;
-  storeName: string;
+  id: string;
+  name: string;
   keys: string[];
 }
 
@@ -165,7 +166,7 @@ export interface Proxy {
   usageCount: number;
   maxConnections: number;
   createdAt: string;
-  updatedAt: string;
+  modifiedAt: string;
 }
 
 /** 调度执行动作（对齐 Apify API） */
@@ -194,30 +195,21 @@ export interface Schedule {
   lastRunAt: string;
   nextRunAt: string;
   createdAt: string;
-  updatedAt: string;
+  modifiedAt: string;
 }
 
 export interface Webhook {
   id: string;
   name: string;
   actorId: string;
-  eventType: string;
+  eventTypes: string[];
   requestUrl: string;
-  requestMethod: string;
-  requestHeaders?: Record<string, string>;
-  requestBody?: string;
+  payloadTemplate?: string;
   isEnabled: boolean;
-  lastCalledAt: string;
-  callCount: number;
-  lastStatus: string;
-  createdBy: string;
+  lastDispatch?: string;
+  stats?: { dispatches: number };
   createdAt: string;
-  updatedAt: string;
-  // 兼容旧字段
-  url?: string;
-  event?: string;
-  method?: string;
-  enabled?: boolean;
+  modifiedAt: string;
 }
 
 export interface Task {
@@ -235,7 +227,7 @@ export interface Task {
   actorName?: string;
   actorIcon?: string;
   createdAt: string;
-  updatedAt: string;
+  modifiedAt: string;
 }
 
 export interface Build {

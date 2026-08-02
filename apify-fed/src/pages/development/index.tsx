@@ -86,7 +86,7 @@ function renderNameCell(record: Actor, onNavigate: (path: string) => void) {
           <Text type="secondary" className="text-xs">
             {record.name?.toLowerCase().replace(/\s+/g, '-') || record.id}
           </Text>
-          <Tag className="ml-1 text-[10px] leading-4">Own</Tag>
+          <Tag className="ml-1 text-xs leading-4">Own</Tag>
         </div>
       </div>
     </Flex>
@@ -128,8 +128,8 @@ function createDevColumns(
     },
     {
       title: '修改时间', key: 'updatedAt', width: 170,
-      sorter: (a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime(),
-      render: (_, record) => renderTimeCell(record.updatedAt),
+      sorter: (a, b) => new Date(a.modifiedAt || 0).getTime() - new Date(b.modifiedAt || 0).getTime(),
+      render: (_, record) => renderTimeCell(record.modifiedAt),
     },
     {
       title: '默认构建', key: 'version', width: 120,
@@ -189,7 +189,7 @@ export default function DevelopmentPage() {
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/api/actors/${record.id}`, { method: 'DELETE' });
+          await apiFetch(`/v2/acts/${record.id}`, { method: 'DELETE' });
           message.success('已删除'); refresh();
         } catch { /* apiFetch 已提示错误 */ }
       },
@@ -206,7 +206,7 @@ export default function DevelopmentPage() {
         let success = 0;
         for (const id of selectedRowKeys) {
           try {
-            await apiFetch(`/api/actors/${id}`, { method: 'DELETE' });
+            await apiFetch(`/v2/acts/${id}`, { method: 'DELETE' });
             success++;
           } catch { /* 忽略 */ }
         }

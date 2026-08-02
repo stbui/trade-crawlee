@@ -148,13 +148,13 @@ export default function ActorSettingsPage() {
         status: actorStatus,
         runConfig: { timeoutSec, maxRetries, maxConcurrency, memoryLimitMb: memoryMb },
       };
-      const r = await fetch(`/api/actors/${actorId}`, {
+      const r = await fetch(`/v2/acts/${actorId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       const j = await r.json();
-      if (j.error_code === 0) {
+      if (j && j.data !== undefined) {
         message.success('设置保存成功');
         refresh();
       } else {

@@ -25,7 +25,7 @@ export function CardSection({ title, actions, size = 'xl', className, children }
       {(title || actions) && (
         <div
           className={cn(
-            'flex items-center justify-between border-b border-line px-6 py-5 font-medium',
+            'flex items-center justify-between border-b border-line px-6 py-5 font-semibold',
             size === '2xl' ? 'text-2xl' : 'text-lg',
           )}
         >

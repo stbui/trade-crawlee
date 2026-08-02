@@ -8,11 +8,13 @@ import {
   EyeOutlined,
   ApiOutlined,
 } from '@ant-design/icons';
-import { App, Tabs, Badge, Button, Skeleton, Result, Card, Space, Flex, theme } from 'antd';
+import { App, Tabs, Badge, Button, Result, Space, Flex } from 'antd';
 import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 
 import { useOne, useList, useCustomMutation } from '@refinedev/core';
+
+import { DetailSkeleton } from '@/components';
 
 import { RunHeader } from './components/RunHeader';
 import { useSSELog, useRunPolling, useDatasetFields, useRunActions } from './hooks';
@@ -31,7 +33,6 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const { hash } = useLocation();
   const navigate = useNavigate();
   const { modal, message } = App.useApp();
-  const { token } = theme.useToken();
 
   const { query: runQ, result: runResult } = useOne({ resource: 'runs', id: runId ?? '', queryOptions: { enabled: !!runId } });
   const { mutateAsync: abortMutation } = useCustomMutation();
@@ -40,7 +41,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const loading = runQ?.isLoading ?? false;
   const refetchRun = runQ?.refetch ?? (() => {});
 
-  const datasetId = run?.datasetId || '';
+  const datasetId = run?.defaultDatasetId || '';
   const { query: dsQuery, result: dsResult } = useList({
     resource: datasetId ? `datasets/${datasetId}/items` : '',
     pagination: { mode: 'off' },
@@ -63,13 +64,15 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const nextRun = runIdx > 0 ? neighborItems[runIdx - 1]?.id : null;
 
   const baseRunPath = run?.actorId ? `/apify/actors/${run.actorId}/runs` : '/apify/actors/runs';
-  const activeTab = hash?.replace('#', '') || 'output';
+  const rawTab = hash?.replace('#', '') || 'output';
+  const TAB_KEYS = ['output', 'log', 'input', 'storage', 'live-view', 'integrations'];
+  const activeTab = TAB_KEYS.includes(rawTab) ? rawTab : 'output';
 
   const abortRun = async (id: string) => {
-    await abortMutation({ url: `/runs/${id}/abort`, method: 'post', values: {} });
+    await abortMutation({ url: `/actor-runs/${id}/abort`, method: 'post', values: {} });
   };
   const retryRun = async (r: any, fromStart: boolean): Promise<string | undefined> => {
-    const result = await retryMutation({ url: `/actors/${r.actorId}/runs`, method: 'post', values: { input: r.input ?? {}, fromStart } });
+    const result = await retryMutation({ url: `/acts/${r.actorId}/runs`, method: 'post', values: { input: r.input ?? {}, fromStart } });
     return (result?.data as any)?.runId as string | undefined;
   };
 
@@ -94,18 +97,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const { result: schemaActor } = useOne({ resource: 'actors', id: run?.actorId ?? '', queryOptions: { enabled: !!run?.actorId } });
   const outputSchema = (schemaActor as Actor | undefined)?.outputSchema as Record<string, unknown> | undefined;
 
-  if (loading) return (
-    <Card variant="borderless" styles={{ body: { padding: token.paddingLG } }}>
-      <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        <Skeleton.Input active style={{ width: 200 }} />
-        <Skeleton active paragraph={{ rows: 1 }} />
-        <div>
-          <Skeleton.Input active style={{ width: 400 }} />
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </div>
-      </Space>
-    </Card>
-  );
+  if (loading) return <DetailSkeleton />;
 
   if (!run) return (
     <Flex justify="center" align="center" style={{ minHeight: '60vh' }}>
@@ -124,7 +116,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
     { k: 'input', label: '输入', icon: <CodeOutlined /> },
     { k: 'storage', label: '存储', icon: <DatabaseOutlined /> },
     { k: 'live-view', label: '实时视图', icon: <EyeOutlined />, disabled: run.status !== 'running' },
-    { k: 'integrations', label: '触发集成', icon: <ApiOutlined />, badge: 0 },
+    { k: 'integrations', label: '触发集成', icon: <ApiOutlined /> },
   ];
 
   return (

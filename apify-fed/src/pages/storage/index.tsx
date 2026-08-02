@@ -52,13 +52,13 @@ export default function StoragePage() {
       title="存储"
       description={(
         <>
-          通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 14 天后自动删除。
-          <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="text-primary! no-underline!">了解更多存储信息</a>
+          通过 REST API 或 SDK 访问和管理存储。未命名的存储将在 7 天后自动删除。
+          <a href="https://docs.apify.com/platform/storage" target="_blank" rel="noopener noreferrer" className="link-primary">了解更多存储信息</a>
         </>
       )}
       actions={(
         <Space>
-          <Button icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleNew}>新建</Button>
           <Button onClick={() => window.open('https://docs.apify.com/api/v2#/reference/datasets', '_blank')}>API</Button>
         </Space>
       )}

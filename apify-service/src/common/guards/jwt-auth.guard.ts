@@ -40,17 +40,23 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   extractUser(request: Request): AuthUser | null {
-    // 1. 从 cookie 提取（当前前端主要方案）
+    // 1. 从 Authorization header 提取（v2 主方案）
+    const authHeader = request.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      const tokenFromHeader = authHeader.slice(7);
+      return this.verifyToken(tokenFromHeader);
+    }
+
+    // 2. 从 cookie 提取（旧前端方案，兼容保留）
     const tokenFromCookie = request.cookies?.token;
     if (tokenFromCookie) {
       return this.verifyToken(tokenFromCookie);
     }
 
-    // 2. 从 Authorization header 提取
-    const authHeader = request.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
-      const tokenFromHeader = authHeader.slice(7);
-      return this.verifyToken(tokenFromHeader);
+    // 3. 从 ?token= query 提取（window.open 直链下载场景，无法带 header）
+    const tokenFromQuery = (request.query?.token as string) || undefined;
+    if (tokenFromQuery) {
+      return this.verifyToken(tokenFromQuery);
     }
 
     return null;

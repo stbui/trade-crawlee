@@ -4,8 +4,8 @@
  * Apify Insights 页 — 总览
  *
  * 所有数据来自后端真实 API：
- * - 统计卡片: GET /api/stats
- * - 运行趋势图: GET /api/stats/daily-runs
+ * - 统计卡片: GET /v2/stats
+ * - 运行趋势图: GET /v2/stats/daily-runs
  * - 运行状态分布: 从 stats 实时计算
  */
 
@@ -113,14 +113,14 @@ function OverviewContent() {
                     <Tooltip key={d.date} title={`${d.date}: ${d.count} 次`}>
                       <div className="flex flex-1 flex-col items-center gap-1">
                         <div style={{ height: `${(d.count / maxVal) * 100}%`, minHeight: d.count > 0 ? 4 : 0, background: d.count > maxVal * 0.8 ? '#246dff' : '#246dff80' }} className="w-full rounded-t-sm transition-[height] duration-300" />
-                        <span className="text-[10px] text-muted">{d.date.slice(5)}</span>
+                        <span className="text-xs text-muted">{d.date.slice(5)}</span>
                       </div>
                     </Tooltip>
                   ))}
                 </div>
                 <Flex justify="space-between" className="mt-2">
-                  <span className="text-[10px] text-muted">{dailyRuns[0]?.date ?? ''}</span>
-                  <span className="text-[10px] text-muted">{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</span>
+                  <span className="text-xs text-muted">{dailyRuns[0]?.date ?? ''}</span>
+                  <span className="text-xs text-muted">{dailyRuns[dailyRuns.length - 1]?.date ?? ''}</span>
                 </Flex>
               </>
             )}

@@ -21,6 +21,7 @@ let _fetchConfig = {
 /** 运行上下文（从环境变量读取） */
 const _ctx = {
   runId: typeof process !== 'undefined' ? process.env?.ACTOR_RUN_ID || '' : '',
+  actorId: typeof process !== 'undefined' ? process.env?.ACTOR_ACTOR_ID || '' : '',
   datasetId: typeof process !== 'undefined' ? process.env?.ACTOR_DATASET_ID || '' : '',
   kvStoreId: typeof process !== 'undefined' ? process.env?.ACTOR_DEFAULT_KV_STORE_ID || '' : '',
   requestQueueId: typeof process !== 'undefined' ? process.env?.ACTOR_DEFAULT_REQUEST_QUEUE_ID || '' : '',
@@ -45,9 +46,16 @@ function readInput() {
 
 const _input = readInput();
 
-/** 拼接 storeId */
+/**
+ * 解析 KV store id：
+ *   1. 显式传入的 storeId 优先
+ *   2. 有 ACTOR_ACTOR_ID 时 → actor 级持久 store（kv_actor_<id>，跨运行保持，useState 依赖此语义）
+ *   3. 回退 run 级 store（kv_run_<runId>，随 run 级联清理）— 兼容无 ACTOR_ACTOR_ID 的旧运行
+ */
 function resolveStoreId(storeId) {
-  return storeId || _ctx.kvStoreId || '';
+  if (storeId) return storeId;
+  if (_ctx.actorId) return `kv_actor_${_ctx.actorId}`;
+  return _ctx.kvStoreId || '';
 }
 
 /** 拼接 queueId */
@@ -147,10 +155,42 @@ class RequestQueue {
     });
   }
 
+  /**
+   * 批量入队（优先走宿主批量端点，单次往返；旧宿主无端点时回退逐条）
+   * @returns {Promise<{ added: { id: string; uniqueKey: string }[], duplicated: { uniqueKey: string; url: string }[] }>}
+   */
   async addRequests(requests) {
-    for (const r of requests) {
-      await this.addRequest(r);
+    const list = requests || [];
+    if (list.length === 0) return { added: [], duplicated: [] };
+    if (list.length === 1) {
+      const one = await this.addRequest(list[0]);
+      return one
+        ? { added: [one], duplicated: [] }
+        : { added: [], duplicated: [{ uniqueKey: list[0].uniqueKey || list[0].url, url: list[0].url }] };
     }
+
+    const d = await _apiCall('POST', `/api/request-queues/${this._queueId}/batch`, {
+      requests: list.map((r) => ({
+        url: r.url,
+        uniqueKey: r.uniqueKey || r.url,
+        method: r.method || 'GET',
+        headers: r.headers || {},
+        payload: r.payload || '',
+        priority: r.priority || 0,
+        maxRetries: r.maxRetries ?? 3,
+      })),
+    });
+    if (d && Array.isArray(d.added)) return d;
+
+    // 回退：逐条（_apiCall 永不抛异常，失败返回 null 走到这里）
+    const added = [];
+    const duplicated = [];
+    for (const r of list) {
+      const one = await this.addRequest(r);
+      if (one) added.push(one);
+      else duplicated.push({ uniqueKey: r.uniqueKey || r.url, url: r.url });
+    }
+    return { added, duplicated };
   }
 
   async fetchNextRequest() {
@@ -317,18 +357,26 @@ export const ActorKit = {
     }
   },
 
+  /**
+   * 推送数据到 Dataset
+   * @returns {Promise<boolean>} 是否成功入库（失败时已输出 error 日志，调用方据此修正计数）
+   */
   pushData: async (data) => {
-    if (data == null) return;
+    if (data == null) return false;
     const datasetId = _ctx.datasetId;
     if (!datasetId) {
       console.log('[error]', '[ActorKit] ACTOR_DATASET_ID 未设置，数据无法推送');
-      return;
+      return false;
     }
     const payload = typeof data === 'object' ? data : { value: data };
-    await _apiCall('POST', `/api/datasets/${datasetId}/items`, {
+    const ok = await _apiCall('POST', `/api/datasets/${datasetId}/items`, {
       data: payload,
       runId: _ctx.runId,
     });
+    if (!ok) {
+      console.log('[error]', '[ActorKit] pushData 失败，数据未入库');
+    }
+    return !!ok;
   },
 
   getValue: async (key, options = {}) => {

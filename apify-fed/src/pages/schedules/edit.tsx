@@ -39,7 +39,7 @@ export default function ScheduleEditPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    apiFetch<Schedule>(`/api/schedules/${scheduleId}`)
+    apiFetch<Schedule>(`/v2/schedules/${scheduleId}`)
       .then(s => {
         if (!s) { setNotFound(true); return; }
         form.setFieldsValue({
@@ -77,7 +77,7 @@ export default function ScheduleEditPage() {
       );
       if (validActions.length === 0) { message.error('请至少添加一个完整的执行动作'); setSubmitting(false); return; }
 
-      await apiFetch(`/api/schedules/${scheduleId}`, {
+      await apiFetch(`/v2/schedules/${scheduleId}`, {
         method: 'PUT',
         body: JSON.stringify({
           name: values.name, description: values.description || '',

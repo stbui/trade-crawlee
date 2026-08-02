@@ -78,12 +78,12 @@ export default function ActorBuildsPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          const r = await fetch(`/api/actors/${actorId}/versions/${version}`, {
+          const r = await fetch(`/v2/acts/${actorId}/versions/${version}`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
           });
           const j = await r.json();
-          if (j.error_code === 0) {
+          if (j && j.data !== undefined) {
             message.success('删除成功');
             refresh();
           } else {
@@ -112,13 +112,13 @@ export default function ActorBuildsPage() {
   const handleBuild = async () => {
     setBuilding(true);
     try {
-      const r = await fetch(`/api/actors/${actorId}/builds`, {
+      const r = await fetch(`/v2/acts/${actorId}/builds`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ buildDocker: false }),
       });
       const j = await r.json();
-      if (j.error_code === 0) refresh();
+      if (j && j.data !== undefined) refresh();
     } catch { /* ignore */ }
     setBuilding(false);
   };

@@ -9,9 +9,11 @@ export function useDatasetFields(datasetItems: DatasetItem[], viewKey: string) {
     if (!datasetItems || datasetItems.length === 0) return [];
     const keySet = new Set<string>();
     datasetItems.forEach(it => {
-      if (it.data && typeof it.data === 'object') {
-        Object.keys(it.data as Record<string, unknown>).forEach(k => keySet.add(k));
-      }
+      // v2 items 为裸对象（字段在顶层）；兼容旧 { data: 条目 } 嵌套
+      const obj = it.data && typeof it.data === 'object' && !Array.isArray(it.data)
+        ? (it.data as Record<string, unknown>)
+        : (it as unknown as Record<string, unknown>);
+      Object.keys(obj || {}).forEach(k => keySet.add(k));
     });
     return Array.from(keySet);
   }, [datasetItems]);

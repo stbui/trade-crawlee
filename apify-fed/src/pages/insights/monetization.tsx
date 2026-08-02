@@ -27,7 +27,7 @@ export default function MonetizationPage(){
       </CardSection>
     </div>
 
-    <h2 className="m-0 mb-6 text-3xl font-semibold text-body">最近交易</h2>
+    <h2 className="m-0 mb-6 text-2xl font-semibold text-body">最近交易</h2>
     <EmptyState>暂无交易记录</EmptyState>
   </ContentContainer>;
 }

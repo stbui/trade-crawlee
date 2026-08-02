@@ -2,7 +2,7 @@
 
 /**
  * Apify Messaging — 消息通知中心
- * 从后端 GET /api/messages 获取实时通知数据
+ * 从后端 GET /v2/messages 获取实时通知数据
  */
 
 import { Tag, Spin } from 'antd';
@@ -42,8 +42,8 @@ export default function MessagingPage() {
       const r = await fetch(`${BASE}/messages`);
       if (!r.ok) throw new Error(`请求失败 (${r.status})`);
       const j = await r.json();
-      // 支持两种响应格式：标准封装 {error_code, data} 或直接返回数组
-      const list = Array.isArray(j) ? j : (j.data ?? []);
+      // v2 响应 { data: { items } }
+      const list = Array.isArray(j) ? j : (j?.data?.items ?? j?.data ?? []);
       setMessages(list);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '加载消息失败';

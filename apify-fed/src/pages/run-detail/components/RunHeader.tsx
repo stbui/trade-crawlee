@@ -95,7 +95,7 @@ export function RunHeader({
               </Button>
             </Dropdown>
             <Button onClick={onShowApi}>API</Button>
-            <Button onClick={onShowExport} id="data-tracking-output-export" disabled={!run.datasetId}>导出</Button>
+            <Button onClick={onShowExport} id="data-tracking-output-export" disabled={!run.defaultDatasetId}>导出</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={onShowIntegrate}>集成</Button>
           </Flex>
         </Flex>

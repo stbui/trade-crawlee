@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { apiFetch, apiFetchSilent, getToken, setToken, authHeaders } from '../lib/api-client';
 
 export interface UserInfo {
   id: string
@@ -25,11 +26,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchMe = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me');
-      const json = await res.json();
-      if (json.error_code === 0) {
-        setUser(json.data);
+      const token = getToken();
+      if (!token) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      const data = await apiFetchSilent<{ id: string; username: string; email: string; role: string }>('/v2/users/me');
+      if (data) {
+        setUser({ id: data.id, username: data.username, email: data.email ?? '', role: data.role });
       } else {
+        setToken(null);
         setUser(null);
       }
     } catch {
@@ -42,29 +49,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { fetchMe(); }, [fetchMe]);
 
   const login = useCallback(async (username: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
+    const data = await apiFetch<{ token: string; user: UserInfo }>('/v2/users/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
-    const json = await res.json();
-    if (json.error_code !== 0) throw new Error(json.msg || '登录失败');
-    setUser(json.data);
+    setToken(data.token);
+    setUser(data.user);
   }, []);
 
   const register = useCallback(async (username: string, email: string, password: string) => {
-    const res = await fetch('/api/auth/register', {
+    const data = await apiFetch<{ token: string; user: UserInfo }>('/v2/users/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, email, password }),
     });
-    const json = await res.json();
-    if (json.error_code !== 0) throw new Error(json.msg || '注册失败');
-    setUser(json.data);
+    setToken(data.token);
+    setUser(data.user);
   }, []);
 
   const logout = useCallback(async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    setToken(null);
     setUser(null);
   }, []);
 
@@ -80,3 +85,6 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth 必须在 AuthProvider 内使用');
   return ctx;
 }
+
+/** 供 settings 等页面更新当前用户信息后同步本地状态 */
+export { authHeaders, getToken, setToken };

@@ -65,7 +65,7 @@ export default function StorePage() {
     switch (sort) {
       case 'runs': r.sort((a, b) => (b.totalRuns || 0) - (a.totalRuns || 0)); break;
       case 'name': r.sort((a, b) => (a.name || '').localeCompare(b.name || '')); break;
-      default: r.sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()); break;
+      default: r.sort((a, b) => new Date(b.modifiedAt || 0).getTime() - new Date(a.modifiedAt || 0).getTime()); break;
     }
     return r;
   }, [actors, cat, debouncedSearch, sort]);
@@ -73,7 +73,7 @@ export default function StorePage() {
   const handleQuickRun = useCallback(async (actor: Actor) => {
     setRunLoading(true);
     try {
-      const result = await runActor({ url: `/actors/${actor.id}/runs`, method: 'post', values: { input: {} } });
+      const result = await runActor({ url: `/acts/${actor.id}/runs`, method: 'post', values: { input: {} } });
       const runId = (result?.data as any)?.runId as string | undefined;
       if (runId) {
         message.success(`已启动: ${actor.name}`);
