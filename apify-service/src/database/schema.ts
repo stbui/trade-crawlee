@@ -60,6 +60,7 @@ export const apifyActorTable = sqliteTable('apify_actor', {
 export const apifyRunTable = sqliteTable('apify_run', {
   id: text('id').primaryKey(),
   actor_id: text('actor_id').notNull(),
+  task_id: text('task_id').default(''),
   run_number: integer('run_number').notNull().default(1),
   status: text('status').notNull().default('pending'),
   trigger_type: text('trigger_type').notNull().default('manual'),

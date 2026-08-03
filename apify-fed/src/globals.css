@@ -334,3 +334,31 @@ button:focus-visible,
 .code-editor-wrapper .token.bold { font-weight: bold; }
 .code-editor-wrapper .token.italic { font-style: italic; }
 .code-editor-wrapper .token.entity { cursor: help; }
+
+/* run-detail：Tabs 占满剩余高度（antd Tabs 默认高度自适应内容，此处强制 flex 撑满） */
+.run-detail-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* antd v6 Tabs DOM：body-holder → body → content（pane） */
+.run-detail-tabs .ant-tabs-body-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.run-detail-tabs .ant-tabs-body,
+.run-detail-tabs .ant-tabs-content {
+  height: 100%;
+}
+
+/* run-detail 日志：自定义滚动条（窄、圆角；颜色引用全局设计 token，随亮暗主题自适应） */
+.log-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.log-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-line, #e6e8ea);
+  border-radius: 4px;
+  border: 2px solid var(--color-surface, #fff);
+}
+.log-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--color-subtle, #bbb); }
+.log-scrollbar::-webkit-scrollbar-track { background: transparent; }

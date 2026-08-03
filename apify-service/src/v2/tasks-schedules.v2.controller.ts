@@ -95,7 +95,7 @@ export class ActorTasksV2Controller {
   async startRun(@Param('id') id: string, @Body() body: any) {
     const task = await this.taskService.getTaskById(id);
     if (!task) throw ApifyV2Error.notFound('ActorTaskNotFound', `Task ${id} not found`);
-    const runId = await this.runService.executeActor(task.actorId, body?.input !== undefined ? body.input : task.input, 'TASK');
+    const runId = await this.runService.executeActor(task.actorId, body?.input !== undefined ? body.input : task.input, 'TASK', undefined, id);
     return { data: { id: runId } };
   }
 
@@ -107,16 +107,42 @@ export class ActorTasksV2Controller {
     return { data: task.input };
   }
 
+  /** GET /v2/actor-tasks/{id}/runs — 该任务触发的运行记录（triggerType=TASK） */
+  @Get(':id/runs')
+  async listRuns(@Param('id') id: string, @Query('offset') offset?: string, @Query('limit') limit?: string) {
+    const task = await this.taskService.getTaskById(id);
+    if (!task) throw ApifyV2Error.notFound('ActorTaskNotFound', `Task ${id} not found`);
+    const offsetNum = Number(offset) || 0;
+    const limitNum = limit !== undefined && limit !== '' ? Number(limit) : undefined;
+    const runs = await this.runService.getRunList({
+      actorId: task.actorId,
+      triggerType: 'TASK',
+      offset: offsetNum,
+      limit: limitNum,
+    });
+    const items = runs.map((r) => mapToActorRun(r));
+    return {
+      data: { items, total: items.length, offset: offsetNum, limit: limitNum ?? null, desc: false, count: items.length },
+    };
+  }
+
   private toV2Task(t: any): Record<string, unknown> {
     return {
       id: t.id,
       name: t.name,
       actorId: t.actorId,
+      description: t.description ?? '',
+      actorName: t.actorName ?? null,
+      actorIcon: t.actorIcon ?? null,
       input: t.input ?? {},
+      totalRuns: t.totalRuns ?? 0,
+      lastRunAt: t.lastRunAt || null,
+      lastRunStatus: t.lastRunStatus || null,
       createdAt: t.createdAt || null,
       modifiedAt: t.updatedAt || null,
+      updatedAt: t.updatedAt || null,
       options: t.runConfig ?? {},
-      stats: { runCount: t.runCount ?? 0, lastRunAt: t.lastRunAt || null, lastRunStatus: t.lastRunStatus || null },
+      stats: { runCount: t.totalRuns ?? 0, lastRunAt: t.lastRunAt || null, lastRunStatus: t.lastRunStatus || null },
     };
   }
 }

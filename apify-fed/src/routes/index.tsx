@@ -47,6 +47,8 @@ const RunsPage = lazy(() => import('@/pages/runs'));
 const RunDetailPage = lazy(() => import('@/pages/run-detail'));
 const TasksPage = lazy(() => import('@/pages/tasks'));
 const TaskDetailPage = lazy(() => import('@/pages/task-detail'));
+const TaskInputPage = lazy(() => import('@/pages/task-detail/input'));
+const TaskRunsPage = lazy(() => import('@/pages/task-detail/runs'));
 const DevelopmentPage = lazy(() => import('@/pages/development'));
 const InsightsPage = lazy(() => import('@/pages/insights'));
 const InsightsMonetizationPage = lazy(() => import('@/pages/insights/monetization'));
@@ -111,13 +113,9 @@ const router = {
     { path: 'actors/runs/:runId', Component: RunDetailPage },
     { path: 'actors/runs', Component: RunsPage },
     { path: 'actors/tasks/:taskId', Component: TaskDetailPage, children: [
-      { index: true, Component: ActorInputPage },
-      { path: 'input', Component: ActorInputPage },
-      { path: 'information', Component: ActorInformationPage },
-      { path: 'information/latest/readme', Component: ActorInformationPage },
-      { path: 'runs', Component: ActorRunsPage },
-      { path: 'integrations', Component: ActorIntegrationsPage },
-      { path: 'monitoring', Component: ActorMonitoringPage },
+      { index: true, Component: TaskInputPage },
+      { path: 'input', Component: TaskInputPage },
+      { path: 'runs', Component: TaskRunsPage },
     ] },
     { path: 'actors/tasks', Component: TasksPage },
     { path: 'actors/integrations', Component: IntegrationsListPage },

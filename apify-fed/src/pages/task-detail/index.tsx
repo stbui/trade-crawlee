@@ -1,7 +1,7 @@
 'use client';
 
 import { useOne, useCustomMutation } from '@refinedev/core';
-import { Button } from 'antd';
+import { Button, Result } from 'antd';
 import { Suspense, useMemo } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 import { Page, StrokeIcon, ICONS } from '@/components';
@@ -13,10 +13,7 @@ import type { Task } from '@/types';
 interface TabDef { path: string; label: string; icon: React.ReactNode }
 const TABS: TabDef[] = [
   { path: 'input', label: '输入', icon: <StrokeIcon d={ICONS.play} /> },
-  { path: 'information', label: '信息', icon: <StrokeIcon d={ICONS.info} /> },
   { path: 'runs', label: '运行记录', icon: <StrokeIcon d={ICONS.runs} /> },
-  { path: 'integrations', label: '集成', icon: <StrokeIcon d={ICONS.integrations} /> },
-  { path: 'monitoring', label: '监控', icon: <StrokeIcon d={ICONS.refresh} /> },
 ];
 
 export default function TaskDetailPage() {
@@ -64,7 +61,18 @@ export default function TaskDetailPage() {
       activeTab={currentTab}
       onTabChange={(key) => navigate(`/apify/actors/tasks/${taskId}/${key}`)}
     >
-        {loading ? <PageLoader /> : <Suspense fallback={<PageLoader />}><Outlet /></Suspense>}
+        {loading ? (
+          <PageLoader />
+        ) : _tq?.isError ? (
+          <Result
+            status="error"
+            title="任务加载失败"
+            subTitle="请检查网络连接后重试"
+            extra={<Button type="primary" onClick={() => _tq?.refetch?.()}>重试</Button>}
+          />
+        ) : (
+          <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
+        )}
     </Page>
   );
 }

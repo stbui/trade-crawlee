@@ -3,7 +3,7 @@
 /**
  * ContentContainer — 统一页面内容区
  *
- * 全站页面内容的标准包裹层：居中限宽 1200px + 统一内边距（与 PageHeader 水平对齐）。
+ * 全站页面内容的标准包裹层：统一内边距（与 PageHeader 水平对齐）。
  * 页面结构：PageHeader（全宽） + ContentContainer（内容）。
  */
 import type { ReactNode } from 'react';

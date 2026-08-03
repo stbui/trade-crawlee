@@ -1,9 +1,9 @@
 import { getToken } from '../../lib/api-client';
 'use client';
 
-import { SettingOutlined, EyeOutlined } from '@ant-design/icons';
-import { Table, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Popover, Checkbox, Button, Drawer, Descriptions, Image, Card, Space } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { EyeOutlined } from '@ant-design/icons';
+import { Pagination, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Button, Drawer, Descriptions, Image, Card, Space } from 'antd';
+import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 import { useMemo, useRef, useEffect, useState } from 'react';
 
@@ -30,6 +30,8 @@ interface ViewGroup {
 interface OutputTabProps {
   run: Run | null
   datasetId: string
+  /** 运行引用的数据集已被删除（Storage 页删除后打开运行详情） */
+  datasetMissing?: boolean
   datasetItems: DatasetItem[]
   datasetTotal: number
   dsLoading: boolean
@@ -156,30 +158,22 @@ function ItemDetail({ item }: { item: DatasetItem }) {
 
 export function Output(props: OutputTabProps) {
   const {
-    run, datasetId, datasetItems, datasetTotal, dsLoading,
+    run, datasetId, datasetMissing, datasetItems, datasetTotal, dsLoading,
     page, pageSize, setPage, setPageSize,
     viewKey, setViewKey, outFormat, setOutFormat,
     visibleFields, allFields, viewGroups, outputSchema,
   } = props;
 
   // 运行输出对象（ActorKit.exit(output) 回传），存在时展示在数据集上方
-  const runOutput = run?.output;
 
-  // 用户手动隐藏的列，在 viewKey 分组基础上进一步定制
-  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   // 查看条目详情
   const [selectedItem, setSelectedItem] = useState<DatasetItem | null>(null);
 
-  // 有效列 = visibleFields 去掉用户隐藏的列
-  const effectiveFields = useMemo(() => {
-    if (hiddenCols.size === 0) return visibleFields;
-    return visibleFields.filter(f => !hiddenCols.has(f));
-  }, [visibleFields, hiddenCols]);
+  // 长文本字段黑名单：数据集表格默认不展示正文/摘要类超长字段（所有 actor 通用，避免表格被大段文本撑爆）
+  const LONG_TEXT_FIELDS = new Set(['summary', 'content', 'description', 'text', 'body', 'html', 'detail']);
 
-  // 切换分组视图时重置列定制
-  useEffect(() => {
-    setHiddenCols(new Set());
-  }, [viewKey]);
+  // 有效列 = 当前视图分组的可见字段，过滤长文本字段
+  const effectiveFields = visibleFields.filter(f => !LONG_TEXT_FIELDS.has(f));
 
   // 动态测量表格可用高度，适配页面剩余空间
   const tableWrapRef = useRef<HTMLDivElement>(null);
@@ -261,48 +255,50 @@ export function Output(props: OutputTabProps) {
   }, [effectiveFields, datasetItems]);
 
   // 稳定的数据列定义 —— 仅字段/元数据变更时重建，翻页不触发
-  const stableColumns: ColumnsType<DatasetItem> = useMemo(() => {
-    const cols: ColumnsType<DatasetItem> = [];
+  const stableColumns: ColumnDef<DatasetItem, unknown>[] = useMemo(() => {
+    const cols: ColumnDef<DatasetItem, unknown>[] = [];
     effectiveFields.forEach(field => {
       const meta = columnMeta[field] || { coverage: 0, numeric: false, image: false };
       const label = columnLabels[field] || fieldLabel(field);
 
       cols.push({
-        title: () => (
+        id: field,
+        size: meta.image ? 60 : 250,
+        header: () => (
           <Flex align="center" gap={4} wrap="nowrap">
-            <Text strong >{label}</Text>
+            <Text strong>{label}</Text>
             <Tag className="text-xs">{meta.coverage}%</Tag>
           </Flex>
         ),
-        key: field,
-        width: meta.image ? 60 : undefined,
-        render: (_: unknown, record: DatasetItem) => renderCell(itemData(record)[field]),
+        cell: (ctx) => renderCell(itemData(ctx.row.original)[field]),
       });
     });
     return cols;
   }, [effectiveFields, columnMeta, columnLabels]);
 
   // 行号列与数据列分离，避免翻页时重建全部列定义
-  const columns: ColumnsType<DatasetItem> = useMemo(() => {
-    const rowNumCol = {
-      title: () => <Text type="secondary">#</Text>,
-      key: '_row_num' as const,
-      width: 48,
-      align: 'center' as const,
-      render: (_: unknown, __: unknown, idx: number) => (
-        <Text type="secondary">{(page - 1) * pageSize + idx + 1}</Text>
+  const columns: ColumnDef<DatasetItem, unknown>[] = useMemo(() => {
+    const rowNumCol: ColumnDef<DatasetItem, unknown> = {
+      id: '_row_num',
+      size: 60,
+      minSize: 60,
+      maxSize: 60,
+      header: () => <Text type="secondary">#</Text>,
+      cell: (ctx) => (
+        <Text type="secondary" className="tabular-nums">{(page - 1) * pageSize + ctx.row.index + 1}</Text>
       ),
     };
-    const actionCol = {
-      title: () => <Text type="secondary">操作</Text>,
-      key: '_action' as const,
-      width: 56,
-      align: 'center' as const,
-      render: (_: unknown, record: DatasetItem) => (
-        <Tooltip title="查看条目详情">
+    const actionCol: ColumnDef<DatasetItem, unknown> = {
+      id: '_action',
+      size: 70,
+      minSize: 70,
+      maxSize: 70,
+      header: '操作',
+      cell: (ctx) => (
+        <Tooltip title="查看详情">
           <Button type="text" size="small"
             icon={<EyeOutlined />}
-            onClick={(e) => { e.stopPropagation(); setSelectedItem(record); }}
+            onClick={(e) => { e.stopPropagation(); setSelectedItem(ctx.row.original); }}
           />
         </Tooltip>
       ),
@@ -321,7 +317,11 @@ export function Output(props: OutputTabProps) {
     if (!datasetId) {
       return fill(
         <Flex justify="center" align="center" className="h-full">
-          <Empty description="该运行未产出数据。可检查输入配置后重新运行，或查看日志了解详情。" />
+          <Empty
+            description={datasetMissing
+              ? '该运行的数据集已被删除，输出数据不可用。'
+              : '该运行未产出数据。可检查输入配置后重新运行，或查看日志了解详情。'}
+          />
         </Flex>,
       );
     }
@@ -347,44 +347,22 @@ export function Output(props: OutputTabProps) {
       );
     }
 
-    return (
-      <div ref={tableWrapRef} className="min-h-0 flex-1 overflow-hidden">
-        <Table<DatasetItem>
-          rowKey={(it, i) => it.id || `row-${i}`}
-          bordered
-          dataSource={datasetItems}
-          columns={columns}
-          loading={dsLoading}
-          pagination={{
-            current: page,
-            pageSize,
-            total: datasetTotal,
-            onChange: (p, ps) => { setPage(p); if (ps !== pageSize) setPageSize(ps); },
-            showSizeChanger: true,
-            pageSizeOptions: [10, 25, 50, 100, 500, 1000],
-            showQuickJumper: true,
-            showTotal: (total) => `共 ${total} 条`,
-            size: 'small',
-          }}
-          virtual
-          tableLayout="fixed"
-          size="small"
-          scroll={{ x: 'max-content', y: scrollY }}
-        />
-      </div>
-    );
-  }, [datasetId, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY, effectiveFields.length]);
+    return <DatasetTable
+      datasetItems={datasetItems}
+      columns={columns}
+      dsLoading={dsLoading}
+      page={page}
+      pageSize={pageSize}
+      datasetTotal={datasetTotal}
+      tableWrapRef={tableWrapRef}
+      setPage={setPage}
+      setPageSize={setPageSize}
+      onRowClick={(item) => setSelectedItem(item)}
+    />;
+  }, [datasetId, datasetMissing, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY, effectiveFields.length]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {runOutput && typeof runOutput === 'object' && Object.keys(runOutput).length > 0 && (
-        <Card size="small" title="运行输出" className="mb-3">
-          <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-6">
-            {JSON.stringify(runOutput, null, 2)}
-          </pre>
-        </Card>
-      )}
-
       <Flex align="center" gap="16px" wrap="wrap" >
         {viewButtons.length > 1 && (
           <Segmented
@@ -404,57 +382,6 @@ export function Output(props: OutputTabProps) {
           >
             在新标签页中预览
           </Link>
-        )}
-
-        {datasetId && allFields.length > 0 && (
-          <Popover
-            content={
-              <div className="min-w-[180px]">
-                <Flex justify="space-between" align="center" className="mb-1">
-                  <Text type="secondary" className="text-xs">
-                    {effectiveFields.length}/{allFields.length} 列显示中
-                  </Text>
-                  <Space size={0}>
-                    <Button type="link" size="small" className="p-1 text-xs" onClick={() => setHiddenCols(new Set())}>
-                      全选
-                    </Button>
-                    <Button type="link" size="small" className="p-1 text-xs" onClick={() => setHiddenCols(new Set(allFields))}>
-                      清除
-                    </Button>
-                  </Space>
-                </Flex>
-                <div className="max-h-[300px] overflow-auto">
-                  {allFields.map(field => {
-                    const checked = !hiddenCols.has(field);
-                    return (
-                      <div key={field} className="py-1">
-                        <Checkbox
-                          checked={checked}
-                          onChange={() => {
-                            setHiddenCols(prev => {
-                              const next = new Set(prev);
-                              if (checked) next.add(field);
-                              else next.delete(field);
-                              return next;
-                            });
-                          }}
-                        >
-                          <Text className="text-xs">{fieldLabel(field)}</Text>
-                        </Checkbox>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            }
-            title="列设置"
-            trigger="click"
-            placement="bottomRight"
-          >
-            <Button type="text" size="small" icon={<SettingOutlined />}>
-              列设置
-            </Button>
-          </Popover>
         )}
 
         <Segmented
@@ -479,6 +406,103 @@ export function Output(props: OutputTabProps) {
       >
         {selectedItem && <ItemDetail item={selectedItem} />}
       </Drawer>
+    </div>
+  );
+}
+
+// ==================== DatasetTable：@tanstack/react-table 自绘表格 ====================
+
+interface DatasetTableProps {
+  datasetItems: DatasetItem[]
+  columns: ColumnDef<DatasetItem, unknown>[]
+  dsLoading: boolean
+  page: number
+  pageSize: number
+  datasetTotal: number
+  scrollY?: number
+  tableWrapRef: React.RefObject<HTMLDivElement | null>
+  setPage: (p: number | ((p: number) => number)) => void
+  setPageSize: (ps: number) => void
+  onRowClick: (item: DatasetItem) => void
+}
+
+/** @tanstack/react-table 自绘表格（替代 antd Table） */
+function DatasetTable({
+  datasetItems, columns, dsLoading, page, pageSize, datasetTotal,
+  tableWrapRef, setPage, setPageSize, onRowClick,
+}: DatasetTableProps) {
+  const table = useReactTable({
+    data: datasetItems,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  return (
+    <div ref={tableWrapRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="w-full border-collapse text-sm" style={{ tableLayout: 'fixed', minWidth: 900 }}>
+          <thead className="sticky top-0 z-10 bg-bg-muted">
+            {table.getHeaderGroups().map((hg) => (
+              <tr key={hg.id} className="border-b border-line">
+                {hg.headers.map((header, idx) => {
+                  // 最后一列（操作列）固定在右侧，横向滚动时不随内容移动
+                  const isLast = idx === hg.headers.length - 1;
+                  return (
+                    <th
+                      key={header.id}
+                      className={`th !py-2 font-medium${isLast ? ' sticky right-0 z-20 !bg-bg-muted' : ''}`}
+                      style={{ width: header.getSize() }}
+                    >
+                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row) => (
+              <tr
+                key={row.id}
+                className="cursor-pointer border-b border-line transition-colors hover:bg-bg-muted"
+                onClick={() => onRowClick(row.original)}
+              >
+                {row.getVisibleCells().map((cell, idx) => {
+                  const isLast = idx === row.getVisibleCells().length - 1;
+                  return (
+                    <td key={cell.id} className={`td !py-1.5 align-middle${isLast ? ' sticky right-0 z-10 !bg-surface' : ''}`}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {table.getRowModel().rows.length === 0 && !dsLoading && (
+              <tr>
+                <td colSpan={columns.length} className="py-10 text-center">
+                  <Empty description="暂无数据" />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {datasetTotal > 0 && (
+        <Flex justify="flex-end" className="border-t border-line px-3 py-2">
+          <Pagination
+            current={page}
+            pageSize={pageSize}
+            total={datasetTotal}
+            onChange={(p, ps) => { setPage(p); if (ps !== pageSize) setPageSize(ps); }}
+            showSizeChanger
+            pageSizeOptions={[10, 25, 50, 100, 500, 1000]}
+            showQuickJumper
+            showTotal={(total) => `共 ${total} 条`}
+            size="small"
+          />
+        </Flex>
+      )}
     </div>
   );
 }

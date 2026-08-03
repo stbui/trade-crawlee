@@ -24,23 +24,22 @@ interface AiChatPanelProps {
   fullWidth?: boolean
 }
 
-/** AI 开关按钮（挂在编辑器工具栏上） */
+/** AI 开关按钮（挂在编辑器工具栏上，antd Button 基座 + 主题色态） */
 export const AiToggleBtn = ({
-  $active, children, className, ...rest
-}: { $active?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button
-    type="button"
-    {...rest}
+  $active, children, className, onClick, title,
+}: { $active?: boolean; children?: React.ReactNode } & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'title' | 'className'>) => (
+  <Button
+    type="text"
+    onClick={onClick}
+    title={title}
     className={cn(
-      'inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-lg font-medium',
-      $active
-        ? 'border-primary bg-primary/5 text-primary'
-        : 'border-line bg-bg-muted text-body hover:border-primary hover:text-primary',
+      'gap-2 text-lg font-medium',
+      $active ? 'text-primary' : 'text-body hover:text-primary',
       className,
     )}
   >
     {children}
-  </button>
+  </Button>
 );
 
 export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, inputSchema, onApplyCode, fullWidth }: AiChatPanelProps) {

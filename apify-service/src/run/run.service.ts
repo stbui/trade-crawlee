@@ -6,7 +6,7 @@
 
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { eq, and, desc, asc, sql, count, like } from 'drizzle-orm';
+import { eq, and, desc, asc, sql, count, sum, like } from 'drizzle-orm';
 import { ScraperService } from '../scraper/scraper.service';
 import type { ScraperConfig } from '../scraper/scraper.dtos';
 import type { ChildProcess } from 'child_process';
@@ -16,6 +16,7 @@ import {
   apifyRunTable,
   apifyRunLogTable,
   apifyActorTable,
+  apifyTaskTable,
   apifyDatasetTable,
   apifyDatasetItemTable,
   apifyKvStoreTable,
@@ -154,6 +155,7 @@ export class RunService {
   async getRunList(filter?: {
     actorId?: string;
     status?: string;
+    triggerType?: string;
     offset?: number;
     limit?: number;
     days?: number;
@@ -167,6 +169,8 @@ export class RunService {
       conditions.push(eq(apifyRunTable.actor_id, filter.actorId));
     if (filter?.status)
       conditions.push(eq(apifyRunTable.status, filter.status));
+    if (filter?.triggerType)
+      conditions.push(eq(apifyRunTable.trigger_type, filter.triggerType));
     if (filter?.days && filter.days > 0) {
       const cutoff = new Date(
         Date.now() - filter.days * 86400000,
@@ -597,6 +601,7 @@ export class RunService {
     input?: any,
     triggerType?: string,
     userId?: string,
+    taskId?: string,
   ): Promise<string> {
     this.logger.log(
       `执行 Actor: actorId=${actorId}, triggerType=${triggerType}`,
@@ -692,6 +697,7 @@ export class RunService {
       .values({
         id,
         actor_id: actorId,
+        task_id: taskId ?? '',
         run_number: runNumber,
         status: 'running',
         trigger_type: triggerType ?? 'manual',
@@ -1088,13 +1094,14 @@ export class RunService {
     const drizzle = await this.db.getDb();
     const ts = now();
 
-    // 先查 run 行（actor_id / dataset_id / status / kv_store_id），再做更新——保证更新失败也不影响 actor 状态回写
+    // 先查 run 行（actor_id / dataset_id / status / kv_store_id / task_id），再做更新——保证更新失败也不影响 actor 状态回写
     const runRows = await drizzle
       .select({
         actorId: apifyRunTable.actor_id,
         datasetId: apifyRunTable.dataset_id,
         kvStoreId: apifyRunTable.kv_store_id,
         status: apifyRunTable.status,
+        taskId: apifyRunTable.task_id,
       })
       .from(apifyRunTable)
       .where(eq(apifyRunTable.id, runId))
@@ -1134,6 +1141,15 @@ export class RunService {
           .execute())[0]?.c ?? 0
       : undefined;
 
+    // 校准 requests_count：以该运行请求队列的 handled 总数为准（创建时默认 0，从未回填）
+    const rqCalibrated = runId
+      ? (await drizzle
+          .select({ c: sum(apifyRequestQueueTable.handled_request_count) })
+          .from(apifyRequestQueueTable)
+          .where(eq(apifyRequestQueueTable.run_id, runId))
+          .execute())[0]?.c ?? 0
+      : undefined;
+
     const updateData: Record<string, unknown> = {
       updated_at: ts,
       duration_ms: durationMs || 0,
@@ -1146,6 +1162,7 @@ export class RunService {
       updateData.error = effectiveError || '';
     }
     if (calibrated !== undefined) updateData.items_count = calibrated;
+    if (rqCalibrated !== undefined) updateData.requests_count = Number(rqCalibrated) || 0;
     if (datasetId) updateData.dataset_id = datasetId;
     if (outputValue !== null) updateData.output = JSON.stringify(outputValue);
     await drizzle
@@ -1153,6 +1170,20 @@ export class RunService {
       .set(updateData)
       .where(eq(apifyRunTable.id, runId))
       .execute();
+
+    // 回写所属任务（任务触发的运行）：运行次数 +1 + 最近运行状态
+    if (runRow?.taskId && !preserveAborted) {
+      await drizzle
+        .update(apifyTaskTable)
+        .set({
+          total_runs: sql`${apifyTaskTable.total_runs} + 1`,
+          last_run_at: ts,
+          last_run_status: effectiveStatus.toUpperCase(),
+          updated_at: ts,
+        })
+        .where(eq(apifyTaskTable.id, runRow.taskId))
+        .execute();
+    }
 
     if (runRow && !preserveAborted) {
       await drizzle

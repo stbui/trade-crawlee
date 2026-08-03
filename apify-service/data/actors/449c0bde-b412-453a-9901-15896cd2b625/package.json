@@ -1,0 +1,9 @@
+{
+  "name": "449c0bde-b412-453a-9901-15896cd2b625",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "apify": "^3.7.2",
+    "crawlee": "^3.17.0"
+  }
+}

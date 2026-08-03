@@ -1,215 +1,22 @@
 'use client';
 
 /**
- * Actor Saved Tasks 页 — 显示与此 Actor 关联的定时任务
+ * ActorSavedTasksPage — Actor 详情·已保存任务子页（薄壳）
+ * 表格/数据/筛选/操作复用全局 TasksTable（传入 actorId 自动过滤该执行器的任务）。
  */
 
-import { useList, useDelete, useCustomMutation } from '@refinedev/core';
-import { SearchOutlined, PlayCircleOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
-import { App, Input, Button, Table, Space, Tooltip, Popconfirm } from 'antd';
-import { useState, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router';
-import { ContentContainer, StatusBadgeIcon , TableSkeleton } from '@/components';
-import PageLoader from '@/components/page-loader';
-import type { Task } from '@/types';
+import { useParams } from 'react-router';
 
-/* ================================================================
-   工具函数
-   ================================================================ */
+import { ContentContainer } from '@/components';
 
-function fmtDate(t: string | undefined | null): string {
-  if (!t) return '—';
-  const d = new Date(t);
-  return d.toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).replace('T', ' ').slice(0, 16);
-}
-
-/* ================================================================
-   主组件
-   ================================================================ */
-
-const PAGE_SIZE = 20;
+import { TasksTable } from '../tasks/list';
 
 export default function ActorSavedTasksPage() {
-  const { message } = App.useApp();
   const { actorId } = useParams<{ actorId: string }>();
-  const navigate = useNavigate();
-
-  // ── 数据 ──
-  const { query: q, result: r } = useList<Task>({
-    resource: 'tasks',
-    pagination: { mode: 'off' },
-    filters: actorId ? [{ field: 'actorId', operator: 'eq', value: actorId }] : undefined,
-  });
-  const { mutateAsync: runTask } = useCustomMutation();
-  const { mutateAsync: deleteTask } = useDelete();
-  const tasks = (r?.data ?? []) as Task[];
-  const loading = q?.isLoading ?? false;
-
-  const [search, setSearch] = useState('');
-
-  // ── 删除任务 ──
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  const handleDelete = useCallback(async (taskId: string) => {
-    setDeletingId(taskId);
-    try {
-      await deleteTask({ resource: 'tasks', id: taskId });
-      message.success('任务已删除');
-    } catch (e: unknown) {
-      message.error(e instanceof Error ? e.message : '删除失败');
-    } finally {
-      setDeletingId(null);
-    }
-  }, [deleteTask]);
-
-  // ── 运行任务 ──
-  const handleRun = useCallback(async (taskId: string) => {
-    try {
-      await runTask({ url: `/tasks/${taskId}/run`, method: 'post', values: {} });
-    } catch { /* runTask 内部已提示错误 */ }
-  }, [runTask]);
-
-  // ── 过滤 ──
-  const list = useMemo(() => {
-    let data = tasks || [];
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      data = data.filter(t => t.name.toLowerCase().includes(q));
-    }
-    return data;
-  }, [tasks, search]);
-
-  // ── 列定义 ──
-  const columns = useMemo(() => [
-    {
-      title: '任务名称',
-      dataIndex: 'name',
-      key: 'name',
-      width: 220,
-      render: (v: string, r: Task) => (
-        <a onClick={() => navigate(`/apify/actors/tasks/${r.id}`)} className="font-medium cursor-pointer">
-          {v}
-        </a>
-      ),
-    },
-    {
-      title: '描述',
-      dataIndex: 'description',
-      key: 'description',
-      ellipsis: true,
-      render: (v: string) => v || '—',
-    },
-    {
-      title: '运行次数',
-      dataIndex: 'totalRuns',
-      key: 'totalRuns',
-      width: 100,
-      align: 'right' as const,
-      sorter: (a: Task, b: Task) => (a.totalRuns || 0) - (b.totalRuns || 0),
-      render: (v: number) => <span style={{ color: '#171717' }}>{v ?? 0}</span>,
-    },
-    {
-      title: '上次运行状态',
-      dataIndex: 'lastRunStatus',
-      key: 'lastRunStatus',
-      width: 140,
-      render: (v: string | undefined) =>
-        v ? <StatusBadgeIcon status={v} /> : <span style={{ color: '#999' }}>—</span>,
-    },
-    {
-      title: '上次运行时间',
-      dataIndex: 'lastRunAt',
-      key: 'lastRunAt',
-      width: 170,
-      sorter: (a: Task, b: Task) =>
-        new Date(a.lastRunAt || 0).getTime() - new Date(b.lastRunAt || 0).getTime(),
-      render: (v: string) => <span className="text-sm text-muted">{fmtDate(v)}</span>,
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 170,
-      sorter: (a: Task, b: Task) =>
-        new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
-      render: (v: string) => <span className="text-sm text-muted">{fmtDate(v)}</span>,
-    },
-    {
-      title: '操作',
-      key: 'action',
-      width: 200,
-      render: (_: unknown, r: Task) => {
-        const stopClick = (e: React.MouseEvent) => e.stopPropagation();
-        return (
-          <Space size="small" onClick={stopClick}>
-            <Tooltip title="运行任务">
-              <Button type="link" size="small" icon={<PlayCircleOutlined />}
-                loading={false}
-                onClick={() => handleRun(r.id)}>
-                运行
-              </Button>
-            </Tooltip>
-            <Tooltip title="查看详情">
-              <Button type="link" size="small" icon={<EyeOutlined />}
-                onClick={() => navigate(`/apify/actors/tasks/${r.id}`)}>
-                详情
-              </Button>
-            </Tooltip>
-            <Popconfirm
-              title="确认删除"
-              description={`确定要删除任务「${r.name}」吗？`}
-              onConfirm={() => handleDelete(r.id)}
-              okText="删除"
-              cancelText="取消"
-              okButtonProps={{ danger: true }}
-            >
-              <Tooltip title="删除任务">
-                <Button type="link" size="small" danger icon={<DeleteOutlined />}
-                  loading={deletingId === r.id}>
-                  删除
-                </Button>
-              </Tooltip>
-            </Popconfirm>
-          </Space>
-        );
-      },
-    },
-  ], [navigate, handleRun, handleDelete, deletingId]);
-
-  if (loading && !list.length) return <TableSkeleton />;
 
   return (
     <ContentContainer>
-      <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h2 className="m-0 text-2xl font-semibold text-body">已保存的任务</h2>
-        <Input
-          placeholder="搜索任务名称..."
-          prefix={<SearchOutlined />}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="w-[240px]"
-          allowClear
-        />
-        <div className="flex-1" />
-      </div>
-
-      <Table
-        rowKey="id"
-        dataSource={list}
-        columns={columns}
-        size="small"
-        pagination={{
-          pageSize: PAGE_SIZE,
-          showSizeChanger: false,
-          showQuickJumper: true,
-          showTotal: (total) => `共 ${total} 个任务`,
-        }}
-        onRow={(record) => ({
-          onClick: () => navigate(`/apify/actors/tasks/${record.id}`),
-          className: 'cursor-pointer',
-        })}
-        locale={{ emptyText: '暂无已保存的任务' }}
-      />
+      <TasksTable actorId={actorId} />
     </ContentContainer>
   );
 }

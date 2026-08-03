@@ -9,7 +9,8 @@ import {
   ApiOutlined,
 } from '@ant-design/icons';
 import { App, Tabs, Badge, Button, Result, Space, Flex } from 'antd';
-import { useState } from 'react';
+import type { TabsProps } from 'antd';
+import { useCallback, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 
 import { useOne, useList, useCustomMutation } from '@refinedev/core';
@@ -24,8 +25,10 @@ import { ExportModalContent, ApiModalContent, IntegrateModalContent } from './mo
 import { Output } from './output';
 import { Storage } from './storage';
 import { LiveViewTab, IntegrationsTab } from './tabs';
-import type { TabDef } from './utils';
-import type { Run, Actor } from '../../types';
+import type { Run, Actor, DatasetItem } from '../../types';
+
+/** 可用 tab key（hash 路由） */
+const TAB_KEYS = ['output', 'log', 'input', 'storage', 'live-view', 'integrations'];
 
 export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: string; onBack?: () => void } = {}) {
   const { runId: paramRunId } = useParams<{ runId: string }>();
@@ -34,53 +37,58 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const navigate = useNavigate();
   const { modal, message } = App.useApp();
 
-  const { query: runQ, result: runResult } = useOne({ resource: 'runs', id: runId ?? '', queryOptions: { enabled: !!runId } });
+  const { query: runQ, result: runResult } = useOne<Run>({ resource: 'runs', id: runId ?? '', queryOptions: { enabled: !!runId } });
   const { mutateAsync: abortMutation } = useCustomMutation();
   const { mutateAsync: retryMutation } = useCustomMutation();
-  const run = runResult as Run | null;
+  const run = runResult ?? null;
   const loading = runQ?.isLoading ?? false;
-  const refetchRun = runQ?.refetch ?? (() => {});
+  const refetchRun = runQ?.refetch ?? (() => { });
 
   const datasetId = run?.defaultDatasetId || '';
-  const { query: dsQuery, result: dsResult } = useList({
+  const { query: dsQuery, result: dsResult } = useList<DatasetItem>({
     resource: datasetId ? `datasets/${datasetId}/items` : '',
     pagination: { mode: 'off' },
     queryOptions: { enabled: !!datasetId },
+    // 数据集已被删除（404）时页面展示空态而非全局报错；其他错误保留默认提示
+    errorNotification: (error) => ((error as { statusCode?: number })?.statusCode === 404 ? false : undefined),
   });
-  const datasetItems = (dsResult?.data ?? []) as any[];
+  const datasetItems = dsResult?.data ?? [];
   const datasetTotal = dsResult?.total ?? 0;
   const dsLoading = dsQuery?.isLoading ?? false;
 
+  // 运行引用的数据集可能已被删除（Storage 页删除）→ 输出/存储子页降级为空态，不再请求
+  const datasetMissing = !!datasetId && (dsQuery?.error as { statusCode?: number } | undefined)?.statusCode === 404;
+  const effectiveDatasetId = datasetMissing ? '' : datasetId;
+
   // 邻居 runs — 获取最近 runs 列表定位 prev/next
   // TODO: 替换为轻量 API 端点只返回 prev/next ID
-  const { result: neighborResult } = useList({
+  // 邻居 runs：只需前后两条定位 prev/next（TODO: 替换为轻量 API 端点）
+  const { result: neighborResult } = useList<Run>({
     resource: 'runs',
-    pagination: { pageSize: 20, currentPage: 1 },
+    pagination: { pageSize: 10, currentPage: 1 },
     queryOptions: { enabled: !!runId },
   });
-  const neighborItems = (neighborResult?.data ?? []) as any[];
+  const neighborItems = neighborResult?.data ?? [];
   const runIdx = neighborItems.findIndex((r: any) => r.id === runId);
   const prevRun = runIdx < neighborItems.length - 1 ? neighborItems[runIdx + 1]?.id : null;
   const nextRun = runIdx > 0 ? neighborItems[runIdx - 1]?.id : null;
 
   const baseRunPath = run?.actorId ? `/apify/actors/${run.actorId}/runs` : '/apify/actors/runs';
   const rawTab = hash?.replace('#', '') || 'output';
-  const TAB_KEYS = ['output', 'log', 'input', 'storage', 'live-view', 'integrations'];
-  const activeTab = TAB_KEYS.includes(rawTab) ? rawTab : 'output';
+  const activeTab = (TAB_KEYS.includes(rawTab) ? rawTab : 'output') as (typeof TAB_KEYS)[number];
 
-  const abortRun = async (id: string) => {
+  const abortRun = useCallback(async (id: string) => {
     await abortMutation({ url: `/actor-runs/${id}/abort`, method: 'post', values: {} });
-  };
-  const retryRun = async (r: any, fromStart: boolean): Promise<string | undefined> => {
+  }, [abortMutation]);
+  const retryRun = useCallback(async (r: Run, fromStart: boolean): Promise<string | undefined> => {
     const result = await retryMutation({ url: `/acts/${r.actorId}/runs`, method: 'post', values: { input: r.input ?? {}, fromStart } });
     return (result?.data as any)?.runId as string | undefined;
-  };
+  }, [retryMutation]);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [viewKey, setViewKey] = useState('overview');
   const [outFormat, setOutFormat] = useState<'table' | 'json'>('table');
-  const [showDetails, setShowDetails] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showApi, setShowApi] = useState(false);
   const [showIntegrate, setShowIntegrate] = useState(false);
@@ -89,18 +97,18 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
     run, retryRun, abortRun, refetchRun, navigate, modal, message, baseRunPath,
   });
 
-  const { liveLogs, logStatus, logRef } = useSSELog(runId, activeTab);
+  const { liveLogs, logStatus, logRef, truncated } = useSSELog(runId, activeTab);
   useRunPolling(runId, run?.status, refetchRun, () => dsQuery?.refetch?.());
 
   const { allFields, viewGroups, visibleFields } = useDatasetFields(datasetItems || [], viewKey);
 
-  const { result: schemaActor } = useOne({ resource: 'actors', id: run?.actorId ?? '', queryOptions: { enabled: !!run?.actorId } });
-  const outputSchema = (schemaActor as Actor | undefined)?.outputSchema as Record<string, unknown> | undefined;
+  const { result: schemaActor } = useOne<Actor>({ resource: 'actors', id: run?.actorId ?? '', queryOptions: { enabled: !!run?.actorId } });
+  const outputSchema = schemaActor?.outputSchema as Record<string, unknown> | undefined;
 
   if (loading) return <DetailSkeleton />;
 
   if (!run) return (
-    <Flex justify="center" align="center" style={{ minHeight: '60vh' }}>
+    <Flex justify="center" align="center" className="min-h-[60vh]">
       <Result
         status="404"
         title="运行记录不存在"
@@ -110,24 +118,125 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
     </Flex>
   );
 
-  const tabs: TabDef[] = [
-    { k: 'output', label: '输出', icon: <TableOutlined />, badge: datasetTotal > 0 ? datasetTotal : undefined },
-    { k: 'log', label: '日志', icon: <FileTextOutlined /> },
-    { k: 'input', label: '输入', icon: <CodeOutlined /> },
-    { k: 'storage', label: '存储', icon: <DatabaseOutlined /> },
-    { k: 'live-view', label: '实时视图', icon: <EyeOutlined />, disabled: run.status !== 'running' },
-    { k: 'integrations', label: '触发集成', icon: <ApiOutlined /> },
+  /** tab 切换：同步 URL hash */
+  const handleTabChange = (key: string) => navigate(`#${key}`, { replace: true });
+
+  /** antd Tabs items（规范：每个 tab 直接定义 label 与 children，无中间分发） */
+  const tabItems: TabsProps['items'] = [
+    {
+      key: 'output',
+      label: (
+        <Space size={4}>
+          <TableOutlined />
+          输出
+          {datasetTotal > 0 && <Badge count={datasetTotal} size="small" />}
+        </Space>
+      ),
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <Output
+            run={run}
+            datasetId={effectiveDatasetId}
+            datasetMissing={datasetMissing}
+            datasetItems={datasetItems || []}
+            datasetTotal={datasetTotal}
+            dsLoading={dsLoading}
+            page={page}
+            pageSize={pageSize}
+            setPage={setPage}
+            setPageSize={setPageSize}
+            viewKey={viewKey}
+            setViewKey={setViewKey}
+            outFormat={outFormat}
+            setOutFormat={setOutFormat}
+            visibleFields={visibleFields}
+            allFields={allFields}
+            viewGroups={viewGroups}
+            outputSchema={outputSchema}
+          />
+        </div>
+      ),
+    },
+    {
+      key: 'log',
+      label: (
+        <Space size={4}>
+          <FileTextOutlined />
+          日志
+        </Space>
+      ),
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <Log liveLogs={liveLogs} logStatus={logStatus} logRef={logRef} truncated={truncated} />
+        </div>
+      ),
+    },
+    {
+      key: 'input',
+      label: (
+        <Space size={4}>
+          <CodeOutlined />
+          输入
+        </Space>
+      ),
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <Input run={run} />
+        </div>
+      ),
+    },
+    {
+      key: 'storage',
+      label: (
+        <Space size={4}>
+          <DatabaseOutlined />
+          存储
+        </Space>
+      ),
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <Storage datasetId={effectiveDatasetId} datasetTotal={datasetTotal} run={run} />
+        </div>
+      ),
+    },
+    {
+      key: 'live-view',
+      label: (
+        <Space size={4}>
+          <EyeOutlined />
+          实时视图
+        </Space>
+      ),
+      disabled: run.status !== 'running',
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <LiveViewTab run={run} />
+        </div>
+      ),
+    },
+    {
+      key: 'integrations',
+      label: (
+        <Space size={4}>
+          <ApiOutlined />
+          触发集成
+        </Space>
+      ),
+      children: (
+        <div className="flex h-full min-h-0 flex-col">
+          <IntegrationsTab run={run} />
+        </div>
+      ),
+    },
   ];
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div className="flex h-screen flex-col">
       <RunHeader
         run={run}
         prevRun={prevRun}
         nextRun={nextRun}
         baseRunPath={baseRunPath}
-        showDetails={showDetails}
-        onShowDetails={setShowDetails}
         onBack={() => onBack ? onBack() : navigate(run.actorId ? `/apify/actors/${run.actorId}/runs` : '/apify/actors/runs')}
         onNavigate={navigate}
         onPrevRun={() => prevRun && navigate(`${baseRunPath}/${prevRun}`)}
@@ -141,48 +250,11 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
 
       <Tabs
         activeKey={activeTab}
-        onChange={k => navigate(`#${k}`, { replace: true })}
-        items={tabs.map(t => ({
-          key: t.k,
-          disabled: t.disabled,
-          label: (
-            <Space size={4}>
-              {t.icon}
-              {t.label}
-              {t.badge !== undefined && <Badge count={t.badge} size="small" />}
-            </Space>
-          ),
-        }))}
+        onChange={handleTabChange}
+        items={tabItems}
       />
 
-      <div style={{ display: activeTab === 'output' ? 'flex' : 'none', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        <Output
-          run={run}
-          datasetId={datasetId}
-          datasetItems={datasetItems || []}
-          datasetTotal={datasetTotal}
-          dsLoading={dsLoading}
-          page={page}
-          pageSize={pageSize}
-          setPage={setPage}
-          setPageSize={setPageSize}
-          viewKey={viewKey}
-          setViewKey={setViewKey}
-          outFormat={outFormat}
-          setOutFormat={setOutFormat}
-          visibleFields={visibleFields}
-          allFields={allFields}
-          viewGroups={viewGroups}
-          outputSchema={outputSchema}
-        />
-      </div>
-      {activeTab === 'log' && <Log liveLogs={liveLogs} logStatus={logStatus} logRef={logRef} />}
-      {activeTab === 'input' && <Input run={run} />}
-      {activeTab === 'storage' && <Storage datasetId={datasetId} datasetTotal={datasetTotal} run={run} />}
-      {activeTab === 'live-view' && <LiveViewTab run={run} />}
-      {activeTab === 'integrations' && <IntegrationsTab run={run} />}
-
-      {showExport && <ExportModalContent datasetId={datasetId} onClose={() => setShowExport(false)} />}
+      {showExport && <ExportModalContent datasetId={effectiveDatasetId} onClose={() => setShowExport(false)} />}
       {showApi && <ApiModalContent run={run} onClose={() => setShowApi(false)} />}
       {showIntegrate && (
         <IntegrateModalContent

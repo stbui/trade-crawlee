@@ -30,6 +30,26 @@
       "default": 5,
       "minimum": 1,
       "maximum": 20
+    },
+    "config": {
+      "title": "站点配置覆盖（可选）",
+      "type": "object",
+      "description": "覆盖默认站点配置，适配其他同构站点无需改代码。支持字段：name / baseUrl / listPath / pagination.type（trs|suffix|param）/ listPage（urlPattern、items.container、items.link）/ detailPage（title、time、source、content、unwrap）",
+      "prefill": {},
+      "properties": {
+        "name": {
+          "title": "站点名称",
+          "type": "string"
+        },
+        "baseUrl": {
+          "title": "站点根 URL",
+          "type": "string"
+        },
+        "listPath": {
+          "title": "列表栏目路径",
+          "type": "string"
+        }
+      }
     }
   }
 }

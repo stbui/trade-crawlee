@@ -1,0 +1,38 @@
+{
+  "title": "永州公共资源交易-招标公告 输入配置",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "startPage": {
+      "type": "integer",
+      "title": "起始页码",
+      "description": "第 1 页为 about-trade.html",
+      "default": 1,
+      "minimum": 1
+    },
+    "endPage": {
+      "type": "integer",
+      "title": "结束页码",
+      "description": "页大小 15 条，共约 218 页",
+      "default": 2,
+      "minimum": 1
+    },
+    "maxItems": {
+      "type": "integer",
+      "title": "最大采集条数",
+      "default": 50,
+      "minimum": 1
+    },
+    "maxConcurrency": {
+      "type": "integer",
+      "title": "并发数",
+      "default": 5
+    },
+    "incremental": {
+      "type": "boolean",
+      "title": "增量采集",
+      "description": "已采集 URL 跨运行去重",
+      "default": true
+    }
+  }
+}

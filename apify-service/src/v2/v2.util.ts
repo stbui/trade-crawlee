@@ -85,6 +85,8 @@ export function mapToActorRun(run: any): Record<string, unknown> {
   return {
     id: run.id,
     actorId: run.actorId,
+    actorName: run.actorName ?? null,
+    actorIcon: run.actorIcon ?? null,
     // 官方 ActorRun 字段名（getStreamedLog 等依赖 actId）
     actId: run.actorId,
     actorTaskId: null,
@@ -96,6 +98,7 @@ export function mapToActorRun(run: any): Record<string, unknown> {
     finishedAt: toDateOrNull(run.finishedAt),
     runNumber: run.runNumber ?? 0,
     triggerType: (run.triggerType ?? 'MANUAL').toUpperCase(),
+    origin: (run.triggerType ?? 'MANUAL').toUpperCase(),
     exitCode: run.status === 'succeeded' ? 0 : run.status === 'failed' || run.status === 'timeout' ? 1 : null,
     mode: 'DEVELOPMENT',
     defaultKeyValueStoreId: run.kvStoreId || null,
@@ -107,6 +110,7 @@ export function mapToActorRun(run: any): Record<string, unknown> {
     requestsCount: run.requestsCount ?? 0,
     retryCount: run.retryCount ?? 0,
     durationSecs: Math.round((run.durationMs ?? 0) / 1000),
+    durationMs: run.durationMs ?? 0,
     runTimeSecs: Math.round((run.runTimeSecs ?? 0)),
     memoryBytes: (run.memoryMb ?? 0) * 1024 * 1024,
     options: { maxTotalChargeUsd: 0 },

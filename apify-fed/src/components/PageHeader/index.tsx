@@ -32,7 +32,7 @@ export function PageHeader({ title, description, actions, backTo, onBack, border
         <div className="flex w-full items-center justify-between">
           <div className="flex items-center gap-3">
             {(backTo || onBack) && <BackButton to={backTo} onBack={onBack} />}
-            <div className="text-2xl font-semibold leading-8 text-body">
+            <div className="text-lg font-bold leading-8 text-body">
               {title}
             </div>
           </div>

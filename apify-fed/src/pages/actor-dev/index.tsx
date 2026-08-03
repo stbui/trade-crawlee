@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router';
 import { StrokeIcon, ICONS, PageHeader } from '@/components';
 import { cn } from '@/components/lib/cn';
 import AiChatPanel, { AiToggleBtn } from '@/components/AiChatPanel';
-import { apiFetch } from '../../lib/api-client';
+import { apiFetch, getToken } from '../../lib/api-client';
 
 
 interface Template {
@@ -65,7 +65,8 @@ export default function ActorDevPage(){
       const rid=j2?.runId||j2?.id;
       if(rid){
         addLog(`Run started: ${rid}`, 'green');
-        const evt=new EventSource(`/v2/actor-runs/${rid}/log/stream`);
+        const tk=getToken();
+        const evt=new EventSource(`/v2/actor-runs/${rid}/log/stream${tk?`?token=${encodeURIComponent(tk)}`:''}`);
         evt.onmessage=(e)=>{const d=JSON.parse(e.data);
           if(d.type==='log')addLog(`[${d.timestamp}] ${d.message}`);
           if(d.type==='status')addLog(`📊 Status: ${d.status}`, d.status==='succeeded'?'green':d.status==='failed'?'red':'yellow');

@@ -1,5 +1,5 @@
 /**
- * CrawleeUtils — 采集器公共工具层
+ * CrawleeUtils — 采集器公共工具层（官方 apify SDK 版）
  *
  * 从各执行器重复代码中抽取的共享函数，覆盖：
  *   - 编码检测与解码（GBK/GB2312 老政府站）
@@ -11,18 +11,16 @@
  * 设计原则：
  *   - 纯函数（不触网、不读环境）与 IO 包装分离，便于 node:test 单测
  *   - 依赖仅用动态 import（iconv-lite），缺包自动回退 UTF-8
+ *   - 状态存储与旧 ActorKit 兼容：kv_actor_<ACTOR_ID> store 的 state:<name> key（DB 数据零迁移）
  */
 
-import { ActorKit } from './actor-kit.mjs';
+import { KeyValueStore } from 'apify';
 
 // ==================== 编码检测与解码 ====================
 
 /**
  * 检测 HTML 字节流的字符集（纯函数，可单测）
  * 优先级：Content-Type header charset → HTML meta charset → utf-8
- * @param {Uint8Array|ArrayBuffer|Buffer} buffer
- * @param {string} contentType — Content-Type header 值（可为空）
- * @returns {string} 字符集名（小写，如 'utf-8' | 'gbk'）
  */
 export function detectCharset(buffer, contentType) {
   const ct = String(contentType || '');
@@ -48,9 +46,6 @@ export function detectCharset(buffer, contentType) {
 
 /**
  * 按字符集解码字节流（非 UTF-8 时动态加载 iconv-lite，缺包回退 UTF-8 容错解码）
- * @param {Uint8Array|ArrayBuffer|Buffer} buffer
- * @param {string} charset
- * @returns {Promise<string>}
  */
 export async function decodeBuffer(buffer, charset) {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer || []);
@@ -69,11 +64,6 @@ export async function decodeBuffer(buffer, charset) {
 
 /**
  * 抓取页面 HTML 并正确解码（IO 包装）
- * @param {string} url
- * @param {Object} [options]
- * @param {Object} [options.headers] — 附加请求头（默认带浏览器 UA）
- * @param {number} [options.timeoutMs=30000] — 请求超时
- * @returns {Promise<{ html: string, charset: string, status: number }>}
  */
 export async function fetchHtml(url, options = {}) {
   const headers = {
@@ -100,11 +90,6 @@ export async function fetchHtml(url, options = {}) {
 
 /**
  * 净化正文 HTML：解包指定标签、移除脚本样式、清 data-* 与 style 属性、去 Office 命名空间标签、压缩空白
- * @param {Function} $ — cheerio 实例
- * @param {Object} $container — 正文容器（cheerio 对象）
- * @param {Object} [options]
- * @param {string[]} [options.unwrap] — 需要解包的标签（如 ['span','strong']：保留文本仅去掉标签，不能 remove()）
- * @returns {string} 净化后的 HTML
  */
 export function sanitizeBody($, $container, options = {}) {
   if (!$container || !$container.length) return '';
@@ -139,9 +124,6 @@ export function sanitizeBody($, $container, options = {}) {
 
 /**
  * 解码数字实体。htmlparser2 序列化（.html()）会把非 ASCII 字符编码为 &#x...;（中文 一 → &#x4e00;）。
- * 数字实体只对应非 ASCII 字符，解码不会破坏 <>& 等 HTML 结构。
- * @param {string} str
- * @returns {string}
  */
 export function decodeNumericEntities(str) {
   return str
@@ -151,10 +133,6 @@ export function decodeNumericEntities(str) {
 
 /**
  * 取 HTML 的纯文本（cheerio text() 自动解码全部实体），压缩空白并截断（summary 用）
- * @param {Function} $ — cheerio 实例
- * @param {string} html
- * @param {number} [maxLen=200] — 截断长度；<=0 不截断
- * @returns {string}
  */
 export function plainText($, html, maxLen = 200) {
   const text = ($('<div>').html(html).text() || '').replace(/\s+/g, ' ').trim();
@@ -166,14 +144,7 @@ export function plainText($, html, maxLen = 200) {
 
 /**
  * 构建分页 URL（page <= 1 时返回原始 URL）
- * @param {string} baseUrl
- * @param {number} page
- * @param {Object} [options]
- * @param {'suffix'|'param'} [options.mode='suffix']
- *   - suffix: /path/name.shtml → /path/name_2.shtml（第 N 页文件名加 _N）
- *   - param:  /path/list.html?x=1 → /path/list.html?x=1&page=2（追加查询参数）
- * @param {string} [options.paramName='page']
- * @returns {string}
+ * @param {Object} [options] — { mode: 'suffix'|'param', paramName }
  */
 export function buildPageUrl(baseUrl, page, options = {}) {
   if (page <= 1) return baseUrl;
@@ -195,18 +166,73 @@ export function buildPageUrl(baseUrl, page, options = {}) {
   return `${baseUrl}${separator}${paramName}=${page}`;
 }
 
+// ==================== 状态存储（actor 级 KV，与旧 ActorKit 格式兼容） ====================
+
+/** actor 级状态 store（kv_actor_<ACTOR_ID>，跨运行保持） */
+let _stateStorePromise = null;
+function getStateStore() {
+  if (!_stateStorePromise) {
+    const storeName = `kv_actor_${process.env.ACTOR_ID || ''}`;
+    _stateStorePromise = KeyValueStore.open(storeName);
+  }
+  return _stateStorePromise;
+}
+
+/**
+ * 官方 SDK 的 setValue 只允许 key 含 a-zA-Z0-9!-_.'()（冒号非法）；
+ * 旧 ActorKit 状态 key 形如 `state:crawled:urls`（含冒号，数据已在 DB）。
+ * 兼容策略：
+ *   - 读：旧 key（含冒号）优先 —— getValue 对 key 校验宽松，能读旧数据（零迁移）
+ *   - 写：转义 key（`:` → `~3a`）—— setValue 校验严格，必须合法
+ * 两端经宿主 v2 API 一致映射，数据不分裂
+ */
+const LEGAL_KEY = (key) => key.replace(/:/g, '_');
+
+/**
+ * 读写 actor 级状态（旧 ActorKit.useState 语义：kv_actor_<id> 的 state:<name> key，JSON 序列化）
+ * 与旧实现同 store，跨迁移零丢失
+ */
+export async function useState(name, defaultValue) {
+  const store = await getStateStore();
+  const rawKey = `state:${name}`;
+  // 读：旧 key 优先（getValue 宽松，可读含冒号 key），转义 key 兜底
+  let raw = await store.getValue(rawKey);
+  if (raw === null || raw === undefined) {
+    raw = await store.getValue(LEGAL_KEY(rawKey));
+  }
+  let value;
+  if (raw !== null && raw !== undefined) {
+    try { value = JSON.parse(raw); } catch { value = raw; }
+  } else {
+    value = defaultValue;
+  }
+  return {
+    value,
+    update: async (v) => {
+      // 写：转义 key（setValue 严格，必须合法字符）；值直接传对象（crawlee 自动序列化）
+      await store.setValue(LEGAL_KEY(rawKey), v);
+      return true;
+    },
+  };
+}
+
 // ==================== 统计上报 ====================
 
-/** 保存采集统计到 KV（key: crawl:summary），失败时告警 */
+/** 保存采集统计到 KV（key: crawl:summary，写转义 key），失败时告警 */
 export async function saveCrawlSummary(summary) {
-  const ok = await ActorKit.setValue('crawl:summary', JSON.stringify(summary || {}, null, 2));
-  if (!ok) ActorKit.log.warn('保存采集统计失败 (crawl:summary)');
-  return ok;
+  try {
+    const store = await getStateStore();
+    await store.setValue(LEGAL_KEY('crawl:summary'), summary || {});
+    return true;
+  } catch (err) {
+    console.warn(`保存采集统计失败 (crawl:summary): ${err?.message || err}`);
+    return false;
+  }
 }
 
 /** 运行计数 +1（跨运行保持，依赖 actor 级 KV），返回新值 */
 export async function bumpRunCounter() {
-  const { value, update } = await ActorKit.useState('runCounter', 0);
+  const { value, update } = await useState('runCounter', 0);
   const next = (value || 0) + 1;
   await update(next);
   return next;
@@ -217,10 +243,6 @@ export async function bumpRunCounter() {
 /**
  * 已采集 URL 集合（纯内存实现，可单测）
  * - Set 按插入序排列，超 maxEntries 时移除最旧项
- * @param {string[]} [initialUrls]
- * @param {Object} [options]
- * @param {number} [options.maxEntries=20000]
- * @returns {{ size: Function, has: Function, add: Function, filter: Function, toArray: Function }}
  */
 export function createIncrementalSet(initialUrls = [], options = {}) {
   const { maxEntries = 20000 } = options;
@@ -247,16 +269,10 @@ export function createIncrementalSet(initialUrls = [], options = {}) {
  * 增量采集状态（内存 Set + 惰性持久化到 actor 级 KV）
  * - 列表页用 filter() 过滤已采集项，详情页成功后 add()
  * - flush() 才落 KV；进程崩溃会丢当次新增（下次运行重扫，站点幂等可接受）
- *
- * @param {string} key — KV state key（如 'crawled:urls'）
- * @param {Object} [options]
- * @param {boolean} [options.enabled=true] — false 时全部视为未采集（增量开关）
- * @param {number} [options.maxEntries=20000]
- * @returns {Promise<{ has: Function, add: Function, filter: Function, flush: Function, size: Function }>}
  */
 export async function createIncrementalState(key, options = {}) {
   const { enabled = true } = options;
-  const { value, update } = await ActorKit.useState(key, []);
+  const { value, update } = await useState(key, []);
   const inner = createIncrementalSet(Array.isArray(value) ? value : [], options);
   let dirty = false;
 

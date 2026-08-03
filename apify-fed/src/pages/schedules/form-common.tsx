@@ -35,25 +35,10 @@ export const CRON_PRESETS = [
   { label: '工作日每小时', value: '0 * * * 1-5' },
 ];
 
-// ─── 工具函数 ───
+// ─── 工具函数（共享实现见 utils.ts）───
 
-export function explainCron(cron: string): string {
-  if (!cron) return '';
-  const parts = cron.trim().split(/\s+/);
-  if (parts.length < 5) return cron;
-  const [m, h, dom, , dow] = parts;
-  const desc: string[] = [];
-  if (m === '*') desc.push('每分钟');
-  else if (m.startsWith('*/')) desc.push(`每 ${m.slice(2)} 分钟`);
-  else desc.push(`第 ${m} 分钟`);
-  if (h === '*') desc.push('每小时');
-  else if (h.startsWith('*/')) desc.push(`每 ${h.slice(2)} 小时`);
-  else desc.push(`${h} 点`);
-  if (dom === '*' && dow === '*') desc.push('每天');
-  else if (dow !== '*') desc.push(`周${dow}`);
-  else if (dom !== '*') desc.push(`${dom} 号`);
-  return desc.join('，') || cron;
-}
+import { explainCron } from './utils';
+export { explainCron };
 
 // ─── 类型 ───
 

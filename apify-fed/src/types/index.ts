@@ -204,6 +204,7 @@ export interface Webhook {
   actorId: string;
   eventTypes: string[];
   requestUrl: string;
+  requestMethod?: string;
   payloadTemplate?: string;
   isEnabled: boolean;
   lastDispatch?: string;

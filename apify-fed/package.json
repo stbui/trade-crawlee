@@ -17,6 +17,7 @@
     "@ant-design/icons": "^6.2.5",
     "@refinedev/core": "^5.0.12",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-table": "^8.21.3",
     "antd": "^6.4.3",
     "dayjs": "^1.11.21",
     "prismjs": "^1.30.0",

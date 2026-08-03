@@ -3,26 +3,50 @@
 import {
   LeftOutlined, RightOutlined, CheckOutlined, CloseOutlined,
   LoadingOutlined, DownOutlined, PlusOutlined,
+  ClockCircleOutlined, FieldTimeOutlined, DollarOutlined, DatabaseOutlined,
 } from '@ant-design/icons';
-import { Dropdown, Button, Avatar, Tag, Typography, Divider, Space, Flex, Descriptions, Table, Card, theme } from 'antd';
-import type { MenuProps, DescriptionsProps, TableColumnsType } from 'antd';
-import { useMemo } from 'react';
+import { Dropdown, Button, Tag, Typography, Space, Flex, theme } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ReactNode } from 'react';
 
 import type { Run } from '@/types';
 
-import { fmtBytes } from '../utils';
 
-
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const { useToken } = theme;
+
+/** 运行时间显示格式 */
+function formatTime(ts?: string | null): string {
+  return ts
+    ? new Date(ts).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16)
+    : '-';
+}
+
+/** 运行耗时显示格式 */
+function formatDuration(run: Run): string {
+  if (run.runTimeSecs != null && run.runTimeSecs > 0) return `${run.runTimeSecs.toFixed(1)} s`;
+  if (run.durationMs != null && run.durationMs > 0) return `${(run.durationMs / 1000).toFixed(1)} s`;
+  return '-';
+}
+
+/** 次要信息项：图标 + 标签 + 值；strong 用于运行中的高亮数据 */
+function MetaItem({ icon, label, children, show = true, strong = false }: {
+  icon: ReactNode; label: string; children: ReactNode; show?: boolean; strong?: boolean;
+}) {
+  if (!show) return null;
+  return (
+    <Space size={4} align="center">
+      <Text type="secondary" className="text-xs">{icon}</Text>
+      <Text type={strong ? undefined : 'secondary'}>{label} {children}</Text>
+    </Space>
+  );
+}
 
 interface RunHeaderProps {
   run: Run | null
   prevRun?: string | null
   nextRun?: string | null
   baseRunPath: string
-  showDetails: boolean
-  onShowDetails: (v: boolean) => void
   onBack: () => void
   onNavigate: (path: string) => void
   onPrevRun?: () => void
@@ -35,7 +59,7 @@ interface RunHeaderProps {
 }
 
 export function RunHeader({
-  run, prevRun, nextRun, baseRunPath, showDetails, onShowDetails,
+  run, prevRun, nextRun, baseRunPath,
   onBack, onNavigate, onPrevRun, onNextRun,
   onShowApi, onShowExport, onShowIntegrate,
   actionMenuItems, onAction,
@@ -56,35 +80,31 @@ export function RunHeader({
   const sc = statusConfig[run.status] || statusConfig.pending;
 
   return (
-    <Card variant="borderless" styles={{ body: { padding: token.paddingLG } }}>
-      <Space orientation="vertical" size="small" className="w-full">
-        <Flex align="center" gap="small">
-          <Button type="text" icon={<LeftOutlined />} onClick={onBack} data-test="actor-job-header-back-button" />
-          <Title level={4} className="m-0 font-[650]">运行</Title>
-          <Flex align="center" gap="small">
-            <Avatar
-              size={20}
-              shape="square"
-              crossOrigin="anonymous"
-              src={run.actorIcon || undefined}
-              style={{ borderRadius: 6, flexShrink: 0, backgroundColor: token.colorBgContainer }}
-            >
-              {(run.actorName || run.actorId || 'A').charAt(0).toUpperCase()}
-            </Avatar>
+    <div>
+      <Flex vertical gap={8} className="w-full pb-1">
+        {/* 第一行：[←] 标题 [◀][▶] ─── 按钮组（flex:1 撑满右侧） */}
+        <Flex align="center" gap={12} className="w-full">
+          <Button type="text" size="small" icon={<LeftOutlined />} onClick={onBack} data-test="actor-job-header-back-button" title="返回运行记录" />
+
+          <Flex align="center" gap={8} className="min-w-0">
             <Typography.Link
               onClick={e => { e.preventDefault(); onNavigate(`/apify/actors/${run.actorId}`); }}
+              className="text-base font-[650]"
             >
               {run.actorName || run.actorId}
             </Typography.Link>
-            <Tag className="m-0 text-sm rounded">执行器</Tag>
+            <Tag className="m-0 text-xs rounded">执行器</Tag>
+            <Tag color={sc.tagColor} icon={sc.icon} className="m-0">
+              {sc.label}
+            </Tag>
           </Flex>
 
-          <Flex gap="small" className="ml-4">
-            <Button type="text" icon={<LeftOutlined />} disabled={!prevRun} onClick={onPrevRun} title="前一个运行" />
-            <Button type="text" icon={<RightOutlined />} disabled={!nextRun} onClick={onNextRun} title="后一个运行" />
-          </Flex>
+          <Space size={0}>
+            <Button type="text" size="small" icon={<LeftOutlined />} disabled={!prevRun} onClick={onPrevRun} title="前一个运行" />
+            <Button type="text" size="small" icon={<RightOutlined />} disabled={!nextRun} onClick={onNextRun} title="后一个运行" />
+          </Space>
 
-          <Flex align="center" gap="small" className="ml-auto">
+          <Flex align="center" gap={8} flex="1" justify="flex-end">
             <Dropdown
               menu={{ items: actionMenuItems, onClick: ({ key }) => onAction(key) }}
               trigger={['click']}
@@ -100,188 +120,36 @@ export function RunHeader({
           </Flex>
         </Flex>
 
-        <Flex wrap="wrap" gap="middle" align="center" data-test="actor-job-summary">
-          <Tag color={sc.tagColor} icon={sc.icon}>
-            {sc.label}
-          </Tag>
-          {run.statusMessage && (
-            <>
-              <Divider type="vertical" className="h-4 border-s border-line" />
-              <Text ellipsis={{ tooltip: run.statusMessage }}>
-                {run.statusMessage}
-              </Text>
-            </>
-          )}
-
-          {run.usageUsd != null && run.usageUsd > 0 && (
-            <Text type="secondary">${run.usageUsd.toFixed(3)}</Text>
-          )}
-
-          <Divider type="vertical" className="h-4 border-s border-line" />
-
-          <Text type="secondary">
-            {run.startedAt
-              ? new Date(run.startedAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16)
-              : run.createdAt
-                ? new Date(run.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16)
-                : '-'
-            }
-          </Text>
-
-          <Divider type="vertical" className="h-4 border-s border-line" />
-
-          <Text type="secondary">
-            {run.runTimeSecs != null && run.runTimeSecs > 0
-              ? `${run.runTimeSecs.toFixed(1)} s`
-              : run.durationMs != null && run.durationMs > 0
-                ? `${(run.durationMs / 1000).toFixed(1)} s`
-                : '-'}
-          </Text>
-
-          {run.status === 'running' && (
-            <>
-              <Divider type="vertical" className="h-4 border-s border-line" />
-              <Text style={{ fontWeight: 500, color: token.colorPrimary }}>
-                数据: {run.itemsCount ?? 0} 条
-              </Text>
-            </>
-          )}
-
-          <Button type="text" size="small" onClick={() => onShowDetails(!showDetails)} style={{ color: token.colorTextTertiary }}>
-            显示详情
-            <DownOutlined style={{ transition: 'transform 0.12s', transform: `rotate(${showDetails ? 180 : 0}deg)`, marginLeft: 4 }} />
-          </Button>
+        {/* 第二行：运行事实信息（弱化） */}
+        <Flex wrap="wrap" align="center" className="pl-1" data-test="actor-job-summary">
+          <Flex wrap align="center" gap={8}>
+            <MetaItem icon={<ClockCircleOutlined />} label="开始">
+              {formatTime(run.startedAt || run.createdAt)}
+            </MetaItem>
+            <span className="h-3.5 w-px bg-line" />
+            <MetaItem icon={<FieldTimeOutlined />} label="耗时">
+              {formatDuration(run)}
+            </MetaItem>
+            <span className="h-3.5 w-px bg-line" />
+            <MetaItem
+              icon={<DollarOutlined />}
+              label="费用"
+              show={run.usageUsd != null && run.usageUsd > 0}
+            >
+              ${run.usageUsd != null ? run.usageUsd.toFixed(3) : '0'}
+            </MetaItem>
+            {run.status === 'running' && <span className="h-3.5 w-px bg-line" />}
+            <MetaItem
+              icon={<DatabaseOutlined />}
+              label="数据"
+              show={run.status === 'running'}
+              strong
+            >
+              <Text style={{ color: token.colorPrimary }}>{run.itemsCount ?? 0} 条</Text>
+            </MetaItem>
+          </Flex>
         </Flex>
-
-        {showDetails && <DetailsPanelContent run={run} />}
-      </Space>
-    </Card>
-  );
-}
-
-function DetailsPanelContent({ run }: { run: Run }) {
-  const { token } = useToken();
-  const options = (run.options || {}) as Record<string, any>;
-  const events = run.pricingInfo?.pricingPerEvent?.actorChargeEvents || {};
-  const eventEntries = Object.entries(events);
-  const charges = run.chargedEventCounts || {};
-
-  const runtimeItems: DescriptionsProps['items'] = useMemo(() => [
-    {
-      key: 'containerUrl',
-      label: '容器地址',
-      children: run.containerUrl
-        ? <Typography.Link href={run.containerUrl} target="_blank"><Text code copyable>{run.containerUrl}</Text></Typography.Link>
-        : <Text type="secondary">-</Text>,
-    },
-    {
-      key: 'build',
-      label: '构建',
-      children: <>{run.buildNumber ? <Text code>{run.buildNumber}</Text> : <Text type="secondary">-</Text>}{run.buildId && <Text type="secondary" className="ml-2">({run.buildId.slice(0, 8)}…)</Text>}</>,
-    },
-    {
-      key: 'exitCode',
-      label: '退出码',
-      children: run.exitCode != null && run.exitCode !== 0
-        ? <Text type="danger">{run.exitCode}</Text>
-        : <Text type="success">{run.exitCode ?? 0}</Text>,
-    },
-    {
-      key: 'origin',
-      label: '来源',
-      children: <Text>{run.origin || run.triggerType || '-'}</Text>,
-    },
-    ...(run.userAgent ? [{
-      key: 'userAgent',
-      label: '用户代理',
-      children: <Text code className="text-xs">{run.userAgent}</Text>,
-    }] : []),
-  ], [run]);
-
-  const optionItems: DescriptionsProps['items'] = useMemo(() => {
-    const items: DescriptionsProps['items'] = [];
-    if (options.timeoutSecs !== undefined) items.push({ key: 'timeout', label: 'Timeout (s)', children: options.timeoutSecs === 0 ? '∞' : options.timeoutSecs });
-    if (options.memoryMbytes !== undefined) items.push({ key: 'memory', label: 'Memory (MB)', children: options.memoryMbytes });
-    if (options.diskMbytes !== undefined) items.push({ key: 'disk', label: 'Disk (MB)', children: options.diskMbytes });
-    if (options.maxTotalChargeUsd !== undefined) items.push({ key: 'maxCharge', label: 'Max charge (USD)', children: `$${options.maxTotalChargeUsd.toFixed(3)}` });
-    if (options.build) items.push({ key: 'buildTag', label: '构建标签', children: <Text code>{options.build}</Text> });
-    return items;
-  }, [options]);
-
-  const resourceItems: DescriptionsProps['items'] = useMemo(() => [
-    { key: 'cpu', label: 'CPU 平均 / 峰值', children: `${(run.cpuAvgUsage ?? 0).toFixed(2)}% / ${(run.cpuMaxUsage ?? 0).toFixed(2)}%` },
-    { key: 'mem', label: '内存 平均 / 峰值', children: `${fmtBytes(run.memAvgBytes ?? 0)} / ${fmtBytes(run.memMaxBytes ?? 0)}` },
-    { key: 'net', label: '网络 接收 / 发送', children: `${fmtBytes(run.netRxBytes ?? 0)} / ${fmtBytes(run.netTxBytes ?? 0)}` },
-    { key: 'cu', label: '计算单元', children: (run.computeUnits ?? 0).toFixed(4) },
-    { key: 'restart', label: '重启', children: `${run.restartCount ?? 0}` },
-  ], [run]);
-
-  const priceColumns: TableColumnsType = useMemo(() => [
-    { title: '事件', dataIndex: 'event', key: 'event', render: (_, record) => (
-      <div>
-        <Text strong>{record.eventTitle}</Text>
-        {record.eventDescription && <Text type="secondary" className="block text-sm">{record.eventDescription}</Text>}
-      </div>
-    ) },
-    { title: '单价', dataIndex: 'eventPriceUsd', key: 'unitPrice', align: 'right', render: (v: number) => `$${v.toFixed(4)}` },
-    { title: '计数', dataIndex: 'count', key: 'count', align: 'right', render: (v: number) => v },
-    { title: '小计', key: 'subtotal', align: 'right', render: (_, record) => (
-      <Text className="tabular-nums">${(record.eventPriceUsd * record.count).toFixed(4)}</Text>
-    ) },
-    { title: 'Type', dataIndex: 'type', key: 'type', render: (_, record) => (
-      <Text type="secondary" className="text-sm">
-        {record.isPrimaryEvent && <Text type="warning" className="mr-1">★</Text>}
-        {record.isOneTimeEvent ? 'one-time' : 'recurring'}
-      </Text>
-    ) },
-  ], []);
-
-  const priceData = useMemo(() => eventEntries.map(([name, e]) => ({
-    key: name,
-    event: name,
-    eventTitle: e.eventTitle,
-    eventDescription: e.eventDescription,
-    eventPriceUsd: e.eventPriceUsd,
-    count: charges[name] ?? 0,
-    isPrimaryEvent: e.isPrimaryEvent,
-    isOneTimeEvent: e.isOneTimeEvent,
-    type: e.isOneTimeEvent ? 'one-time' : 'recurring',
-  })), [eventEntries, charges]);
-
-  const hasOptions = Object.keys(options).length > 0;
-
-  return (
-    <Card variant="outlined" className="mx-10 mb-5">
-      <Space orientation="vertical" size="middle" className="w-full">
-        <Descriptions title="运行时间" column={2} size="small" items={runtimeItems} />
-        {hasOptions && <Descriptions title="选项" column={2} size="small" items={optionItems} />}
-        <Descriptions title="资源用量" column={2} size="small" items={resourceItems} />
-        {(eventEntries.length > 0 || run.platformBillingModel) && (
-          <div>
-            <Text strong className="block mb-2 uppercase tracking-[0.8px]">
-              Pricing {run.platformBillingModel && <Text type="secondary" className="font-normal">· {run.platformBillingModel}</Text>}
-            </Text>
-            {eventEntries.length > 0 ? (
-              <Table
-                columns={priceColumns}
-                dataSource={priceData}
-                pagination={false}
-                size="small"
-                bordered
-                summary={() => run.usageUsd !== undefined && run.usageUsd > 0 ? (
-                  <Table.Summary.Row>
-                    <Table.Summary.Cell index={0} colSpan={3} align="right"><Text strong>总计</Text></Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="right"><Text strong style={{ color: token.colorPrimary, fontVariantNumeric: 'tabular-nums' }}>${run.usageUsd.toFixed(3)}</Text></Table.Summary.Cell>
-                    <Table.Summary.Cell index={2} />
-                  </Table.Summary.Row>
-                ) : null}
-              />
-            ) : (
-              <Text type="secondary" className="text-sm">无定价事件</Text>
-            )}
-          </div>
-        )}
-      </Space>
-    </Card>
+      </Flex>
+    </div>
   );
 }

@@ -1,42 +1,60 @@
 'use client';
 
 import { SearchOutlined, CopyOutlined, DownloadOutlined } from '@ant-design/icons';
-import { Typography, Empty, Input, Button, Space, Flex, Switch, Tag, Tooltip, theme } from 'antd';
-import { memo, useMemo, useState, useCallback, useEffect, type ReactNode } from 'react';
-
-import { useAppTheme } from '@/components';
+import { Typography, Empty, Input, Button, Space, Flex, Switch, Tag, Tooltip } from 'antd';
+import { memo, useMemo, useState, useCallback, useEffect, type ReactNode, type RefObject } from 'react';
 
 import type { LogEntry } from './hooks';
 
 const { Text } = Typography;
-const { useToken } = theme;
 
 interface LogTabProps {
   liveLogs: LogEntry[]
   logStatus: string
-  logRef: React.RefObject<HTMLDivElement | null>
+  logRef: RefObject<HTMLDivElement | null>
+  truncated: boolean
 }
 
 // ── 常量 ──
 
-/** 列宽（px）*/
-const COL = { lineNum: 48, time: 180, type: 52 } as const;
+/** 运行终态（日志已结束） */
+const TERMINAL_STATUSES = ['succeeded', 'failed', 'aborted', 'timeout'] as const;
 
-/** 日志级别配置 */
-const LEVEL_CFG = {
-  error: { text: '#cf222e', bg: '#fff0f0', label: 'ERR', border: '#ffc2c2' },
-  warn:  { text: '#9a6700', bg: '#fff8c5', label: 'WRN', border: '#ffe082' },
-  info:  { text: '#1f2328', bg: '#f6f8fa', label: 'INF', border: '#d0d7de' },
-  debug: { text: '#656d76', bg: '#f6f8fa', label: 'DBG', border: '#d0d7de' },
-} as const;
+/** 底部状态标签配置 */
+const STATUS_CFG: Record<string, { label: string; color: string }> = {
+  succeeded: { label: '运行成功', color: 'success' },
+  failed: { label: '运行失败', color: 'error' },
+  aborted: { label: '已中止', color: 'warning' },
+  timeout: { label: '超时', color: 'error' },
+  running: { label: '运行中', color: 'processing' },
+};
 
-/** 深色主题下的级别配置 */
-const LEVEL_CFG_DARK = {
-  error: { text: '#ff6b6b', bg: 'rgba(207,46,46,0.15)', label: 'ERR', border: 'rgba(207,46,46,0.3)' },
-  warn:  { text: '#eac54f', bg: 'rgba(234,197,79,0.12)', label: 'WRN', border: 'rgba(234,197,79,0.3)' },
-  info:  { text: '#e6edf3', bg: 'transparent',            label: 'INF', border: 'transparent' },
-  debug: { text: '#848d97', bg: 'transparent',            label: 'DBG', border: 'transparent' },
-} as const;
+/** 级别筛选标签（计数在渲染时补充） */
+const LEVEL_TAGS = [
+  { key: null as string | null, label: '全部', color: 'default' },
+  { key: 'error', label: 'ERR', color: 'error' },
+  { key: 'warn', label: 'WRN', color: 'warning' },
+  { key: 'info', label: 'INF', color: 'default' },
+  { key: 'debug', label: 'DBG', color: 'default' },
+] as const;
+
+/** 级别徽章文字（颜色/背景走 globals.css 设计 token：failed/pending/body/muted） */
+const LEVEL_LABELS: Record<string, string> = { error: 'ERR', warn: 'WRN', info: 'INF', debug: 'DBG' };
+
+// ── 单元格类名（Tailwind + 全局设计 token；列宽统一，表头与数据行共享） ──
+
+/** 单元格基类 */
+const CELL_BASE = 'shrink-0 pl-2';
+/** 行号列 */
+const CELL_LINE = `${CELL_BASE} w-[48px] select-none border-r border-line pr-2 text-right text-[12px] text-subtle`;
+/** 时间列 */
+const CELL_TIME = `${CELL_BASE} w-[180px] text-[12px] text-muted`;
+/** 类型列（数据行：级别徽章；行需带 group，背景按 data-level 切换） */
+const CELL_TYPE = `${CELL_BASE} my-[3px] w-[52px] self-center rounded-sm bg-bg-muted py-px pr-1 text-[11px] font-bold leading-[15px] tracking-wide group-data-[level=error]:bg-failed-bg group-data-[level=warn]:bg-pending-bg`;
+/** 类型列（表头：无徽章背景） */
+const CELL_TYPE_HEADER = `${CELL_BASE} w-[52px] text-[11px] font-bold tracking-wide`;
+/** 消息列 */
+const CELL_MSG = 'min-w-0 flex-1 whitespace-pre-wrap break-words px-2';
 
 // ── 搜索高亮 ──
 
@@ -49,7 +67,7 @@ function HighlightText({ text, keyword }: { text: string; keyword: string }): Re
       {parts.map((part, i) =>
         part.toLowerCase() === keyword.toLowerCase()
           ? <mark key={i} className="bg-[#fedd49] text-[#1f2328] px-1 rounded-sm font-semibold">{part}</mark>
-          : <>{part}</>,
+          : <span key={i}>{part}</span>,
       )}
     </>
   );
@@ -57,89 +75,48 @@ function HighlightText({ text, keyword }: { text: string; keyword: string }): Re
 
 // ── 日志行 ──
 
-const LogRow = memo(function LogRow({ entry, index, search, isDark }: {
-  entry: LogEntry; index: number; search: string; isDark: boolean
-}) {
-  const lv = LEVEL_CFG[entry.level as keyof typeof LEVEL_CFG] || LEVEL_CFG.info;
-  const lvDark = LEVEL_CFG_DARK[entry.level as keyof typeof LEVEL_CFG_DARK] || LEVEL_CFG_DARK.info;
-  const cfg = isDark ? lvDark : lv;
-
+const LogRow = memo(function LogRow({ entry, search }: { entry: LogEntry; search: string }) {
   return (
-    <Flex
-      align="stretch"
-      className="log-row"
+    <div
+      className={[
+        // 行基础：flex 布局 + 分隔线 + 主文字色
+        'group relative flex min-h-[22px] items-stretch border-b border-line pl-2 text-[13px] leading-[22px] text-body',
+        // 级别文字色（设计 token：failed=错误 / pending=警告 / muted=调试）
+        'data-[level=error]:text-failed data-[level=warn]:text-pending data-[level=debug]:text-muted',
+        'transition-colors duration-100',
+        // 左侧级别指示条（伪元素，仅 error/warn 着色）
+        'before:absolute before:bottom-px before:left-0 before:top-px before:w-[3px] before:rounded-sm before:bg-line before:opacity-70',
+        'data-[level=info]:before:opacity-0 data-[level=error]:before:bg-failed data-[level=warn]:before:bg-pending',
+        // 行背景：hover 高亮；error/warn 语义底色
+        'hover:bg-hover',
+        'data-[level=error]:bg-failed-bg data-[level=warn]:bg-pending-bg',
+      ].join(' ')}
       data-level={entry.level}
-      style={{
-        padding: '0 0 0 8px',
-        minHeight: 22,
-        lineHeight: '22px',
-        fontSize: 13,
-        fontFamily: "'SF Mono','IBM Plex Mono','Fira Code',Consolas,monospace",
-        borderBottom: '1px solid var(--log-border)',
-        position: 'relative',
-      }}
     >
-      {/* 左侧彩色指示条 */}
-      <span style={{
-        position: 'absolute', left: 0, top: 1, bottom: 1, width: 3,
-        background: cfg.border, borderRadius: 2, opacity: entry.level === 'info' ? 0 : 0.7,
-      }} />
-
-      {/* 行号区 */}
-      <span style={{
-        width: COL.lineNum, flexShrink: 0,
-        textAlign: 'right', paddingRight: 10,
-        color: 'var(--log-line-num)', fontSize: 12, userSelect: 'none',
-        borderRight: '1px solid var(--log-border)',
-      }}>
-        {index + 1}
-      </span>
+      {/* 行号区（原始行号，筛选后仍对应原位置） */}
+      <span className={CELL_LINE}>{entry.line}</span>
 
       {/* 时间 */}
-      <span style={{
-        width: COL.time, flexShrink: 0, paddingLeft: 10,
-        color: 'var(--log-time)', fontSize: 12,
-      }}>
-        {entry.ts}
-      </span>
+      <span className={CELL_TIME}>{entry.ts}</span>
 
       {/* 类型 */}
-      <span style={{
-        width: COL.type, flexShrink: 0, paddingLeft: 10,
-        fontSize: 11, fontWeight: 700, letterSpacing: '0.3px',
-        color: cfg.text,
-      }}>
-        {cfg.label}
-      </span>
+      <span className={CELL_TYPE}>{LEVEL_LABELS[entry.level] ?? 'INF'}</span>
 
       {/* 消息 */}
-      <span style={{
-        flex: 1, color: cfg.text, paddingLeft: 10, paddingRight: 12,
-        whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      }}>
+      <span className={CELL_MSG}>
         <HighlightText text={entry.msg} keyword={search} />
       </span>
-    </Flex>
+    </div>
   );
 });
 
 // ── 主组件 ──
 
-export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
-  const { token } = useToken();
-  const { isDark } = useAppTheme();
+export function Log({ liveLogs, logStatus, logRef, truncated }: LogTabProps) {
   const [search, setSearch] = useState('');
   const [showOnly, setShowOnly] = useState<string | null>(null);
   const [autoScroll, setAutoScroll] = useState(true);
-  const isTerminal = ['succeeded', 'failed', 'aborted', 'timeout'].includes(logStatus);
-
-  const STATUS_CFG: Record<string, { label: string; color: string }> = {
-    succeeded: { label: '运行成功', color: 'success' },
-    failed:    { label: '运行失败', color: 'error' },
-    aborted:   { label: '已中止',   color: 'warning' },
-    timeout:   { label: '超时',     color: 'error' },
-    running:   { label: '运行中',   color: 'processing' },
-  };
+  const isTerminal = TERMINAL_STATUSES.includes(logStatus as (typeof TERMINAL_STATUSES)[number]);
 
   const filtered = useMemo(() => {
     let items = liveLogs;
@@ -148,24 +125,27 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
     return items;
   }, [liveLogs, showOnly, search]);
 
+  /** 各级别计数（单次遍历） */
   const counts = useMemo(() => {
     const c: Record<string, number> = { info: 0, warn: 0, error: 0, debug: 0 };
     for (const l of liveLogs) { const k = l.level; if (k in c) c[k]++; }
     return c;
   }, [liveLogs]);
 
+  /** 日志导出文本（复制/下载共用） */
+  const formatLogText = useCallback((logs: LogEntry[]) =>
+    logs.map(l => `[${l.ts}] [${l.level.toUpperCase()}] ${l.msg}`).join('\n'), []);
+
   const handleCopyAll = useCallback(() => {
-    const text = liveLogs.map(l => `[${l.ts}] [${l.level.toUpperCase()}] ${l.msg}`).join('\n');
-    navigator.clipboard?.writeText(text);
-  }, [liveLogs]);
+    navigator.clipboard?.writeText(formatLogText(liveLogs));
+  }, [liveLogs, formatLogText]);
 
   const handleExport = useCallback(() => {
-    const text = liveLogs.map(l => `[${l.ts}] [${l.level.toUpperCase()}] ${l.msg}`).join('\n');
-    const blob = new Blob([text], { type: 'text/plain' });
+    const blob = new Blob([formatLogText(liveLogs)], { type: 'text/plain' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `run-log-${Date.now()}.txt`;
     a.click(); URL.revokeObjectURL(a.href);
-  }, [liveLogs]);
+  }, [liveLogs, formatLogText]);
 
   // 平滑自动滚动
   useEffect(() => {
@@ -190,19 +170,6 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
     return () => el.removeEventListener('scroll', handleScroll);
   }, [autoScroll, logRef]);
 
-  const levelTags = [
-    { key: null,   label: '全部', count: liveLogs.length, color: 'default' },
-    { key: 'error', label: 'ERR', count: counts.error,    color: 'error' },
-    { key: 'warn',  label: 'WRN', count: counts.warn,     color: 'warning' },
-    { key: 'info',  label: 'INF', count: counts.info,     color: 'default' },
-    { key: 'debug', label: 'DBG', count: counts.debug,    color: 'default' },
-  ] as const;
-
-  const borderColor = token.colorBorder;
-  const borderSecondary = token.colorBorderSecondary;
-  const fillAlter = token.colorFillAlter;
-  const fillSecondary = token.colorFillSecondary;
-
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* 工具栏 */}
@@ -216,20 +183,23 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
             allowClear
             className="w-[200px]"
             size="small"
-            variant="borderless"
+            variant="filled"
           />
           <Space size={3} wrap>
-            {levelTags.map(t => (
-              <Tag
-                key={t.key || 'all'}
-                color={showOnly === t.key ? (t.color !== 'default' ? t.color : 'blue') : 'default'}
-                className="cursor-pointer m-0 text-xs leading-[20px] px-2"
-                onClick={() => setShowOnly(showOnly === t.key ? null : t.key)}
-                bordered={showOnly === t.key}
-              >
-                {t.label}{t.count > 0 ? ` ${t.count}` : ''}
-              </Tag>
-            ))}
+            {LEVEL_TAGS.map(t => {
+              const count = t.key ? (counts[t.key] ?? 0) : liveLogs.length;
+              return (
+                <Tag
+                  key={t.key || 'all'}
+                  color={showOnly === t.key ? (t.color !== 'default' ? t.color : 'blue') : 'default'}
+                  variant={showOnly === t.key ? 'filled' : 'outlined'}
+                  className="cursor-pointer m-0 text-xs leading-[20px] px-2"
+                  onClick={() => setShowOnly(showOnly === t.key ? null : t.key)}
+                >
+                  {t.label}{count > 0 ? ` ${count}` : ''}
+                </Tag>
+              );
+            })}
           </Space>
         </Space>
         <Space size="small">
@@ -251,34 +221,18 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
         </Space>
       </Flex>
 
-      {/* 日志容器 */}
+      {/* 日志容器（纯 Tailwind + 全局设计 token：surface/line/hover/bg-muted 等） */}
       <div
         ref={logRef}
-        className="log-container"
-        style={{
-          background: token.colorBgContainer,
-          border: `1px solid ${borderColor}`,
-          borderRadius: 6,
-          minHeight: 400,
-          flex: 1,
-          overflowY: 'auto',
-          fontSize: 13,
-          fontFamily: "'SF Mono','IBM Plex Mono','Fira Code',Consolas,monospace",
-          position: 'relative',
-        }}
+        className="log-scrollbar relative min-h-[400px] flex-1 overflow-y-auto rounded-md border border-line bg-surface font-mono text-[13px]"
       >
         {/* 表头 */}
-        <Flex style={{
-          padding: '0 0 0 8px', lineHeight: '26px',
-          background: fillAlter, borderBottom: `1px solid ${borderColor}`,
-          fontSize: 12, fontWeight: 500, color: token.colorTextTertiary, userSelect: 'none',
-          position: 'sticky', top: 0, zIndex: 1,
-        }}>
-          <span style={{ width: COL.lineNum, textAlign: 'right', paddingRight: 10, borderRight: `1px solid ${borderColor}` }}>行</span>
-          <span style={{ width: COL.time, paddingLeft: 10 }}>时间</span>
-          <span style={{ width: COL.type, paddingLeft: 10 }}>类型</span>
-          <span className="flex-1 pl-3">日志信息</span>
-        </Flex>
+        <div className="sticky top-0 z-[1] flex select-none items-center border-b border-line bg-bg-muted pl-2 text-[12px] font-medium leading-[26px] text-muted">
+          <span className={CELL_LINE}>行</span>
+          <span className={CELL_TIME}>时间</span>
+          <span className={CELL_TYPE_HEADER}>类型</span>
+          <span className={CELL_MSG}>日志信息</span>
+        </div>
 
         {/* 内容 */}
         {filtered.length === 0 ? (
@@ -292,8 +246,8 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
             )}
           </div>
         ) : (
-          filtered.map((entry, i) => (
-            <LogRow key={`${entry.ts}-${i}`} entry={entry} index={i} search={search} isDark={isDark} />
+          filtered.map(entry => (
+            <LogRow key={entry.line} entry={entry} search={search} />
           ))
         )}
       </div>
@@ -303,6 +257,7 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
         <Space size={12}>
           <Text type="secondary" className="text-xs">
             {liveLogs.length > 0 ? `${liveLogs.length} 条日志` : ''}
+            {truncated && '（仅显示最近 500 条）'}
             {search && filtered.length !== liveLogs.length && `（筛选 ${filtered.length} 条）`}
           </Text>
           {logStatus && STATUS_CFG[logStatus] && (
@@ -310,34 +265,6 @@ export function Log({ liveLogs, logStatus, logRef }: LogTabProps) {
           )}
         </Space>
       </Flex>
-
-      {/* CSS 变量 — 适配亮/暗主题 */}
-      <style>{`
-        .log-container {
-          --log-border: ${borderSecondary};
-          --log-line-num: ${token.colorTextQuaternary};
-          --log-time: ${token.colorTextTertiary};
-        }
-        .log-row:hover {
-          background: ${fillSecondary} !important;
-        }
-        .log-row[data-level="error"] {
-          background: ${isDark ? 'rgba(207,46,46,0.08)' : '#fff0f0'};
-        }
-        .log-row[data-level="error"]:hover {
-          background: ${isDark ? 'rgba(207,46,46,0.15)' : '#ffe3e3'} !important;
-        }
-        .log-row[data-level="warn"] {
-          background: ${isDark ? 'rgba(234,197,79,0.06)' : '#fff8c5'};
-        }
-        .log-row[data-level="warn"]:hover {
-          background: ${isDark ? 'rgba(234,197,79,0.12)' : '#fff4ce'} !important;
-        }
-        /* 平滑过度 */
-        .log-row {
-          transition: background 0.1s ease;
-        }
-      `}</style>
     </div>
   );
 }

@@ -32,6 +32,7 @@ import type {
 } from '@refinedev/core';
 
 import { BASE, apiFetch } from '../lib/api-client';
+import { normalizeRunStatuses } from '../lib/run-status';
 
 /** 将 Refine Pagination 转换为 v2 offset/limit */
 function toOffsetLimit(pagination?: Pagination): { offset: number; limit: number } | null {
@@ -92,6 +93,8 @@ export const dataProvider: DataProvider = {
     const qs = queryParams.toString();
     const url = qs ? `${BASE}/${mappedResource}?${qs}` : `${BASE}/${mappedResource}`;
     const data = (await apiFetch<unknown>(url)) as any;
+    // 官方 v2 运行状态为大写枚举，统一归一化为前端小写（页面按小写比较）
+    normalizeRunStatuses(data, resource);
 
     // v2 dataset items 返回裸数组；分页资源返回 { items, total }
     const items: TData[] = Array.isArray(data) ? data : (data?.items ?? []);
@@ -110,6 +113,7 @@ export const dataProvider: DataProvider = {
     const { resource, id } = params;
     const mappedResource = mapResource(resource);
     const data = await apiFetch<TData>(`${BASE}/${mappedResource}/${id}`);
+    normalizeRunStatuses(data, resource);
     return { data };
   },
 
@@ -122,9 +126,9 @@ export const dataProvider: DataProvider = {
     const settled = await Promise.allSettled(
       ids.map((id) => apiFetch<TData>(`${BASE}/${mappedResource}/${id}`)),
     );
-    return {
-      data: settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value),
-    };
+    const values = settled.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<TData>).value);
+    values.forEach((v) => normalizeRunStatuses(v, resource));
+    return { data: values };
   },
 
   /** 创建 POST /v2/{resource} */

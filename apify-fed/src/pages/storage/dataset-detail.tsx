@@ -364,8 +364,8 @@ export default function DatasetDetailPage() {
         <Table
           columns={columns}
           dataSource={paged}
-          scroll={{ x: 'max-content' }}
-          rowKey={(record: DatasetItem) => record.id}
+          scroll={{ x: 1200 }}
+          rowKey={(record: DatasetItem) => record.id || `row-${items.indexOf(record)}`}
           pagination={{
             current: page,
             pageSize,
