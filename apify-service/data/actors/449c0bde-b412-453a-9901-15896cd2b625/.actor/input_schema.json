@@ -1,5 +1,5 @@
 {
-  "title": "永州公共资源交易-招标公告 输入配置",
+  "title": "永州公共资源交易-交易信息 输入配置",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
@@ -13,13 +13,14 @@
     "endPage": {
       "type": "integer",
       "title": "结束页码",
-      "description": "页大小 15 条，共约 218 页",
+      "description": "页大小 15 条，每个二级栏目独立分页",
       "default": 2,
       "minimum": 1
     },
     "maxItems": {
       "type": "integer",
       "title": "最大采集条数",
+      "description": "全局上限，各分类共享",
       "default": 50,
       "minimum": 1
     },
@@ -33,6 +34,16 @@
       "title": "增量采集",
       "description": "已采集 URL 跨运行去重",
       "default": true
+    },
+    "categories": {
+      "type": "array",
+      "title": "采集分类（留空 = 全部）",
+      "description": "栏目路径前缀，如 /jyxx/003002 仅采政府采购；/jyxx/003001/003001001 仅采工程建设·招标公告。默认全采 13 个二级栏目",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "uniqueItems": true
     }
   }
 }

@@ -168,6 +168,20 @@ return { success: true, title };
     message.success('代码已应用到编辑器，点击保存写入文件');
   }, [actorId, refreshActor]);
 
+  // 最后运行记录 — 有则跳转运行详情页，无则提示
+  const handleShowLastRun = async () => {
+    if (!actorId) return;
+    try {
+      const r = await fetch(`/v2/acts/${actorId}/runs?offset=0&limit=1`);
+      const j = await r.json();
+      const run = j?.data?.items?.[0];
+      if (run?.id) navigate(`/apify/actors/${actorId}/runs/${run.id}`);
+      else message.info('暂无运行记录');
+    } catch {
+      message.error('获取运行记录失败');
+    }
+  };
+
   // 运行 — 有未保存修改时先自动保存
   const handleRun = async () => {
     if (!actorId) return;
@@ -232,6 +246,7 @@ return { success: true, title };
         dirty={dirty}
         aiOpen={aiOpen}
         onToggleAi={() => setAiOpen(v => !v)}
+        onShowLastRun={handleShowLastRun}
       />
       <div className="flex flex-1 overflow-hidden bg-surface">
         <CodeEditor

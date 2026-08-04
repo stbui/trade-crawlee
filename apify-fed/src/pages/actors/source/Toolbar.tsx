@@ -1,5 +1,5 @@
 /**
- * 顶部操作栏 — 保存 / 构建 / 运行
+ * 顶部操作栏 — 保存 / 构建 / 运行 / 最后运行记录
  */
 
 import { SaveOutlined, BuildOutlined, PlayCircleOutlined } from '@ant-design/icons';
@@ -19,15 +19,18 @@ interface ToolbarProps {
   /** AI 助手开关（可选） */
   aiOpen?: boolean
   onToggleAi?: () => void
+  /** 跳转到最近一次运行记录（可选） */
+  onShowLastRun?: () => void
 }
 
-export default function Toolbar({ onSave, onBuild, onRun, saving, building, dirty, aiOpen, onToggleAi }: ToolbarProps) {
+export default function Toolbar({ onSave, onBuild, onRun, saving, building, dirty, aiOpen, onToggleAi, onShowLastRun }: ToolbarProps) {
   return (
     <div className="flex items-center justify-between gap-5 border-b border-line bg-surface pb-3">
       <div className="flex min-w-0 items-center gap-5">
         {dirty && <span className="text-xs text-pending">● 未保存</span>}
       </div>
       <div className="flex shrink-0 items-center gap-3">
+        <Button onClick={onShowLastRun}>最后运行记录</Button>
         {onToggleAi && (
           <AiToggleBtn $active={aiOpen} onClick={onToggleAi}>AI</AiToggleBtn>
         )}
@@ -36,7 +39,7 @@ export default function Toolbar({ onSave, onBuild, onRun, saving, building, dirt
         <Button
           icon={<PlayCircleOutlined />}
           onClick={onRun}
-          style={{ background: '#52c41a', borderColor: '#52c41a', color: '#fff' }}
+          type="dashed"
         >
           运行
         </Button>

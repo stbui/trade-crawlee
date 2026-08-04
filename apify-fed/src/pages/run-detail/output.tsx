@@ -2,14 +2,15 @@ import { getToken } from '../../lib/api-client';
 'use client';
 
 import { EyeOutlined } from '@ant-design/icons';
-import { Pagination, Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Button, Drawer, Descriptions, Image, Card, Space } from 'antd';
-import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
+import { Skeleton, Segmented, Tag, Typography, Flex, Empty, Tooltip, Button, Drawer, Descriptions, Image } from 'antd';
+import type { ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 import { useMemo, useRef, useEffect, useState } from 'react';
 
 import type { DatasetItem, Run } from '@/types';
 
 import { renderCell } from './cell';
+import DataTable from './components/table';
 import { isImageUrl, isLinkUrl, isTimestamp, isBoolVal, fmtNum } from './utils';
 
 const { Text, Link } = Typography;
@@ -347,17 +348,22 @@ export function Output(props: OutputTabProps) {
       );
     }
 
-    return <DatasetTable
-      datasetItems={datasetItems}
+    return <DataTable
+      data={datasetItems}
       columns={columns}
-      dsLoading={dsLoading}
-      page={page}
-      pageSize={pageSize}
-      datasetTotal={datasetTotal}
-      tableWrapRef={tableWrapRef}
-      setPage={setPage}
-      setPageSize={setPageSize}
+      loading={dsLoading}
+      stickyLastColumn
+      minWidth={900}
+      containerRef={tableWrapRef}
+      getRowId={(item) => item.id}
       onRowClick={(item) => setSelectedItem(item)}
+      pagination={{
+        current: page,
+        pageSize,
+        total: datasetTotal,
+        onChange: (p, ps) => { setPage(p); if (ps !== pageSize) setPageSize(ps); },
+        pageSizeOptions: [10, 25, 50, 100, 500, 1000],
+      }}
     />;
   }, [datasetId, datasetMissing, datasetItems, dsLoading, columns, page, pageSize, datasetTotal, outFormat, scrollY, effectiveFields.length]);
 
@@ -406,103 +412,6 @@ export function Output(props: OutputTabProps) {
       >
         {selectedItem && <ItemDetail item={selectedItem} />}
       </Drawer>
-    </div>
-  );
-}
-
-// ==================== DatasetTable：@tanstack/react-table 自绘表格 ====================
-
-interface DatasetTableProps {
-  datasetItems: DatasetItem[]
-  columns: ColumnDef<DatasetItem, unknown>[]
-  dsLoading: boolean
-  page: number
-  pageSize: number
-  datasetTotal: number
-  scrollY?: number
-  tableWrapRef: React.RefObject<HTMLDivElement | null>
-  setPage: (p: number | ((p: number) => number)) => void
-  setPageSize: (ps: number) => void
-  onRowClick: (item: DatasetItem) => void
-}
-
-/** @tanstack/react-table 自绘表格（替代 antd Table） */
-function DatasetTable({
-  datasetItems, columns, dsLoading, page, pageSize, datasetTotal,
-  tableWrapRef, setPage, setPageSize, onRowClick,
-}: DatasetTableProps) {
-  const table = useReactTable({
-    data: datasetItems,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  });
-
-  return (
-    <div ref={tableWrapRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full border-collapse text-sm" style={{ tableLayout: 'fixed', minWidth: 900 }}>
-          <thead className="sticky top-0 z-10 bg-bg-muted">
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-line">
-                {hg.headers.map((header, idx) => {
-                  // 最后一列（操作列）固定在右侧，横向滚动时不随内容移动
-                  const isLast = idx === hg.headers.length - 1;
-                  return (
-                    <th
-                      key={header.id}
-                      className={`th !py-2 font-medium${isLast ? ' sticky right-0 z-20 !bg-bg-muted' : ''}`}
-                      style={{ width: header.getSize() }}
-                    >
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
-                  );
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                className="cursor-pointer border-b border-line transition-colors hover:bg-bg-muted"
-                onClick={() => onRowClick(row.original)}
-              >
-                {row.getVisibleCells().map((cell, idx) => {
-                  const isLast = idx === row.getVisibleCells().length - 1;
-                  return (
-                    <td key={cell.id} className={`td !py-1.5 align-middle${isLast ? ' sticky right-0 z-10 !bg-surface' : ''}`}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-            {table.getRowModel().rows.length === 0 && !dsLoading && (
-              <tr>
-                <td colSpan={columns.length} className="py-10 text-center">
-                  <Empty description="暂无数据" />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {datasetTotal > 0 && (
-        <Flex justify="flex-end" className="border-t border-line px-3 py-2">
-          <Pagination
-            current={page}
-            pageSize={pageSize}
-            total={datasetTotal}
-            onChange={(p, ps) => { setPage(p); if (ps !== pageSize) setPageSize(ps); }}
-            showSizeChanger
-            pageSizeOptions={[10, 25, 50, 100, 500, 1000]}
-            showQuickJumper
-            showTotal={(total) => `共 ${total} 条`}
-            size="small"
-          />
-        </Flex>
-      )}
     </div>
   );
 }
