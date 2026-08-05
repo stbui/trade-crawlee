@@ -136,6 +136,17 @@ export class DatabaseService implements OnModuleDestroy {
 
         // kv 表（用于通知偏好存储）
         `CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT (strftime('%s','now')))`,
+
+        // 审计日志（配置变更留痕）
+        `CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL DEFAULT '', action TEXT NOT NULL, entity_type TEXT NOT NULL DEFAULT '', entity_id TEXT DEFAULT '', detail TEXT DEFAULT '{}', ip TEXT DEFAULT '', created_at TEXT NOT NULL)`,
+        `CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log (entity_type, entity_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log (created_at)`,
+
+        // 整站采集：URL Frontier（跨 run 持久化）
+        `CREATE TABLE IF NOT EXISTS apify_site_url (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', depth INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, referrer TEXT DEFAULT '', redirect_to TEXT DEFAULT '', last_sha256 TEXT DEFAULT '', last_fetched_at TEXT DEFAULT '', next_fetch_at TEXT DEFAULT '', retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 3, error TEXT DEFAULT '', discovered_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+
+        // 整站采集：快照索引（文件在 data/snapshots/）
+        `CREATE TABLE IF NOT EXISTS apify_snapshot (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, url_id TEXT DEFAULT '', url TEXT NOT NULL, final_url TEXT DEFAULT '', status_code INTEGER NOT NULL DEFAULT 0, mime_type TEXT DEFAULT '', charset TEXT DEFAULT '', sha256 TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, gz_size INTEGER NOT NULL DEFAULT 0, stored_path TEXT NOT NULL, response_headers TEXT DEFAULT '{}', fetched_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, parse_status TEXT NOT NULL DEFAULT 'pending', parse_error TEXT DEFAULT '', parsed_at TEXT DEFAULT '', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
       ];
       for (const sql of TABLE_SQLS) {
         await this.client.execute(sql);
@@ -188,6 +199,13 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE INDEX IF NOT EXISTS idx_apify_issue_status ON apify_issue (status)`,
         // apify_review
         `CREATE INDEX IF NOT EXISTS idx_apify_review_actor ON apify_review (actor_id)`,
+        // apify_site_url
+        `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_site_url_site_url ON apify_site_url (site_id, url_normalized)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_site_url_status ON apify_site_url (site_id, status)`,
+        // apify_snapshot
+        `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_snapshot_sha ON apify_snapshot (sha256)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_snapshot_site ON apify_snapshot (site_id, fetched_at)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_snapshot_parse ON apify_snapshot (site_id, parse_status)`,
       ];
       for (const sql of MIGRATION_SQLS) {
         try {
@@ -207,6 +225,11 @@ export class DatabaseService implements OnModuleDestroy {
           table: 'apify_run',
           column: 'updated_at',
           sql: `ALTER TABLE apify_run ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+        },
+        {
+          table: 'apify_snapshot',
+          column: 'updated_at',
+          sql: `ALTER TABLE apify_snapshot ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
         },
       ];
       for (const m of ALTER_MIGRATIONS) {

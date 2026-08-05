@@ -1,0 +1,80 @@
+# ============================================================
+# trade-crawlee — 生产部署编排
+#
+# 服务：
+#   apify-fed       前端（nginx 静态托管 + /api 反代）
+#   apify-service   后端 API（健康检查 + 自动重启）
+#   db-backup       SQLite 定时备份（每日，保留 14 天）
+#
+# 数据卷：
+#   data_volume     /app/data — SQLite + 快照 + actor 工作区
+#   backup_volume   /backup   — 备份文件
+# ============================================================
+
+services:
+  apify-service:
+    build:
+      context: ./apify-service
+    container_name: trade-crawlee-api
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - TZ=Asia/Shanghai
+      - APIFY_DB_PATH=/app/data/app.db
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - FRONTEND_URL=http://localhost:8080
+      # 可选：AI 生成
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
+      - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+    volumes:
+      - data_volume:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health/ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  apify-fed:
+    build:
+      context: ./apify-fed
+    container_name: trade-crawlee-web
+    restart: unless-stopped
+    depends_on:
+      apify-service:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+  db-backup:
+    image: alpine:3.20
+    container_name: trade-crawlee-backup
+    restart: unless-stopped
+    volumes:
+      - data_volume:/data:ro
+      - backup_volume:/backup
+    entrypoint: |
+      /bin/sh -c '
+        while true; do
+          ts=$(date +%Y%m%d_%H%M%S)
+          # WAL checkpoint 保证一致性（只读卷无法执行，改为 sqlite 在线备份由主服务执行）
+          # 此处直接复制 db 文件 + wal（SQLite 可容忍 WAL 恢复）
+          cp /data/app.db /backup/app_$${ts}.db 2>/dev/null && \
+          cp /data/app.db-wal /backup/app_$${ts}.db-wal 2>/dev/null || true
+          # 保留 14 天，删除更早的
+          find /backup -name "app_*.db" -mtime +14 -delete 2>/dev/null || true
+          echo "[backup] $(date) done"
+          sleep 86400
+        done
+      '
+
+volumes:
+  data_volume:
+  backup_volume:

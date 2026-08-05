@@ -340,3 +340,90 @@ export const apifyReviewTable = sqliteTable(
   },
   (table) => [index('idx_apify_review_actor').on(table.actor_id)],
 );
+
+// ==================== 整站采集：URL Frontier ====================
+// 持久化 URL 前沿（跨 run 存活），模块 A 爬虫维护
+export const apifySiteUrlTable = sqliteTable(
+  'apify_site_url',
+  {
+    id: text('id').primaryKey(),
+    site_id: text('site_id').notNull(),
+    url: text('url').notNull(),
+    url_normalized: text('url_normalized').notNull(),
+    status: text('status').notNull().default('queued'), // queued/processing/fetched/failed/skipped
+    depth: integer('depth').notNull().default(0),
+    priority: integer('priority').notNull().default(0),
+    referrer: text('referrer').default(''),
+    redirect_to: text('redirect_to').default(''),
+    last_sha256: text('last_sha256').default(''),
+    last_fetched_at: text('last_fetched_at').default(''),
+    next_fetch_at: text('next_fetch_at').default(''),
+    retry_count: integer('retry_count').notNull().default(0),
+    max_retries: integer('max_retries').notNull().default(3),
+    error: text('error').default(''),
+    discovered_at: text('discovered_at').notNull(),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_apify_site_url_site_url').on(
+      table.site_id,
+      table.url_normalized,
+    ),
+    index('idx_apify_site_url_status').on(table.site_id, table.status),
+  ],
+);
+
+// ==================== 整站采集：快照索引 ====================
+// 快照文件在 data/snapshots/<siteId>/，此处只存索引；模块 A 产出 / 模块 B 消费
+export const apifySnapshotTable = sqliteTable(
+  'apify_snapshot',
+  {
+    id: text('id').primaryKey(),
+    site_id: text('site_id').notNull(),
+    url_id: text('url_id').default(''),
+    url: text('url').notNull(),
+    final_url: text('final_url').default(''),
+    status_code: integer('status_code').notNull().default(0),
+    mime_type: text('mime_type').default(''),
+    charset: text('charset').default(''),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull().default(0),
+    gz_size: integer('gz_size').notNull().default(0),
+    stored_path: text('stored_path').notNull(),
+    response_headers: text('response_headers').default('{}'),
+    fetched_at: text('fetched_at').notNull(),
+    version: integer('version').notNull().default(1),
+    parse_status: text('parse_status').notNull().default('pending'), // pending/done/failed/skipped
+    parse_error: text('parse_error').default(''),
+    parsed_at: text('parsed_at').default(''),
+    dataset_id: text('dataset_id').default(''),
+    dataset_item_id: text('dataset_item_id').default(''),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull().default(''),
+  },
+  (table) => [
+    uniqueIndex('uq_apify_snapshot_sha').on(table.sha256),
+    index('idx_apify_snapshot_site').on(table.site_id, table.fetched_at),
+    index('idx_apify_snapshot_parse').on(table.site_id, table.parse_status),
+  ],
+);
+
+// ==================== 审计日志 ====================
+export const auditLogTable = sqliteTable(
+  'audit_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    actor: text('actor').notNull().default(''),
+    action: text('action').notNull(), // create/update/delete/run/parse...
+    entity_type: text('entity_type').notNull().default(''),
+    entity_id: text('entity_id').default(''),
+    detail: text('detail').default('{}'),
+    ip: text('ip').default(''),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_audit_entity').on(table.entity_type, table.entity_id),
+    index('idx_audit_created').on(table.created_at),
+  ],
+);

@@ -44,6 +44,7 @@ export class ActorService {
   constructor(
     private readonly db: DatabaseService,
     private readonly workspaceService: WorkspaceService,
+    private readonly auditService: import('../audit/audit.service').AuditService,
   ) {}
 
   static ACTOR_TEMPLATES: any[] = [
@@ -673,6 +674,62 @@ export class ActorService {
       status: 'active',
       isPublic: true,
     },
+    {
+      id: 'site-crawler',
+      name: '整站采集器',
+      description: '整站采集（mode: site）。自动发现站点内链接（frontier 队列）、遵守 robots.txt、支持 sitemap 种子、增量重抓、快照留存与离线解析。配置驱动，无需写代码。',
+      icon: 'GlobalOutlined',
+      category: 'site',
+      sourceType: 'html',
+      sourceCode: '',
+      httpTemplate: {
+        mode: 'site',
+        site: {
+          startUrls: [],
+          allowedDomains: [],
+          respectRobots: true,
+          sitemapUrl: null,
+          perHostDelayMs: 800,
+          maxConcurrency: 5,
+          maxPagesPerRun: 20000,
+          refreshIntervalDays: 7,
+          timeoutSec: 3600,
+          retry: { maxRetries: 3, statusCodes: [429, 500, 502, 503] },
+          snapshot: { keepVersionsPerUrl: 3, maxAgeDays: 180, storeHeaders: true },
+          browser: null,
+          proxyUrls: [],
+        },
+      },
+      inputSchema: {
+        title: '整站采集运行配置',
+        type: 'object',
+        schemaVersion: 1,
+        properties: {
+          mode: {
+            title: '运行模式',
+            type: 'string',
+            enum: ['incremental', 'full', 'crawl', 'parse'],
+            enumNames: ['增量采集+解析', '全量重置重采', '仅采集', '仅解析(改版重放)'],
+            default: 'incremental',
+          },
+          full: {
+            title: '全量重放解析',
+            type: 'boolean',
+            description: 'true 时解析阶段重放全部历史快照（站点改版后使用）',
+            default: false,
+          },
+        },
+      },
+      runConfig: {
+        timeoutSec: 7200,
+        maxRetries: 3,
+        retryIntervalMs: 5000,
+        maxConcurrency: 5,
+        memoryLimitMb: 512,
+      },
+      status: 'active',
+      isPublic: true,
+    },
   ];
 
   // ==================== CRUD ====================
@@ -727,6 +784,13 @@ export class ActorService {
     const drizzle = await this.db.getDb();
     const id = data.id ?? uid();
     const ts = now();
+    void this.auditService.record({
+      actor: userId || 'system',
+      action: 'create',
+      entityType: 'actor',
+      entityId: id,
+      detail: { name: data.name || '' },
+    });
     await drizzle.insert(apifyActorTable).values({
       id, name: data.name ?? '', description: data.description ?? '',
       tags: data.tags ? JSON.stringify(data.tags) : '[]', category: data.category ?? 'custom', icon: data.icon ?? '',
@@ -801,7 +865,15 @@ export class ActorService {
   async deleteActor(id: string, userFilter?: UserFilter): Promise<boolean> {
     const drizzle = await this.db.getDb();
     if (userFilter) { const current = await this.getActorById(id, userFilter); if (!current) return false; }
+    const doomed = await this.getActorById(id);
     await drizzle.delete(apifyActorTable).where(eq(apifyActorTable.id, id)).execute();
+    void this.auditService.record({
+      actor: userFilter?.userId || 'system',
+      action: 'delete',
+      entityType: 'actor',
+      entityId: id,
+      detail: { name: doomed?.name || '' },
+    });
     // 删除文件工作区
     this.workspaceService.cleanupWorkspace(id).catch((err: any) => {
       this.logger.warn(`工作区清理失败: actorId=${id}, ${err?.message ?? ''}`);

@@ -7,9 +7,10 @@ import { Module } from '@nestjs/common';
 
 import { ScheduleService } from './schedule.service';
 import { RunModule } from '../run/run.module';
+import { DatasetsModule } from '../datasets/datasets.module';
 
 @Module({
-  imports: [RunModule],
+  imports: [RunModule, DatasetsModule],
   controllers: [],
   providers: [ScheduleService],
   exports: [ScheduleService],

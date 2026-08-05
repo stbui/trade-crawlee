@@ -28,6 +28,7 @@ const KNOWN_PACKAGES: Record<string, string> = {
   axios: '^1.7.0',
   dayjs: '^1.11.0',
   lodash: '^4.17.21',
+  'iconv-lite': '^0.6.3',
 };
 
 /** 可被 Node.js 原生解析的包（不添加到 dependencies） */

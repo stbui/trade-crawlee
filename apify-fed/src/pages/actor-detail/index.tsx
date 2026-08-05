@@ -5,7 +5,7 @@
  */
 
 import {
-  ArrowLeftOutlined, CaretRightOutlined, CodeOutlined, SettingOutlined,
+  ArrowLeftOutlined, CaretRightOutlined, CodeOutlined, SettingOutlined, DatabaseOutlined, DeploymentUnitOutlined,
   ApiOutlined, InfoCircleOutlined, FormOutlined, BarsOutlined,
   BuildOutlined, LinkOutlined, LineChartOutlined, BugOutlined,
   UnorderedListOutlined, StarOutlined, DownOutlined, CopyOutlined,
@@ -61,6 +61,8 @@ interface TabDef {
 
 const TAB_ICON: Record<string, React.ReactNode> = {
   source: <CodeOutlined />,
+  snapshots: <DatabaseOutlined />,
+  frontier: <DeploymentUnitOutlined />,
   settings: <SettingOutlined />,
   endpoints: <ApiOutlined />,
   information: <InfoCircleOutlined />,
@@ -78,6 +80,8 @@ const TAB_ICON: Record<string, React.ReactNode> = {
 
 const TAB_LABEL: Record<string, string> = {
   source: '源代码',
+  snapshots: '快照',
+  frontier: 'URL 队列',
   settings: '设置',
   endpoints: '接口',
   information: '信息',
@@ -94,7 +98,7 @@ const TAB_LABEL: Record<string, string> = {
 };
 
 const TAB_PATHS = [
-  'source', 'input', 'runs', 'builds', 'versions',
+  'source', 'snapshots', 'frontier', 'input', 'runs', 'builds', 'versions',
   'integrations', 'monitoring', 'statistics', 'saved-tasks',
   'endpoints', 'information', 'settings',
 ];

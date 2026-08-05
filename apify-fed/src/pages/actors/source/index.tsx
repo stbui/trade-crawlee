@@ -16,6 +16,7 @@ import type { Actor } from '@/types';
 
 import CodeEditor from './Editor';
 import Toolbar from './Toolbar';
+import SiteConfigPanel from './SiteConfigPanel';
 
 /* ================================================================
    主组件
@@ -234,6 +235,11 @@ return { success: true, title };
     </>
   );
   if (!actor) return <PageLoader />;
+
+  // 整站采集（mode: site）→ 站点配置面板；其余模式保持代码编辑器不变
+  if ((actor.httpTemplate as Record<string, any> | null)?.mode === 'site') {
+    return <SiteConfigPanel actor={actor} onSaved={refreshActor} />;
+  }
 
   return (
     <>

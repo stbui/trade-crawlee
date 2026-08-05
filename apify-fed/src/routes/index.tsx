@@ -29,6 +29,8 @@ const DashboardPage = lazy(() => import('@/pages/dashboard'));
 const ActorsListPage = lazy(() => import('@/pages/actor-list'));
 const ActorDetailPage = lazy(() => import('@/pages/actor-detail'));
 const ActorInputPage = lazy(() => import('@/pages/actors/input'));
+const ActorSnapshotsPage = lazy(() => import('@/pages/actors/snapshots'));
+const ActorFrontierPage = lazy(() => import('@/pages/actors/frontier'));
 const ActorInformationPage = lazy(() => import('@/pages/actors/information'));
 const ActorRunsPage = lazy(() => import('@/pages/actors/runs'));
 const ActorBuildsPage = lazy(() => import('@/pages/actors/builds'));
@@ -90,6 +92,8 @@ const router = {
         // Actor 详情子页
         { index: true, Component: ActorSourcePage }, // 默认页 source
         { path: 'source', Component: ActorSourcePage },
+        { path: 'snapshots', Component: ActorSnapshotsPage },
+        { path: 'frontier', Component: ActorFrontierPage },
         { path: 'run', Component: ActorRunPage },
         { path: 'settings', Component: ActorSettingsPage },
         { path: 'endpoints', Component: ActorEndpointsPage },

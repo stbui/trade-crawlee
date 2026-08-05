@@ -36,6 +36,12 @@ export function parseCronField(expr: string, min: number, max: number): CronFiel
       continue;
     }
 
+    // 裸 * 通配：全范围
+    if (p === '*') {
+      for (let v = min; v <= max; v++) values.add(v);
+      continue;
+    }
+
     const rangeMatch = p.match(/^(\d+)-(\d+)$/);
     if (rangeMatch) {
       const [a, b] = [parseInt(rangeMatch[1], 10), parseInt(rangeMatch[2], 10)];
@@ -78,7 +84,16 @@ export function cronMatches(expr: CronExpr, date: Date): boolean {
   const month = date.getMonth() + 1;
   const dow = date.getDay();
 
-  const dayOk = expr.dayOfMonth.includes(day) || expr.dayOfWeek.includes(dow);
+  // 日/周匹配语义（标准 cron）：一方为通配（全范围）时只按另一方约束；
+  // 双方都有限制时，任一命中即可
+  const domFull = expr.dayOfMonth.length === 31;
+  const dowFull = expr.dayOfWeek.length === 7;
+  let dayOk: boolean;
+  if (domFull && dowFull) dayOk = true;
+  else if (domFull) dayOk = expr.dayOfWeek.includes(dow);
+  else if (dowFull) dayOk = expr.dayOfMonth.includes(day);
+  else dayOk = expr.dayOfMonth.includes(day) || expr.dayOfWeek.includes(dow);
+
   return (
     expr.minute.includes(minute) &&
     expr.hour.includes(hour) &&

@@ -18,6 +18,7 @@ import { apifyScheduleTable } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
 import { parseCron, cronMatches, nextCronRun } from '../common/cron';
 import { RunService } from '../run/run.service';
+import { DatasetService } from '../datasets/datasets.service';
 
 @Injectable()
 export class ScheduleService implements OnModuleInit, OnModuleDestroy {
@@ -29,9 +30,13 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
   /** 已触发的 (scheduleId: 分钟戳) 防重 */
   private firedAt = new Map<string, string>();
 
+  /** 每日清理日期标记（跨天只执行一次） */
+  private lastCleanupDate = '';
+
   constructor(
     private readonly db: DatabaseService,
     private readonly runService: RunService,
+    private readonly datasetService: DatasetService,
   ) {}
 
   async getScheduleList(filter?: {
@@ -186,8 +191,23 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
     this.logger.log('调度执行器已停止');
   }
 
+  /** 每日一次：清理过期已删除的数据集（默认保留 30 天） */
+  private async runDailyCleanup(): Promise<void> {
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.lastCleanupDate === today) return;
+    this.lastCleanupDate = today;
+    try {
+      const retentionDays = Number(process.env.DATASET_RETENTION_DAYS) || 30;
+      const cleaned = await this.datasetService.cleanExpiredDatasets(retentionDays);
+      if (cleaned > 0) this.logger.log(`每日清理完成: 删除 ${cleaned} 个过期数据集`);
+    } catch (err: any) {
+      this.logger.error(`每日清理失败: ${err?.message ?? err}`);
+    }
+  }
+
   /** 单次 tick：扫描并触发匹配的 schedule */
   private async tick(): Promise<void> {
+    await this.runDailyCleanup();
     const drizzle = await this.db.getDb();
     const rows = await drizzle
       .select()

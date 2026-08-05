@@ -25,6 +25,7 @@ import { ActsV2Controller, ActsAliasV2Controller } from './acts.v2.controller';
 import { UsersV2Controller } from './users.v2.controller';
 import { ActorTasksV2Controller, SchedulesV2Controller } from './tasks-schedules.v2.controller';
 import { ConsoleV2Controller } from './console.v2.controller';
+import { SitesV2Controller, SnapshotsV2Controller } from './sites.v2.controller';
 
 import { TaskModule } from '../task/task.module';
 import { ScheduleModule } from '../schedule/schedule.module';
@@ -36,6 +37,9 @@ import { SettingsModule } from '../settings/settings.module';
 import { ApiTokensModule } from '../api-tokens/api-tokens.module';
 import { AiModule } from '../ai/ai.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
+import { CrawlModule } from '../crawl/crawl.module';
+import { SnapshotModule } from '../snapshot/snapshot.module';
+import { ParseModule } from '../parse/parse.module';
 
 @Module({
   imports: [
@@ -55,6 +59,9 @@ import { WorkspaceModule } from '../workspace/workspace.module';
     ApiTokensModule,
     AiModule,
     WorkspaceModule,
+    CrawlModule,
+    SnapshotModule,
+    ParseModule,
   ],
   controllers: [
     DatasetsV2Controller,
@@ -67,6 +74,8 @@ import { WorkspaceModule } from '../workspace/workspace.module';
     ActorTasksV2Controller,
     SchedulesV2Controller,
     ConsoleV2Controller,
+    SitesV2Controller,
+    SnapshotsV2Controller,
   ],
 })
 export class V2Module {

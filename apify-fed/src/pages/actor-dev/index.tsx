@@ -17,6 +17,7 @@ import { apiFetch, getToken } from '../../lib/api-client';
 interface Template {
   id:string;name:string;category:string;description:string;icon:string
   sourceCode:string;inputSchema:Record<string, unknown>
+  sourceType?:string;httpTemplate?:Record<string, unknown>
 }
 
 export default function ActorDevPage(){
@@ -50,7 +51,7 @@ export default function ActorDevPage(){
     addLog('🚀 Deploying actor...', 'yellow');
     try{
       const j=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
-        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
+        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: selected?.sourceType||'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, httpTemplate: selected?.httpTemplate||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
       addLog(`✅ Actor created: ${j.id}`, 'green');navigate(`/apify/actors/${j.id}/input`);
     }catch(err:any){addLog(`❌ Failed: ${err?.message||'请求失败'}`, 'red');}
   };
@@ -59,9 +60,18 @@ export default function ActorDevPage(){
     setRunning(true);addLog('▶️ Starting run...', 'yellow');
     try{
       const j1=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
-        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: 'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{} }) });
+        body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: selected?.sourceType||'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, httpTemplate: selected?.httpTemplate||{} }) });
       const aid=j1.id;addLog(`Actor: ${aid}`, 'green');
-      const j2=await apiFetch<{ runId?: string; id?: string }>(`/v2/acts/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: { startUrls: ['https://example.com'] } }) });
+      // 运行输入：取模板 inputSchema 的默认值（site 模板缺省 incremental，报表模板缺省配置即用）
+      const buildRunInput = () => {
+        const props = (selected?.inputSchema?.properties ?? {}) as Record<string, any>;
+        const input: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(props)) {
+          if (v?.default !== undefined) input[k] = v.default;
+        }
+        return input;
+      };
+      const j2=await apiFetch<{ runId?: string; id?: string }>(`/v2/acts/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: buildRunInput() }) });
       const rid=j2?.runId||j2?.id;
       if(rid){
         addLog(`Run started: ${rid}`, 'green');

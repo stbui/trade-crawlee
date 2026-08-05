@@ -56,7 +56,8 @@ export class ActsV2Controller {
       tags: body.tags,
       inputSchema: body.inputSchema,
       runConfig: body.defaultRunOptions,
-      sourceType: 'script',
+      sourceType: body.sourceType || 'script',
+      httpTemplate: body.httpTemplate,
       status: 'active',
       isPublic: body.isPublic,
     });
@@ -80,6 +81,8 @@ export class ActsV2Controller {
       tags: body.tags,
       inputSchema: body.inputSchema,
       runConfig: body.defaultRunOptions,
+      sourceType: body.sourceType,
+      httpTemplate: body.httpTemplate,
       isPublic: body.isPublic,
     });
     if (!actor) throw ApifyV2Error.notFound('ActorNotFound', `Actor ${id} not found`);
@@ -154,6 +157,8 @@ export class ActsV2Controller {
       category: a.category,
       icon: a.icon,
       inputSchema: a.inputSchema ?? {},
+      sourceType: a.sourceType ?? 'script',
+      httpTemplate: a.httpTemplate ?? null,
       defaultRunOptions: {
         timeoutSecs: a.runConfig?.timeoutSec ?? 300,
         memoryMbytes: a.runConfig?.memoryLimitMb ?? 512,

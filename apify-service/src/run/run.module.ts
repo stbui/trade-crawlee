@@ -12,9 +12,11 @@ import { RequestQueuesModule } from '../request-queues/request-queues.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
 import { ScraperModule } from '../scraper/scraper.module';
 import { WebhookModule } from '../webhook/webhook.module';
+import { CrawlModule } from '../crawl/crawl.module';
+import { ParseModule } from '../parse/parse.module';
 
 @Module({
-  imports: [DatasetsModule, KvStoresModule, RequestQueuesModule, WorkspaceModule, ScraperModule, WebhookModule],
+  imports: [DatasetsModule, KvStoresModule, RequestQueuesModule, WorkspaceModule, ScraperModule, WebhookModule, CrawlModule, ParseModule],
   controllers: [],
   providers: [RunService],
   exports: [RunService],

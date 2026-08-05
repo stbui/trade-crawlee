@@ -38,6 +38,57 @@ export class WebhookService {
   }
 
   /**
+   * 快照变更投递（SNAPSHOT.CHANGED 事件）
+   *
+   * 由采集层在新快照入库（内容 hash 首次出现）时触发；
+   * fire-and-forget，投递失败只记日志，不影响采集主流程。
+   */
+  async deliverSnapshotChanged(params: {
+    actorId: string;
+    snapshotId: string;
+    url: string;
+    sha256: string;
+    version: number;
+    statusCode: number;
+    fetchedAt: string;
+  }): Promise<void> {
+    try {
+      const drizzle = await this.db.getDb();
+      const conditions: any[] = [eq(apifyWebhookTable.is_enabled, 1)];
+      if (params.actorId) {
+        conditions.push(eq(apifyWebhookTable.actor_id, params.actorId));
+      }
+      const rows = await drizzle
+        .select()
+        .from(apifyWebhookTable)
+        .where(and(...conditions))
+        .execute();
+
+      for (const row of rows) {
+        if (row.event_type !== 'SNAPSHOT.CHANGED') continue;
+        const payload = JSON.stringify({
+          eventType: 'SNAPSHOT.CHANGED',
+          actorId: params.actorId,
+          snapshotId: params.snapshotId,
+          url: params.url,
+          sha256: params.sha256,
+          version: params.version,
+          statusCode: params.statusCode,
+          fetchedAt: params.fetchedAt,
+          timestamp: new Date().toISOString(),
+        });
+        void this.deliverWebhook(row, payload).catch((err: unknown) => {
+          this.logger.warn(
+            `Webhook 投递失败: id=${row.id}, err=${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
+      }
+    } catch (err: unknown) {
+      this.logger.warn(`快照变更 Webhook 查询失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /**
    * Run 结束投递（fire-and-forget，不阻塞 run 收尾）
    *
    * 由 RunService.finishRun 在发布状态事件后调用；投递失败只记日志，

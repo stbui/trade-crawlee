@@ -31,6 +31,9 @@ import { RequestQueueService } from '../request-queues/request-queues.service';
 import { WorkspaceService } from '../workspace/workspace.service';
 import { WebhookService } from '../webhook/webhook.service';
 import { generatePackageJson } from '../workspace/package-gen';
+import { CrawlService } from '../crawl/crawl.service';
+import { parseSiteConfig } from '../crawl/site-config';
+import { ParseService } from '../parse/parse.service';
 
 // ==================== 类型定义 ====================
 
@@ -130,6 +133,8 @@ export class RunService {
     private readonly workspaceService: WorkspaceService,
     private readonly scraperService: ScraperService,
     private readonly webhookService: WebhookService,
+    private readonly crawlService: CrawlService,
+    private readonly parseService: ParseService,
   ) {}
 
   /** 获取并发执行槽位，超限时等待 */
@@ -740,11 +745,27 @@ export class RunService {
       Object.keys(actorJson.httpTemplate).length > 0;
 
     if (isScraperMode) {
-      // sourceType=crawlee 且配置可被 CheerioCrawler 表达（无 XPath、非 browser/list-detail）→ Crawlee 配置驱动
+      // mode: site → 整站采集（模块 A 爬虫，独立分支，不碰原有四模式路径）
       const template = actorJson.httpTemplate || {};
+      if (template.mode === 'site') {
+        this.runSiteCrawler(
+          actorJson,
+          id,
+          runNumber,
+          datasetId,
+          kvStoreId,
+          requestQueueId,
+          input || {},
+          ts,
+        ).catch((err) => {
+          this.logger.error(`整站采集执行异常: ${err.message}`);
+        });
+        return id;
+      }
+      // sourceType=crawlee 且配置可被 CheerioCrawler 表达（无 XPath、非 browser/list-detail/site）→ Crawlee 配置驱动
       const crawleeCompatible =
         actorJson.sourceType === 'crawlee' &&
-        !['browser', 'list-detail'].includes(template.mode) &&
+        !['browser', 'list-detail', 'site'].includes(template.mode) &&
         !this.hasXPathSelectors(template);
       if (crawleeCompatible) {
         this.runCrawleeConfiguredActor(
@@ -801,6 +822,12 @@ export class RunService {
     input: any,
     startedAt: string,
     mainFile = 'src/main.js',
+    onBeforeFinish?: (
+      runId: string,
+      status: string,
+      error?: string,
+    ) => Promise<void>,
+    extraEnv?: Record<string, string>,
   ): Promise<void> {
     const { spawn } = await import('child_process');
     const path = await import('path');
@@ -914,6 +941,7 @@ export class RunService {
       USER: process.env.USER || '',
       NODE_ENV: process.env.NODE_ENV || 'production',
       NODE_PATH: path.join(root, 'node_modules'),
+      ...(extraEnv || {}),
     };
 
     // detached 使子进程成为独立进程组组长，abort/超时可用负 pid 连孙进程一起杀
@@ -953,6 +981,16 @@ export class RunService {
         this.appendRunLogInternal(runId, 'error', stderrBuffer.trim()).catch(
           () => {},
         );
+      }
+      // 子进程退出前回调（整站采集：导入快照 manifest，无论成败均执行，保证断点续采）
+      if (onBeforeFinish) {
+        try {
+          await onBeforeFinish(runId, status, error);
+        } catch (err: unknown) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          this.logger.warn(`onBeforeFinish 执行失败: runId=${runId}, ${errMsg}`);
+          this.appendRunLogInternal(runId, 'warn', `⚠️ 快照索引导入失败: ${errMsg}`).catch(() => {});
+        }
       }
       await this.finishRun(
         runId,
@@ -1222,6 +1260,134 @@ export class RunService {
         })
         .catch(() => {});
     }
+  }
+
+  // ==================== 整站采集执行（mode: site，模块 A 爬虫） ====================
+
+  /**
+   * 整站采集执行（mode: site）— 模块 A 爬虫 + 模块 B 解析编排
+   *
+   * 触发模式（input.mode）：
+   * - 缺省 / 'incremental' → 增量采集 → 增量解析（pending）
+   * - 'full'               → 全量采集（重置 frontier）→ 全量重放解析
+   * - 'crawl' / 'crawl-only' → 仅采集
+   * - 'parse' / 'parse-only' → 仅解析（不采集，站点改版重放场景）
+   */
+  private async runSiteCrawler(
+    actor: any,
+    runId: string,
+    runNumber: number,
+    datasetId: string,
+    kvStoreId: string,
+    requestQueueId: string,
+    input: any,
+    startedAt: string,
+  ): Promise<void> {
+    const mode = input?.mode || 'incremental';
+    const parseOnly = ['parse', 'parse-only'].includes(mode);
+    const crawlOnly = ['crawl', 'crawl-only'].includes(mode);
+    // 全量重放：parse 端点 input.full=true 或编排模式 full
+    const isFullReplay = input?.full === true || mode === 'full';
+
+    // 解析阶段（纯离线，采集完成后执行）
+    const runParse = async (): Promise<void> => {
+      try {
+        const label = isFullReplay ? '全量重放' : '增量 pending';
+        await this.appendRunLogInternal(runId, 'info', `🔍 离线解析阶段（${label}）`);
+        const result = await this.parseService.runParsePhase(actor, runId, input, datasetId);
+        await this.appendRunLogInternal(
+          runId,
+          'info',
+          `✅ 解析完成: 处理 ${result.total} 快照, 抽取 ${result.done}, ` +
+            `跳过 ${result.skipped}, 失败 ${result.failed}, ` +
+            `新增条目 ${result.newItems}（去重 ${result.duplicateItems}）, 发现链接 ${result.linksFound}`,
+        );
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        this.logger.error(`解析阶段失败: ${errMsg}`);
+        this.appendRunLogInternal(runId, 'warn', `⚠️ 解析阶段异常: ${errMsg}`).catch(() => {});
+      }
+    };
+
+    // 快照保留策略清理（run 收尾，幂等）
+    const runCleanup = async (): Promise<void> => {
+      try {
+        const siteConfig = parseSiteConfig(actor.httpTemplate || {});
+        const result = await this.crawlService.cleanupSnapshots(actor.id, siteConfig);
+        if (result.deletedRows > 0) {
+          await this.appendRunLogInternal(
+            runId,
+            'info',
+            `🧹 快照保留策略清理: 删除 ${result.deletedRows} 个过期快照（${result.deletedFiles} 文件）`,
+          );
+        }
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`快照清理失败: ${errMsg}`);
+      }
+    };
+
+    // 仅解析模式：不采集，直接解析后收尾
+    if (parseOnly) {
+      await runParse();
+      await runCleanup();
+      await this.finishRun(runId, 'succeeded', undefined, 0, datasetId);
+      return;
+    }
+
+    // 采集阶段
+    let prepared;
+    try {
+      prepared = await this.crawlService.executeSiteCrawl(actor, runId, input);
+    } catch (err: any) {
+      await this.appendRunLogInternal(runId, 'error', `整站采集准备失败: ${err.message}`);
+      await this.finishRun(runId, 'failed', err.message, 0, datasetId);
+      return;
+    }
+
+    if (prepared.skipped) {
+      await this.appendRunLogInternal(runId, 'info', '🕳️ 无到期 URL，本次采集跳过（增量空转）');
+      if (!crawlOnly) await runParse();
+      await runCleanup();
+      await this.finishRun(runId, 'succeeded', undefined, 0, datasetId);
+      return;
+    }
+
+    // site 配置的 timeoutSec 覆盖 run 级默认超时
+    const siteTimeoutSec = parseSiteConfig(actor.httpTemplate || {}).timeoutSec;
+    const runActor = {
+      ...actor,
+      runConfig: { ...(actor.runConfig || {}), timeoutSec: siteTimeoutSec },
+    };
+
+    // 组合回调：子进程退出后先导入 manifest（采集产物），再执行解析阶段，最后保留策略清理
+    const originalOnBeforeFinish = prepared.onBeforeFinish;
+    const onBeforeFinish = async (rId: string, status: string, error?: string) => {
+      if (originalOnBeforeFinish) {
+        await originalOnBeforeFinish(rId, status, error);
+      }
+      if (!crawlOnly) await runParse();
+      await runCleanup();
+    };
+
+    await this.appendRunLogInternal(
+      runId,
+      'info',
+      `🕷️ 整站采集模式（HttpCrawler 快照）批次: ${prepared.batchCount ?? 0} 条 URL`,
+    );
+    await this.runActorProcess(
+      runActor,
+      runId,
+      runNumber,
+      datasetId,
+      kvStoreId,
+      requestQueueId,
+      input,
+      startedAt,
+      prepared.mainFile,
+      onBeforeFinish,
+      prepared.env,
+    );
   }
 
   // ==================== Crawlee 配置驱动执行 ====================

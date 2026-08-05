@@ -81,10 +81,10 @@ export class ConsoleV2Controller {
       name: body.name,
       eventType: body.eventTypes?.[0] ?? body.eventType,
       actorId: body.actorId,
-      url: body.requestUrl ?? body.url,
-      method: body.method,
-      headers: body.headers,
-      payloadTemplate: body.payloadTemplate,
+      requestUrl: body.requestUrl ?? body.url,
+      requestMethod: body.method,
+      requestHeaders: body.headers,
+      requestBody: body.payloadTemplate,
     });
     return { data: this.toV2Webhook(webhook) };
   }
