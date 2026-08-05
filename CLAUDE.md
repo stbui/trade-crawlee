@@ -206,7 +206,8 @@ cd apify-service && npm run db:studio
 ## 关键架构决策
 
 1. **源码文件系统化**: Actor 源码存储在 `data/actors/<id>/` 文件系统，数据库只存元数据（`workspace.service.ts`）
-2. **配置驱动采集**: 四种采集模式（http/html/browser/list-detail）完全由 JSON 配置驱动，无需自定义代码
+2. **配置驱动采集（配置即引擎，显式声明）**: 执行器分两类——**Actor**（sourceType ∈ `script|crawlee|http|html|browser|list-detail`，`sourceType=crawlee` 且 `httpTemplate.mode∈{http,html}` 走官方 SDK 配置驱动，其余走 ScraperService 进程内引擎；`httpTemplate.mode='site'` 已废弃拒绝）与 **爬虫 Crawler**（整站采集独立实体 `apify_crawler`，不再寄生 actor）。引擎分流无内容嗅探（曾用 hasXPathSelectors，已删除）
+3. **爬虫独立实体**: 整站采集（frontier 队列 + 快照 + 离线解析）独立成 `apify_crawler`，CRUD 走 `/v2/crawlers/*`，run 复用 `apify_run`（`crawler_id` 关联，`actor_id` 置空）；解析产物写 crawler 固定 dataset `results-<crawlerId>`，run 的 `dataset_id` 直接挂它（run 详情页 dataset 正确）；`/v2/sites/*` 保留为 deprecated 别名；存量 site actor 由启动迁移自动转为 crawler（id 沿用，快照文件/URL 队列零迁移）
 3. **Refine 适配**: 通过 `providers/data-provider.ts` 将 REST API 适配为 Refine DataProvider，通过 `providers/RefineProvider` 注入 Context，但保留 React Router v7 手写路由
 4. **设计系统 Token**: `components/theme.ts` 定义亮/暗双套颜色与常量（`getTheme(isDark)` 读取），全站复用
 5. **XPath/CSS 双引擎**: `scraper.service.ts` 内置轻量级 XPath 解析器 + 正则 CSS 选择器，无需依赖 puppeteer/cheerio
@@ -216,11 +217,12 @@ cd apify-service && npm run db:studio
 9. **Tailwind + antd 混用**: `globals.css` 引入 Tailwind，antd 组件级 token 在 App.tsx 的 `getComponentTokens` 中按亮/暗定义
 10. **官方 SDK 直跑**: actor 子进程安装官方 `apify`（3.7.x）+ `crawlee`（3.17.x）npm 包，注入官方环境变量（`APIFY_IS_AT_HOME=1` / `APIFY_TOKEN` / `APIFY_API_BASE_URL` / `ACTOR_DEFAULT_*`）以平台模式直连宿主 `/v2`——**官方 SDK 零修改**；输入/输出走默认 KV 的 `INPUT`/`OUTPUT` key；actor 级增量状态存 `kv_actor_<actorId>` store（`state:<name>` key，写时 `:` 转义为 `_` 以通过 SDK key 校验，旧数据零迁移）；日志解析官方 `@apify/log` 输出格式（ANSI 剥离 + LEVEL 识别）
 
-## 数据库表 (18 张)
+## 数据库表 (19 张)
 
 - `apify_user` — 用户
 - `apify_actor` — 执行器
-- `apify_run` — 运行记录
+- `apify_crawler` — 爬虫（整站采集独立实体，id 与快照/URL 队列 site_id 对齐）
+- `apify_run` — 运行记录（`crawler_id` 列关联爬虫 run；crawler run 的 `actor_id=''`）
 - `apify_run_log` — 运行日志
 - `apify_dataset` / `apify_dataset_item` — 数据集
 - `apify_kv_store` — KV 存储
@@ -234,6 +236,17 @@ cd apify-service && npm run db:studio
 - `apify_bookmark` — 书签
 - `apify_api_token` — API 令牌
 - `kv` — 通用 KV 存储
+
+## 入口 → 引擎 → 产物对照表
+
+| 入口 | 引擎 | 产物 |
+|---|---|---|
+| `POST /v2/acts/:id/runs`（sourceType=crawlee + mode∈{http,html}） | `runCrawleeConfiguredActor` → 官方 SDK 子进程（CheerioCrawler，run.service.ts 生成 crawlee-main.js） | run dataset `results-<runId>` |
+| `POST /v2/acts/:id/runs`（sourceType∈{http,html,browser,list-detail} 其余） | `executeGenericScraper` → ScraperService 进程内（XPath/CSS 双引擎，scraper/scraper.service.ts） | run dataset `results-<runId>` |
+| `POST /v2/acts/:id/runs`（sourceType=script） | `runActorProcess` → 官方 SDK 自定义代码子进程 | run dataset `results-<runId>` |
+| `POST /v2/crawlers/:id/runs`（input.mode=incremental/full/crawl/parse） | `executeCrawlerRun` → `runSiteCrawler`：CrawlService 批次 + HttpCrawler 子进程快照 → parse.service 离线解析（run.service.ts / crawl/ / parse/） | 快照（data/snapshots/<id>/）+ 固定 dataset `results-<crawlerId>` |
+| `POST /v2/sites/:id/parse` | deprecated 别名，内部转 `executeCrawlerRun` | 同 crawler run |
+| schedule action `{type:'run_actor'}` / `{type:'run_crawler'}` | 同上对应入口 | 同上 |
 
 ## 前端路由结构
 

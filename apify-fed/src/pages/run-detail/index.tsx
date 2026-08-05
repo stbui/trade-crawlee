@@ -81,8 +81,10 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
     await abortMutation({ url: `/actor-runs/${id}/abort`, method: 'post', values: {} });
   }, [abortMutation]);
   const retryRun = useCallback(async (r: Run, fromStart: boolean): Promise<string | undefined> => {
-    const result = await retryMutation({ url: `/acts/${r.actorId}/runs`, method: 'post', values: { input: r.input ?? {}, fromStart } });
-    return (result?.data as any)?.runId as string | undefined;
+    // crawler run → /v2/crawlers/:id/runs；actor run → /v2/acts/:id/runs
+    const url = r.crawlerId ? `/crawlers/${r.crawlerId}/runs` : `/acts/${r.actorId}/runs`;
+    const result = await retryMutation({ url, method: 'post', values: { input: r.input ?? {}, fromStart } });
+    return (result?.data as any)?.id as string | undefined;
   }, [retryMutation]);
 
   const [page, setPage] = useState(1);

@@ -1,74 +1,84 @@
 'use client';
 
 /**
- * Site 模式配置面板（整站采集 — 模块 A 爬虫）
+ * 爬虫配置页（整站采集独立实体）
  *
- * 仅当 Actor 的 httpTemplate.mode === 'site' 时渲染；
- * 配置保存走 /v2/acts/:id PUT httpTemplate（后端 acts 端点已支持透传）。
- * 不替换现有四模式表单，不影响既有页面行为。
+ * 数据源：crawler 对象；保存走 PUT /v2/crawlers/:id（原 SiteConfigPanel 迁移）。
  */
 
-import { App, Button, Card, Col, Divider, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
 import { PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'react-router';
 import { authHeaders } from '@/lib/api-client';
-import type { Actor } from '@/types';
+import type { Crawler } from '@/types';
 
 const { Text } = Typography;
 
-interface PropsType {
-  actor: Actor;
-  onSaved?: () => void;
+/** 路由页面：自加载 crawler 后渲染配置表单 */
+export default function CrawlerConfigPage() {
+  const { crawlerId } = useParams<{ crawlerId: string }>();
+  const [crawler, setCrawler] = useState<Crawler | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (!crawlerId) return;
+      setLoading(true);
+      try {
+        const r = await fetch(`/v2/crawlers/${crawlerId}`, { headers: authHeaders() });
+        const j = await r.json();
+        if (alive && j?.data) setCrawler(j.data);
+      } catch { /* 静默 */ }
+      if (alive) setLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [crawlerId, refreshKey]);
+
+  if (loading) {
+    return <div style={{ padding: 80, textAlign: 'center' }}><Spin /></div>;
+  }
+  if (!crawler) return <Empty description="爬虫不存在" style={{ padding: 80 }} />;
+
+  return (
+    <CrawlerConfigForm
+      crawler={crawler}
+      onSaved={() => setRefreshKey((k) => k + 1)}
+    />
+  );
 }
 
-/** 默认站点配置（与后端 site-config.ts createDefaultSiteConfig 对齐） */
-const DEFAULT_SITE = {
-  startUrls: [] as string[],
-  allowedDomains: [] as string[],
-  respectRobots: true,
-  sitemapUrl: null as string | null,
-  perHostDelayMs: 800,
-  maxConcurrency: 5,
-  maxPagesPerRun: 20000,
-  refreshIntervalDays: 7,
-  timeoutSec: 3600,
-  retry: { maxRetries: 3, statusCodes: [429, 500, 502, 503] as number[] },
-  snapshot: { keepVersionsPerUrl: 3, maxAgeDays: 180, storeHeaders: true },
-  browser: null,
-  proxyUrls: [] as string[],
-};
-
-export default function SiteConfigPanel({ actor, onSaved }: PropsType) {
+function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: () => void }) {
   const { message } = App.useApp();
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
 
-  // parseRules：JSON 文本编辑（模块 B 离线解析规则）
-  const [parseRulesText, setParseRulesText] = useState(() => {
-    const rules = (actor.httpTemplate as Record<string, any> | null)?.parseRules;
-    return rules ? JSON.stringify(rules, null, 2) : '';
-  });
+  // parseRules：JSON 文本编辑（离线解析规则）
+  const [parseRulesText, setParseRulesText] = useState(() =>
+    crawler.parseRules?.length ? JSON.stringify(crawler.parseRules, null, 2) : '',
+  );
 
-  const raw = (actor.httpTemplate as Record<string, any> | null)?.site || {};
   const initial = {
-    startUrls: raw.startUrls?.length ? raw.startUrls : [''],
-    allowedDomains: raw.allowedDomains?.length ? raw.allowedDomains : [''],
-    respectRobots: raw.respectRobots ?? DEFAULT_SITE.respectRobots,
-    perHostDelayMs: raw.perHostDelayMs ?? DEFAULT_SITE.perHostDelayMs,
-    maxConcurrency: raw.maxConcurrency ?? DEFAULT_SITE.maxConcurrency,
-    maxPagesPerRun: raw.maxPagesPerRun ?? DEFAULT_SITE.maxPagesPerRun,
-    refreshIntervalDays: raw.refreshIntervalDays ?? DEFAULT_SITE.refreshIntervalDays,
-    timeoutSec: raw.timeoutSec ?? DEFAULT_SITE.timeoutSec,
-    retryMaxRetries: raw.retry?.maxRetries ?? DEFAULT_SITE.retry.maxRetries,
-    keepVersions: raw.snapshot?.keepVersionsPerUrl ?? DEFAULT_SITE.snapshot.keepVersionsPerUrl,
-    maxAgeDays: raw.snapshot?.maxAgeDays ?? DEFAULT_SITE.snapshot.maxAgeDays,
+    startUrls: crawler.startUrls?.length ? crawler.startUrls : [''],
+    allowedDomains: crawler.allowedDomains?.length ? crawler.allowedDomains : [''],
+    respectRobots: crawler.respectRobots ?? true,
+    perHostDelayMs: crawler.perHostDelayMs ?? 800,
+    maxConcurrency: crawler.maxConcurrency ?? 5,
+    maxPagesPerRun: crawler.maxPagesPerRun ?? 20000,
+    refreshIntervalDays: crawler.refreshIntervalDays ?? 7,
+    timeoutSec: crawler.timeoutSec ?? 3600,
+    retryMaxRetries: crawler.retry?.maxRetries ?? 3,
+    keepVersions: crawler.snapshot?.keepVersionsPerUrl ?? 3,
+    maxAgeDays: crawler.snapshot?.maxAgeDays ?? 180,
   };
 
   const handleSave = useCallback(async () => {
-    if (!actor.id) return;
+    if (!crawler.id) return;
     const v = await form.validateFields().catch(() => null);
     if (!v) return;
-    const clean = (arr: string[]) => (arr || []).map((s) => s.trim()).filter(Boolean);
+    const clean = (arr: string[]) => (arr || []).map((s: string) => s.trim()).filter(Boolean);
     const startUrls = clean(v.startUrls);
     if (!startUrls.length) {
       message.error('至少填写一个起始 URL');
@@ -90,30 +100,26 @@ export default function SiteConfigPanel({ actor, onSaved }: PropsType) {
       }
     }
 
-    const template: Record<string, unknown> = {
-      mode: 'site',
-      site: {
-        startUrls,
-        allowedDomains: clean(v.allowedDomains),
-        respectRobots: v.respectRobots,
-        perHostDelayMs: v.perHostDelayMs,
-        maxConcurrency: v.maxConcurrency,
-        maxPagesPerRun: v.maxPagesPerRun,
-        refreshIntervalDays: v.refreshIntervalDays,
-        timeoutSec: v.timeoutSec,
-        retry: { maxRetries: v.retryMaxRetries, statusCodes: [429, 500, 502, 503] },
-        snapshot: { keepVersionsPerUrl: v.keepVersions, maxAgeDays: v.maxAgeDays, storeHeaders: true },
-        browser: null,
-        proxyUrls: [],
-      },
+    const body: Record<string, unknown> = {
+      name: crawler.name,
+      startUrls,
+      allowedDomains: clean(v.allowedDomains),
+      respectRobots: v.respectRobots,
+      perHostDelayMs: v.perHostDelayMs,
+      maxConcurrency: v.maxConcurrency,
+      maxPagesPerRun: v.maxPagesPerRun,
+      refreshIntervalDays: v.refreshIntervalDays,
+      timeoutSec: v.timeoutSec,
+      retry: { maxRetries: v.retryMaxRetries, statusCodes: [429, 500, 502, 503] },
+      snapshot: { keepVersionsPerUrl: v.keepVersions, maxAgeDays: v.maxAgeDays, storeHeaders: true },
     };
-    if (parseRules.length) template.parseRules = parseRules;
+    if (parseRules.length) body.parseRules = parseRules;
     setSaving(true);
     try {
-      const r = await fetch(`/v2/acts/${actor.id}`, {
+      const r = await fetch(`/v2/crawlers/${crawler.id}`, {
         method: 'PUT',
         headers: authHeaders(),
-        body: JSON.stringify({ httpTemplate: template }),
+        body: JSON.stringify(body),
       });
       const j = await r.json();
       if (j && j.data !== undefined) {
@@ -127,7 +133,7 @@ export default function SiteConfigPanel({ actor, onSaved }: PropsType) {
     } finally {
       setSaving(false);
     }
-  }, [actor.id, form, message, onSaved]);
+  }, [crawler.id, crawler.name, form, message, onSaved, parseRulesText]);
 
   return (
     <div className="overflow-auto p-6">

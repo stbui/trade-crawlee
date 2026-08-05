@@ -57,12 +57,13 @@ export class DatasetService {
     return result[0]?.count ?? 0;
   }
 
-  async createDataset(data: { name: string; actorId?: string; description?: string }): Promise<DatasetResult> {
+  async createDataset(data: { name: string; actorId?: string; crawlerId?: string; description?: string }): Promise<DatasetResult> {
     const drizzle = await this.db.getDb();
     const id = uid();
     const ts = now();
     await drizzle.insert(apifyDatasetTable).values({
       id, name: data.name, actor_id: data.actorId ?? '',
+      crawler_id: data.crawlerId ?? '',
       item_count: 0, cleaned: 0, created_at: ts,
     }).execute();
     return (await this.getDatasetById(id))!;

@@ -51,6 +51,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
     title: '执行器',
     items: [
       { type: 'item', to: '/apify/actors', label: '执行器', icon: <StrokeIcon d={ICONS.actors} /> },
+      { type: 'item', to: '/apify/crawlers', label: '爬虫', icon: <StrokeIcon d={ICONS.integrations} /> },
       { type: 'item', to: '/apify/actors/runs', label: '运行记录', icon: <StrokeIcon d={ICONS.runs} /> },
       { type: 'item', to: '/apify/actors/tasks', label: '保存的任务', icon: <StrokeIcon d={ICONS.tasks} /> },
       { type: 'item', to: '/apify/schedules', label: '定时任务', icon: <StrokeIcon d={ICONS.schedules} /> },

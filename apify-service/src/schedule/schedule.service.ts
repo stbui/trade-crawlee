@@ -229,7 +229,8 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
 
       const actions = safeJson<any[]>(row.actions, []);
       const runAction = actions.find((a: any) => a?.type === 'run_actor');
-      if (!runAction?.actorId) continue;
+      const runCrawlerAction = actions.find((a: any) => a?.type === 'run_crawler');
+      if (!runAction?.actorId && !runCrawlerAction?.crawlerId) continue;
 
       this.firedAt.set(row.id, minuteKey);
       // 防止内存无限增长：超过 500 条清理旧记录
@@ -241,15 +242,22 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
       const ts = now();
       const nextRun = nextCronRun(parsed, nowDate);
       this.logger.log(
-        `⏰ 调度触发: ${row.name} (${row.id}) → actor ${runAction.actorId}, cron=${cron}`,
+        `⏰ 调度触发: ${row.name} (${row.id}) → ${runCrawlerAction ? `crawler ${runCrawlerAction.crawlerId}` : `actor ${runAction.actorId}`}, cron=${cron}`,
       );
       try {
-        const runId = await this.runService.executeActor(
-          runAction.actorId,
-          runAction.input ?? {},
-          'schedule',
-          row.created_by || undefined,
-        );
+        const runId = runCrawlerAction
+          ? await this.runService.executeCrawlerRun(
+              runCrawlerAction.crawlerId,
+              runCrawlerAction.input ?? {},
+              'schedule',
+              row.created_by || undefined,
+            )
+          : await this.runService.executeActor(
+              runAction.actorId,
+              runAction.input ?? {},
+              'schedule',
+              row.created_by || undefined,
+            );
         this.logger.log(`调度触发成功: runId=${runId}`);
       } catch (err: any) {
         this.logger.error(`调度触发失败: ${row.id}, ${err?.message ?? err}`);

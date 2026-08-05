@@ -85,10 +85,11 @@ export function mapToActorRun(run: any): Record<string, unknown> {
   return {
     id: run.id,
     actorId: run.actorId,
+    crawlerId: run.crawlerId ?? null,
     actorName: run.actorName ?? null,
     actorIcon: run.actorIcon ?? null,
     // 官方 ActorRun 字段名（getStreamedLog 等依赖 actId）
-    actId: run.actorId,
+    actId: run.actorId || run.crawlerId || '',
     actorTaskId: null,
     status: mapRunStatus(run.status),
     statusMessage: run.statusMessage ?? null,

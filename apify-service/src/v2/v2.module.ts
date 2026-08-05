@@ -11,6 +11,7 @@ import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import * as express from 'express';
 
 import { ActorModule } from '../actor/actor.module';
+import { CrawlerModule } from '../crawler/crawler.module';
 import { RunModule } from '../run/run.module';
 import { DatasetsModule } from '../datasets/datasets.module';
 import { KvStoresModule } from '../kv-stores/kv-stores.module';
@@ -26,6 +27,7 @@ import { UsersV2Controller } from './users.v2.controller';
 import { ActorTasksV2Controller, SchedulesV2Controller } from './tasks-schedules.v2.controller';
 import { ConsoleV2Controller } from './console.v2.controller';
 import { SitesV2Controller, SnapshotsV2Controller } from './sites.v2.controller';
+import { CrawlersV2Controller } from './crawlers.v2.controller';
 
 import { TaskModule } from '../task/task.module';
 import { ScheduleModule } from '../schedule/schedule.module';
@@ -44,6 +46,7 @@ import { ParseModule } from '../parse/parse.module';
 @Module({
   imports: [
     ActorModule,
+    CrawlerModule,
     RunModule,
     DatasetsModule,
     KvStoresModule,
@@ -76,6 +79,7 @@ import { ParseModule } from '../parse/parse.module';
     ConsoleV2Controller,
     SitesV2Controller,
     SnapshotsV2Controller,
+    CrawlersV2Controller,
   ],
 })
 export class V2Module {

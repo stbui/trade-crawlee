@@ -24,7 +24,8 @@ import { CrawlService } from '../crawl/crawl.service';
 import { FrontierService } from '../crawl/frontier.service';
 import { SnapshotService } from '../snapshot/snapshot.service';
 import { RunService } from '../run/run.service';
-import { ActorService } from '../actor/actor.service';
+import { CrawlerService } from '../crawler/crawler.service';
+import { crawlerToSiteHttpTemplate } from '../crawl/crawler-migration';
 import { parseSiteConfig } from '../crawl/site-config';
 
 /** GET /v2/sites/:actorId/urls|snapshots|stats — 整站采集状态 */
@@ -36,19 +37,16 @@ export class SitesV2Controller {
     private readonly frontierService: FrontierService,
     private readonly snapshotService: SnapshotService,
     private readonly runService: RunService,
-    private readonly actorService: ActorService,
+    private readonly crawlerService: CrawlerService,
   ) {}
 
-  /** POST /v2/sites/{actorId}/parse — 触发离线解析（body: { full?: boolean }，full=全量重放） */
+  /** POST /v2/sites/{actorId}/parse — 触发离线解析（body: { full?: boolean }，full=全量重放）
+   *  @deprecated 使用 POST /v2/crawlers/{id}/runs（爬虫实体化后保留别名，参数不变） */
   @Post(':actorId/parse')
   async triggerParse(@Param('actorId') actorId: string, @Body() body: any) {
-    const actor = await this.actorService.getActorById(actorId);
-    if (!actor) throw ApifyV2Error.notFound('ActorNotFound', `Actor ${actorId} not found`);
-    const template = actor.httpTemplate || {};
-    if (template.mode !== 'site') {
-      throw ApifyV2Error.invalidInput('仅 site 模式 Actor 支持离线解析');
-    }
-    const runId = await this.runService.executeActor(
+    const crawler = await this.crawlerService.getCrawlerById(actorId);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${actorId} not found`);
+    const runId = await this.runService.executeCrawlerRun(
       actorId,
       { mode: 'parse', full: !!(body?.full ?? false) },
       'API',
@@ -171,16 +169,16 @@ export class SitesV2Controller {
     return { data: { requeued } };
   }
 
-  /** POST /v2/sites/{actorId}/cleanup — 手动触发快照保留策略清理 */
+  /** POST /v2/sites/{actorId}/cleanup — 手动触发快照保留策略清理
+   *  @deprecated 爬虫实体化后保留别名，参数不变 */
   @Post(':actorId/cleanup')
   async cleanup(@Param('actorId') actorId: string) {
-    const actor = await this.actorService.getActorById(actorId);
-    if (!actor) throw ApifyV2Error.notFound('ActorNotFound', `Actor ${actorId} not found`);
-    const template = actor.httpTemplate || {};
-    if (template.mode !== 'site') {
-      throw ApifyV2Error.invalidInput('仅 site 模式 Actor 支持快照清理');
-    }
-    const result = await this.crawlService.cleanupSnapshots(actorId, parseSiteConfig(template));
+    const crawler = await this.crawlerService.getCrawlerById(actorId);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${actorId} not found`);
+    const result = await this.crawlService.cleanupSnapshots(
+      actorId,
+      parseSiteConfig(crawlerToSiteHttpTemplate(crawler)),
+    );
     return { data: result };
   }
 }

@@ -60,6 +60,7 @@ export const apifyActorTable = sqliteTable('apify_actor', {
 export const apifyRunTable = sqliteTable('apify_run', {
   id: text('id').primaryKey(),
   actor_id: text('actor_id').notNull(),
+  crawler_id: text('crawler_id').default(''),
   task_id: text('task_id').default(''),
   run_number: integer('run_number').notNull().default(1),
   status: text('status').notNull().default('pending'),
@@ -90,6 +91,7 @@ export const apifyDatasetTable = sqliteTable('apify_dataset', {
   id: text('id').primaryKey(),
   name: text('name').default(''),
   actor_id: text('actor_id').notNull(),
+  crawler_id: text('crawler_id').default(''),
   run_id: text('run_id').default(''),
   item_count: integer('item_count').default(0),
   cleaned: integer('cleaned').default(0),
@@ -170,6 +172,7 @@ export const apifyWebhookTable = sqliteTable(
     id: text('id').primaryKey(),
     name: text('name').notNull().default(''),
     actor_id: text('actor_id').notNull().default(''),
+    crawler_id: text('crawler_id').default(''),
     event_type: text('event_type').notNull().default('RUN.FINISHED'),
     request_url: text('request_url').notNull().default(''),
     request_method: text('request_method').notNull().default('POST'),
@@ -287,6 +290,7 @@ export const apifyTaskTable = sqliteTable(
   {
     id: text('id').primaryKey(),
     actor_id: text('actor_id').notNull(),
+    crawler_id: text('crawler_id').default(''),
     name: text('name').notNull(),
     description: text('description').default(''),
     input: text('input').default('{}'),
@@ -341,12 +345,50 @@ export const apifyReviewTable = sqliteTable(
   (table) => [index('idx_apify_review_actor').on(table.actor_id)],
 );
 
+// ==================== 整站采集：爬虫实体 ====================
+// 独立于 Actor（不再复用 httpTemplate.mode='site'），字段映射自 crawl/site-config.ts SiteConfig + parseRules
+export const apifyCrawlerTable = sqliteTable(
+  'apify_crawler',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull().default(''),
+    description: text('description').default(''),
+    start_urls: text('start_urls').notNull().default('[]'),
+    allowed_domains: text('allowed_domains').notNull().default('[]'),
+    sitemap_url: text('sitemap_url').default(''),
+    respect_robots: integer('respect_robots').notNull().default(1),
+    per_host_delay_ms: integer('per_host_delay_ms').notNull().default(800),
+    max_concurrency: integer('max_concurrency').notNull().default(5),
+    max_pages_per_run: integer('max_pages_per_run').notNull().default(20000),
+    refresh_interval_days: integer('refresh_interval_days').notNull().default(7),
+    timeout_sec: integer('timeout_sec').notNull().default(3600),
+    retry_config: text('retry_config').notNull().default('{}'),
+    snapshot_policy: text('snapshot_policy').notNull().default('{}'),
+    parse_rules: text('parse_rules').notNull().default('[]'),
+    proxy_urls: text('proxy_urls').notNull().default('[]'),
+    browser_config: text('browser_config').default('null'),
+    status: text('status').notNull().default('active'),
+    default_dataset_id: text('default_dataset_id').default(''),
+    total_runs: integer('total_runs').notNull().default(0),
+    last_run_at: text('last_run_at').default(''),
+    last_run_status: text('last_run_status').default(''),
+    created_by: text('created_by').default('system'),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_apify_crawler_created_by').on(table.created_by),
+    index('idx_apify_crawler_status').on(table.status),
+  ],
+);
+
 // ==================== 整站采集：URL Frontier ====================
 // 持久化 URL 前沿（跨 run 存活），模块 A 爬虫维护
 export const apifySiteUrlTable = sqliteTable(
   'apify_site_url',
   {
     id: text('id').primaryKey(),
+    crawler_id: text('crawler_id').default(''),
     site_id: text('site_id').notNull(),
     url: text('url').notNull(),
     url_normalized: text('url_normalized').notNull(),
@@ -380,6 +422,7 @@ export const apifySnapshotTable = sqliteTable(
   'apify_snapshot',
   {
     id: text('id').primaryKey(),
+    crawler_id: text('crawler_id').default(''),
     site_id: text('site_id').notNull(),
     url_id: text('url_id').default(''),
     url: text('url').notNull(),

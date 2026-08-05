@@ -29,8 +29,6 @@ const DashboardPage = lazy(() => import('@/pages/dashboard'));
 const ActorsListPage = lazy(() => import('@/pages/actor-list'));
 const ActorDetailPage = lazy(() => import('@/pages/actor-detail'));
 const ActorInputPage = lazy(() => import('@/pages/actors/input'));
-const ActorSnapshotsPage = lazy(() => import('@/pages/actors/snapshots'));
-const ActorFrontierPage = lazy(() => import('@/pages/actors/frontier'));
 const ActorInformationPage = lazy(() => import('@/pages/actors/information'));
 const ActorRunsPage = lazy(() => import('@/pages/actors/runs'));
 const ActorBuildsPage = lazy(() => import('@/pages/actors/builds'));
@@ -43,6 +41,13 @@ const ActorReviewsPage = lazy(() => import('@/pages/actors/reviews'));
 const ActorVersionsPage = lazy(() => import('@/pages/actors/versions'));
 const ActorSourcePage = lazy(() => import('@/pages/actors/source'));
 const ActorRunPage = lazy(() => import('@/pages/actors/run'));
+const CrawlersListPage = lazy(() => import('@/pages/crawlers'));
+const NewCrawlerPage = lazy(() => import('@/pages/crawlers/new'));
+const CrawlerDetailPage = lazy(() => import('@/pages/crawlers/detail'));
+const CrawlerConfigPage = lazy(() => import('@/pages/crawlers/config'));
+const CrawlerSnapshotsPage = lazy(() => import('@/pages/crawlers/snapshots'));
+const CrawlerFrontierPage = lazy(() => import('@/pages/crawlers/frontier'));
+const CrawlerRunsPage = lazy(() => import('@/pages/crawlers/runs'));
 const ActorEndpointsPage = lazy(() => import('@/pages/actors/endpoints'));
 const ActorSettingsPage = lazy(() => import('@/pages/actors/settings'));
 const RunsPage = lazy(() => import('@/pages/runs'));
@@ -82,6 +87,21 @@ const router = {
     // Apify Store
     { path: 'store', Component: StorePage },
 
+    // 爬虫模块（整站采集独立实体）
+    { path: 'crawlers', Component: CrawlersListPage },
+    { path: 'crawlers/new', Component: NewCrawlerPage },
+    {
+      path: 'crawlers/:crawlerId',
+      Component: CrawlerDetailPage,
+      children: [
+        { index: true, Component: CrawlerConfigPage },
+        { path: 'config', Component: CrawlerConfigPage },
+        { path: 'snapshots', Component: CrawlerSnapshotsPage },
+        { path: 'frontier', Component: CrawlerFrontierPage },
+        { path: 'runs', Component: CrawlerRunsPage },
+      ],
+    },
+
     // Actors 模块
     { path: 'actors', Component: ActorsListPage },
     { path: 'actors/new', Component: ActorDetailPage }, // 新建 Actor
@@ -92,8 +112,6 @@ const router = {
         // Actor 详情子页
         { index: true, Component: ActorSourcePage }, // 默认页 source
         { path: 'source', Component: ActorSourcePage },
-        { path: 'snapshots', Component: ActorSnapshotsPage },
-        { path: 'frontier', Component: ActorFrontierPage },
         { path: 'run', Component: ActorRunPage },
         { path: 'settings', Component: ActorSettingsPage },
         { path: 'endpoints', Component: ActorEndpointsPage },

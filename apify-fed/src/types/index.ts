@@ -32,9 +32,38 @@ export interface Actor {
   changeNote?: string;
 }
 
+/** 爬虫（整站采集独立实体）— 与后端 /v2/crawlers 响应对齐 */
+export interface Crawler {
+  id: string;
+  name: string;
+  description: string;
+  startUrls: string[];
+  allowedDomains: string[];
+  sitemapUrl: string;
+  respectRobots: boolean;
+  perHostDelayMs: number;
+  maxConcurrency: number;
+  maxPagesPerRun: number;
+  refreshIntervalDays: number;
+  timeoutSec: number;
+  retry: { maxRetries: number; statusCodes: number[] };
+  snapshot: { keepVersionsPerUrl: number; maxAgeDays: number; storeHeaders: boolean };
+  parseRules: unknown[];
+  proxyUrls: string[];
+  browserConfig: unknown;
+  status: string;
+  defaultDatasetId: string;
+  totalRuns: number;
+  lastRunAt: string;
+  lastRunStatus: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Run {
   id: string;
   actorId: string;
+  crawlerId?: string;
   actorName?: string;
   actorIcon?: string;
   runNumber: number;

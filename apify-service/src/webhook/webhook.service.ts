@@ -6,7 +6,7 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { eq, and, desc, count } from 'drizzle-orm';
+import { eq, and, desc, count, sql } from 'drizzle-orm';
 
 import { apifyWebhookTable } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
@@ -45,6 +45,7 @@ export class WebhookService {
    */
   async deliverSnapshotChanged(params: {
     actorId: string;
+    crawlerId?: string;
     snapshotId: string;
     url: string;
     sha256: string;
@@ -55,7 +56,10 @@ export class WebhookService {
     try {
       const drizzle = await this.db.getDb();
       const conditions: any[] = [eq(apifyWebhookTable.is_enabled, 1)];
-      if (params.actorId) {
+      // 爬虫实体化后 webhook 挂在 crawler_id 上（actor_id 为空）；双查兼容
+      if (params.crawlerId) {
+        conditions.push(sql`(${apifyWebhookTable.actor_id} = ${params.crawlerId} OR ${apifyWebhookTable.crawler_id} = ${params.crawlerId})`);
+      } else if (params.actorId) {
         conditions.push(eq(apifyWebhookTable.actor_id, params.actorId));
       }
       const rows = await drizzle

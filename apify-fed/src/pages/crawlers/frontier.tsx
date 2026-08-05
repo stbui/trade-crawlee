@@ -4,7 +4,7 @@
  * URL Frontier 状态页（整站采集 — 模块 A 队列）
  *
  * 只读视图：URL 队列状态统计 + 筛选表格 + 失败批量重试。
- * 数据来自 /v2/sites/:actorId/{urls,stats} 与 /v2/sites/:actorId/urls/requeue。
+ * 数据来自 /v2/crawlers/:crawlerId/{urls,stats} 与 /v2/crawlers/:crawlerId/urls/requeue。
  */
 
 import { App, Button, Card, Col, Empty, Row, Select, Space, Table, Tag, Typography } from 'antd';
@@ -36,9 +36,9 @@ const STATUS_COLOR: Record<string, string> = {
   skipped: 'default',
 };
 
-export default function ActorFrontierPage() {
+export default function CrawlerFrontierPage() {
   const { message } = App.useApp();
-  const { actorId } = useParams<{ actorId: string }>();
+  const { crawlerId } = useParams<{ crawlerId: string }>();
   const [loading, setLoading] = useState(false);
   const [urls, setUrls] = useState<UrlItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -47,12 +47,12 @@ export default function ActorFrontierPage() {
   const [stats, setStats] = useState<Record<string, any> | null>(null);
 
   const load = useCallback(async (page: number, st?: string) => {
-    if (!actorId) return;
+    if (!crawlerId) return;
     setLoading(true);
     try {
       const [urlRes, statsRes] = await Promise.all([
-        fetch(`/v2/sites/${actorId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`, { headers: authHeaders() }),
-        fetch(`/v2/sites/${actorId}/stats`, { headers: authHeaders() }),
+        fetch(`/v2/crawlers/${crawlerId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`, { headers: authHeaders() }),
+        fetch(`/v2/crawlers/${crawlerId}/stats`, { headers: authHeaders() }),
       ]);
       const u = await urlRes.json();
       const s = await statsRes.json();
@@ -68,16 +68,16 @@ export default function ActorFrontierPage() {
     } finally {
       setLoading(false);
     }
-  }, [actorId, message]);
+  }, [crawlerId, message]);
 
   useEffect(() => {
     load(0);
   }, [load]);
 
   const requeueFailed = async () => {
-    if (!actorId) return;
+    if (!crawlerId) return;
     try {
-      const r = await fetch(`/v2/sites/${actorId}/urls/requeue`, { method: 'POST', headers: authHeaders() });
+      const r = await fetch(`/v2/crawlers/${crawlerId}/urls/requeue`, { method: 'POST', headers: authHeaders() });
       const j = await r.json();
       if (j?.data) {
         message.success(`已重试 ${j.data.requeued} 个失败 URL`);
@@ -124,7 +124,7 @@ export default function ActorFrontierPage() {
     },
   ];
 
-  if (!actorId) return <Empty />;
+  if (!crawlerId) return <Empty />;
   const urlStats = stats?.urls || {};
 
   const statCards = [

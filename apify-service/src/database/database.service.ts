@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { drizzle, LibSQLDatabase } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
+import { migrateSiteActorToCrawler } from '../crawl/crawler-migration';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as schema from './schema';
@@ -102,9 +103,9 @@ export class DatabaseService implements OnModuleDestroy {
       const TABLE_SQLS = [
         `CREATE TABLE IF NOT EXISTS apify_actor (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', category TEXT NOT NULL DEFAULT 'custom', icon TEXT DEFAULT '', input_schema TEXT NOT NULL DEFAULT '{}', dataset_schema TEXT DEFAULT '{}', output_schema TEXT DEFAULT '{}', run_config TEXT NOT NULL DEFAULT '{}', source_type TEXT NOT NULL DEFAULT 'script', source_code TEXT DEFAULT '', http_template TEXT DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft', version INTEGER NOT NULL DEFAULT 1, default_dataset_id TEXT DEFAULT '', default_kv_store_id TEXT DEFAULT '', default_request_queue_id TEXT DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0, total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_by TEXT DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
-        `CREATE TABLE IF NOT EXISTS apify_run (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, task_id TEXT DEFAULT '', run_number INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', trigger_type TEXT NOT NULL DEFAULT 'manual', input TEXT DEFAULT '{}', output TEXT DEFAULT '{}', started_at TEXT DEFAULT '', finished_at TEXT DEFAULT '', duration_ms INTEGER DEFAULT 0, run_time_secs REAL DEFAULT 0, memory_mb REAL DEFAULT 0, items_count INTEGER DEFAULT 0, requests_count INTEGER DEFAULT 0, retry_count INTEGER DEFAULT 0, dataset_id TEXT DEFAULT '', kv_store_id TEXT DEFAULT '', request_queue_id TEXT DEFAULT '', error TEXT DEFAULT '', status_message TEXT DEFAULT '', user_id TEXT DEFAULT '', config_snapshot TEXT DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+        `CREATE TABLE IF NOT EXISTS apify_run (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, crawler_id TEXT DEFAULT '', task_id TEXT DEFAULT '', run_number INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', trigger_type TEXT NOT NULL DEFAULT 'manual', input TEXT DEFAULT '{}', output TEXT DEFAULT '{}', started_at TEXT DEFAULT '', finished_at TEXT DEFAULT '', duration_ms INTEGER DEFAULT 0, run_time_secs REAL DEFAULT 0, memory_mb REAL DEFAULT 0, items_count INTEGER DEFAULT 0, requests_count INTEGER DEFAULT 0, retry_count INTEGER DEFAULT 0, dataset_id TEXT DEFAULT '', kv_store_id TEXT DEFAULT '', request_queue_id TEXT DEFAULT '', error TEXT DEFAULT '', status_message TEXT DEFAULT '', user_id TEXT DEFAULT '', config_snapshot TEXT DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
 
-        `CREATE TABLE IF NOT EXISTS apify_dataset (id TEXT PRIMARY KEY, name TEXT DEFAULT '', actor_id TEXT NOT NULL, run_id TEXT DEFAULT '', item_count INTEGER DEFAULT 0, cleaned INTEGER DEFAULT 0, created_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_dataset (id TEXT PRIMARY KEY, name TEXT DEFAULT '', actor_id TEXT NOT NULL, crawler_id TEXT DEFAULT '', run_id TEXT DEFAULT '', item_count INTEGER DEFAULT 0, cleaned INTEGER DEFAULT 0, created_at TEXT NOT NULL)`,
 
         `CREATE TABLE IF NOT EXISTS apify_request_queue (id TEXT PRIMARY KEY, name TEXT DEFAULT '', actor_id TEXT NOT NULL, run_id TEXT DEFAULT '', total_request_count INTEGER DEFAULT 0, handled_request_count INTEGER DEFAULT 0, pending_request_count INTEGER DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
@@ -121,7 +122,7 @@ export class DatabaseService implements OnModuleDestroy {
 
         `CREATE TABLE IF NOT EXISTS apify_kv_store (id TEXT NOT NULL, name TEXT NOT NULL, actor_id TEXT DEFAULT '', key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', content_type TEXT DEFAULT 'json', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (id, key))`,
 
-        `CREATE TABLE IF NOT EXISTS apify_task (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT DEFAULT '', input TEXT DEFAULT '{}', schedule_id TEXT DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_task (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, crawler_id TEXT DEFAULT '', name TEXT NOT NULL, description TEXT DEFAULT '', input TEXT DEFAULT '{}', schedule_id TEXT DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
         `CREATE TABLE IF NOT EXISTS apify_issue (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', severity TEXT NOT NULL DEFAULT 'medium', reporter TEXT DEFAULT 'system', description TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
@@ -129,7 +130,7 @@ export class DatabaseService implements OnModuleDestroy {
 
         `CREATE TABLE IF NOT EXISTS apify_schedule (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', description TEXT DEFAULT '', cron_expression TEXT NOT NULL DEFAULT '', timezone TEXT NOT NULL DEFAULT 'UTC', is_enabled INTEGER NOT NULL DEFAULT 1, is_exclusive INTEGER NOT NULL DEFAULT 0, actions TEXT DEFAULT '[]', last_run_at TEXT DEFAULT '', next_run_at TEXT DEFAULT '', created_by TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
-        `CREATE TABLE IF NOT EXISTS apify_webhook (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', actor_id TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL DEFAULT 'RUN.FINISHED', request_url TEXT NOT NULL DEFAULT '', request_method TEXT NOT NULL DEFAULT 'POST', request_headers TEXT DEFAULT '{}', request_body TEXT DEFAULT '', is_enabled INTEGER NOT NULL DEFAULT 1, last_called_at TEXT DEFAULT '', call_count INTEGER NOT NULL DEFAULT 0, last_status TEXT DEFAULT '', created_by TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_webhook (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', actor_id TEXT NOT NULL DEFAULT '', crawler_id TEXT DEFAULT '', event_type TEXT NOT NULL DEFAULT 'RUN.FINISHED', request_url TEXT NOT NULL DEFAULT '', request_method TEXT NOT NULL DEFAULT 'POST', request_headers TEXT DEFAULT '{}', request_body TEXT DEFAULT '', is_enabled INTEGER NOT NULL DEFAULT 1, last_called_at TEXT DEFAULT '', call_count INTEGER NOT NULL DEFAULT 0, last_status TEXT DEFAULT '', created_by TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
         // request_queue_item 表（主后端 database.service.ts 中缺失此表的 CREATE，这里补上）
         `CREATE TABLE IF NOT EXISTS apify_request_queue_item (id TEXT PRIMARY KEY, queue_id TEXT NOT NULL, url TEXT NOT NULL, unique_key TEXT NOT NULL, method TEXT DEFAULT 'GET', headers TEXT DEFAULT '{}', payload TEXT DEFAULT '', priority INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', retry_count INTEGER DEFAULT 0, max_retries INTEGER DEFAULT 3, error TEXT DEFAULT '', handled_at TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
@@ -142,11 +143,14 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log (entity_type, entity_id)`,
         `CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log (created_at)`,
 
+        // 整站采集：爬虫实体（独立于 Actor）
+        `CREATE TABLE IF NOT EXISTS apify_crawler (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', description TEXT DEFAULT '', start_urls TEXT NOT NULL DEFAULT '[]', allowed_domains TEXT NOT NULL DEFAULT '[]', sitemap_url TEXT DEFAULT '', respect_robots INTEGER NOT NULL DEFAULT 1, per_host_delay_ms INTEGER NOT NULL DEFAULT 800, max_concurrency INTEGER NOT NULL DEFAULT 5, max_pages_per_run INTEGER NOT NULL DEFAULT 20000, refresh_interval_days INTEGER NOT NULL DEFAULT 7, timeout_sec INTEGER NOT NULL DEFAULT 3600, retry_config TEXT NOT NULL DEFAULT '{}', snapshot_policy TEXT NOT NULL DEFAULT '{}', parse_rules TEXT NOT NULL DEFAULT '[]', proxy_urls TEXT NOT NULL DEFAULT '[]', browser_config TEXT DEFAULT 'null', status TEXT NOT NULL DEFAULT 'active', default_dataset_id TEXT DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_by TEXT DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+
         // 整站采集：URL Frontier（跨 run 持久化）
-        `CREATE TABLE IF NOT EXISTS apify_site_url (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', depth INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, referrer TEXT DEFAULT '', redirect_to TEXT DEFAULT '', last_sha256 TEXT DEFAULT '', last_fetched_at TEXT DEFAULT '', next_fetch_at TEXT DEFAULT '', retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 3, error TEXT DEFAULT '', discovered_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_site_url (id TEXT PRIMARY KEY, crawler_id TEXT DEFAULT '', site_id TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', depth INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, referrer TEXT DEFAULT '', redirect_to TEXT DEFAULT '', last_sha256 TEXT DEFAULT '', last_fetched_at TEXT DEFAULT '', next_fetch_at TEXT DEFAULT '', retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 3, error TEXT DEFAULT '', discovered_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
         // 整站采集：快照索引（文件在 data/snapshots/）
-        `CREATE TABLE IF NOT EXISTS apify_snapshot (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, url_id TEXT DEFAULT '', url TEXT NOT NULL, final_url TEXT DEFAULT '', status_code INTEGER NOT NULL DEFAULT 0, mime_type TEXT DEFAULT '', charset TEXT DEFAULT '', sha256 TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, gz_size INTEGER NOT NULL DEFAULT 0, stored_path TEXT NOT NULL, response_headers TEXT DEFAULT '{}', fetched_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, parse_status TEXT NOT NULL DEFAULT 'pending', parse_error TEXT DEFAULT '', parsed_at TEXT DEFAULT '', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+        `CREATE TABLE IF NOT EXISTS apify_snapshot (id TEXT PRIMARY KEY, crawler_id TEXT DEFAULT '', site_id TEXT NOT NULL, url_id TEXT DEFAULT '', url TEXT NOT NULL, final_url TEXT DEFAULT '', status_code INTEGER NOT NULL DEFAULT 0, mime_type TEXT DEFAULT '', charset TEXT DEFAULT '', sha256 TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, gz_size INTEGER NOT NULL DEFAULT 0, stored_path TEXT NOT NULL, response_headers TEXT DEFAULT '{}', fetched_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, parse_status TEXT NOT NULL DEFAULT 'pending', parse_error TEXT DEFAULT '', parsed_at TEXT DEFAULT '', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
       ];
       for (const sql of TABLE_SQLS) {
         await this.client.execute(sql);
@@ -206,6 +210,9 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_snapshot_sha ON apify_snapshot (sha256)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_snapshot_site ON apify_snapshot (site_id, fetched_at)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_snapshot_parse ON apify_snapshot (site_id, parse_status)`,
+        // apify_crawler
+        `CREATE INDEX IF NOT EXISTS idx_apify_crawler_created_by ON apify_crawler (created_by)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_crawler_status ON apify_crawler (status)`,
       ];
       for (const sql of MIGRATION_SQLS) {
         try {
@@ -231,6 +238,13 @@ export class DatabaseService implements OnModuleDestroy {
           column: 'updated_at',
           sql: `ALTER TABLE apify_snapshot ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
         },
+        // 爬虫实体化：6 张存量表补 crawler_id 列
+        { table: 'apify_run', column: 'crawler_id', sql: `ALTER TABLE apify_run ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        { table: 'apify_dataset', column: 'crawler_id', sql: `ALTER TABLE apify_dataset ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        { table: 'apify_site_url', column: 'crawler_id', sql: `ALTER TABLE apify_site_url ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        { table: 'apify_snapshot', column: 'crawler_id', sql: `ALTER TABLE apify_snapshot ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        { table: 'apify_webhook', column: 'crawler_id', sql: `ALTER TABLE apify_webhook ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        { table: 'apify_task', column: 'crawler_id', sql: `ALTER TABLE apify_task ADD COLUMN crawler_id TEXT DEFAULT ''` },
       ];
       for (const m of ALTER_MIGRATIONS) {
         try {
@@ -252,6 +266,86 @@ export class DatabaseService implements OnModuleDestroy {
         );
       } catch {
         /* 表不存在时忽略 */
+      }
+
+      // 数据迁移：site 模式 Actor → 独立爬虫实体（幂等：apify_crawler 非空即跳过）
+      try {
+        const crawlerCount = await this.client.execute(
+          'SELECT COUNT(*) AS c FROM apify_crawler',
+        );
+        if (Number(crawlerCount.rows[0]?.c ?? 0) === 0) {
+          const siteRows = await this.client.execute(
+            `SELECT id, name, description, http_template, status, created_by, created_at, updated_at
+             FROM apify_actor WHERE http_template LIKE '%"mode":"site"%'`,
+          );
+          const siteIds: string[] = [];
+          for (const row of siteRows.rows) {
+            const r = row as Record<string, any>;
+            const c = migrateSiteActorToCrawler({
+              id: r.id, name: r.name, description: r.description ?? '',
+              httpTemplate: r.http_template ?? '{}', status: r.status ?? 'active',
+              createdBy: r.created_by ?? 'system', createdAt: r.created_at, updatedAt: r.updated_at ?? r.created_at,
+            });
+            await this.client.execute(
+              `INSERT INTO apify_crawler (id, name, description, start_urls, allowed_domains, sitemap_url,
+                respect_robots, per_host_delay_ms, max_concurrency, max_pages_per_run, refresh_interval_days,
+                timeout_sec, retry_config, snapshot_policy, parse_rules, proxy_urls, browser_config, status,
+                created_by, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                c.id, c.name, c.description, c.startUrls, c.allowedDomains, c.sitemapUrl,
+                c.respectRobots, c.perHostDelayMs, c.maxConcurrency, c.maxPagesPerRun, c.refreshIntervalDays,
+                c.timeoutSec, c.retryConfig, c.snapshotPolicy, c.parseRules, c.proxyUrls, c.browserConfig,
+                c.status, c.createdBy, c.createdAt, c.updatedAt,
+              ],
+            );
+            siteIds.push(c.id);
+            this.logger.log(`迁移: site actor → crawler: ${c.id} (${c.name})`);
+          }
+          if (siteIds.length) {
+            const placeholders = siteIds.map(() => '?').join(',');
+            // 快照 / URL 队列回填 crawler_id（crawler.id 沿用 actor.id）
+            await this.client.execute(
+              `UPDATE apify_site_url SET crawler_id = site_id WHERE crawler_id = ''`,
+            );
+            await this.client.execute(
+              `UPDATE apify_snapshot SET crawler_id = site_id WHERE crawler_id = ''`,
+            );
+            // run / dataset 归位（actor_id 置空，crawler_id 指向 crawler）
+            await this.client.execute(
+              `UPDATE apify_run SET crawler_id = actor_id, actor_id = '' WHERE crawler_id = '' AND actor_id IN (${placeholders})`,
+              siteIds,
+            );
+            await this.client.execute(
+              `UPDATE apify_dataset SET crawler_id = actor_id, actor_id = '' WHERE crawler_id = '' AND actor_id IN (${placeholders})`,
+              siteIds,
+            );
+            // webhook 归位
+            await this.client.execute(
+              `UPDATE apify_webhook SET crawler_id = actor_id, actor_id = '' WHERE crawler_id = '' AND actor_id IN (${placeholders})`,
+              siteIds,
+            );
+            // 清理孤儿数据（actor 本体将删除）
+            for (const table of ['apify_actor_version', 'apify_issue', 'apify_review', 'apify_bookmark']) {
+              await this.client.execute(
+                `DELETE FROM ${table} WHERE actor_id IN (${placeholders})`,
+                siteIds,
+              );
+            }
+            // 删除旧 site actor（site-crawlee-main.js 由运行时重新生成，workspace 删除无碍）
+            await this.client.execute(
+              `DELETE FROM apify_actor WHERE id IN (${placeholders})`,
+              siteIds,
+            );
+            this.logger.log(`迁移: 删除 ${siteIds.length} 个旧 site actor`);
+          }
+          // cheerio 遗留别名归一为 html
+          await this.client.execute(
+            `UPDATE apify_actor SET source_type = 'html' WHERE source_type = 'cheerio'`,
+          );
+        }
+      } catch (error) {
+        this.logger.warn(`site actor → crawler 迁移跳过: ${(error as Error)?.message ?? String(error)}`);
       }
 
       this.logger.log('数据库初始化完成');

@@ -49,8 +49,8 @@ export default function TaskDetailPage() {
           <Button type="primary" size="middle" icon={<StrokeIcon d={ICONS.play} />} onClick={async () => {
             if (!taskId) return;
             try {
-              const result = await runTask({ url: `/tasks/${taskId}/run`, method: 'post', values: {} });
-              const runId = result?.data as unknown as string;
+              const result = await runTask({ url: `/actor-tasks/${taskId}/runs`, method: 'post', values: {} });
+              const runId = result?.data?.id as string | undefined;
               if (runId) navigate(`/apify/actors/runs/${runId}#log`);
             } catch { /* ignore */ }
           }}>运行</Button>

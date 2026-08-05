@@ -4,7 +4,7 @@
  * 快照浏览页（整站采集 — 模块 A 产物）
  *
  * 只读视图：URL Frontier 状态 + 快照索引列表 + 原始 HTML 回放。
- * 数据来自自托管 v2 扩展端点 /v2/sites/:actorId/{urls,snapshots,stats}。
+ * 数据来自 /v2/crawlers/:crawlerId/{snapshots,stats} 与 /v2/crawlers/:crawlerId/runs（解析触发）。
  */
 
 import { App, Button, Card, Col, Empty, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd';
@@ -36,9 +36,9 @@ const STATUS_COLOR: Record<string, string> = {
   skipped: 'default',
 };
 
-export default function ActorSnapshotsPage() {
+export default function CrawlerSnapshotsPage() {
   const { message } = App.useApp();
-  const { actorId } = useParams<{ actorId: string }>();
+  const { crawlerId } = useParams<{ crawlerId: string }>();
   const [loading, setLoading] = useState(false);
   const [snapshots, setSnapshots] = useState<SnapshotItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -47,12 +47,12 @@ export default function ActorSnapshotsPage() {
   const [stats, setStats] = useState<Record<string, any> | null>(null);
 
   const load = useCallback(async (page: number, status?: string) => {
-    if (!actorId) return;
+    if (!crawlerId) return;
     setLoading(true);
     try {
       const [snapRes, statsRes] = await Promise.all([
-        fetch(`/v2/sites/${actorId}/snapshots?offset=${page * 50}&limit=50${status ? `&parseStatus=${status}` : ''}`, { headers: authHeaders() }),
-        fetch(`/v2/sites/${actorId}/stats`, { headers: authHeaders() }),
+        fetch(`/v2/crawlers/${crawlerId}/snapshots?offset=${page * 50}&limit=50${status ? `&parseStatus=${status}` : ''}`, { headers: authHeaders() }),
+        fetch(`/v2/crawlers/${crawlerId}/stats`, { headers: authHeaders() }),
       ]);
       const snap = await snapRes.json();
       const st = await statsRes.json();
@@ -68,7 +68,7 @@ export default function ActorSnapshotsPage() {
     } finally {
       setLoading(false);
     }
-  }, [actorId, message]);
+  }, [crawlerId, message]);
 
   useEffect(() => {
     load(0);
@@ -76,14 +76,14 @@ export default function ActorSnapshotsPage() {
 
   const handleReload = () => load(Math.floor(offset / 50), parseStatus);
 
-  // 触发离线解析（模块 B）：增量（pending）/ 全量重放（历史快照）
+  // 触发离线解析：增量（pending）/ 全量重放（历史快照）
   const triggerParse = async (full: boolean) => {
-    if (!actorId) return;
+    if (!crawlerId) return;
     try {
-      const r = await fetch(`/v2/sites/${actorId}/parse`, {
+      const r = await fetch(`/v2/crawlers/${crawlerId}/runs`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ full }),
+        body: JSON.stringify({ input: { mode: 'parse', full } }),
       });
       const j = await r.json();
       if (j?.data?.id) {
@@ -98,7 +98,7 @@ export default function ActorSnapshotsPage() {
   };
 
   const openSnapshot = (id: string) => {
-    // EventSource 同款方案：新窗口直链无法带 header，用 ?token= query（JwtAuthGuard 支持）
+    // 新窗口直链无法带 header，用 ?token= query（JwtAuthGuard 支持）
     const token = getToken();
     window.open(`/v2/snapshots/${id}/content${token ? `?token=${encodeURIComponent(token)}` : ''}`, '_blank');
   };
@@ -164,7 +164,7 @@ export default function ActorSnapshotsPage() {
     },
   ];
 
-  if (!actorId) return <Empty />;
+  if (!crawlerId) return <Empty />;
 
   const urlStats = stats?.urls || {};
   const parseStats = stats?.snapshots?.parseStatus || {};

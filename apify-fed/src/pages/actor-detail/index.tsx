@@ -46,6 +46,7 @@ const CODE_TEMPLATES: Record<string, string> = {
 
 const TEMPLATES = [
   { type: 'crawlee', label: 'Crawlee (爬虫)', icon: '🕷', desc: '使用 Crawlee 框架构建网页爬虫，自动管理请求队列和并发' },
+  { type: 'crawler', label: '整站采集爬虫', icon: '🌐', desc: '遍历整站保存快照、离线解析抽取结构化数据（独立爬虫实体）' },
 ];
 
 /* ================================================================
@@ -61,8 +62,6 @@ interface TabDef {
 
 const TAB_ICON: Record<string, React.ReactNode> = {
   source: <CodeOutlined />,
-  snapshots: <DatabaseOutlined />,
-  frontier: <DeploymentUnitOutlined />,
   settings: <SettingOutlined />,
   endpoints: <ApiOutlined />,
   information: <InfoCircleOutlined />,
@@ -80,8 +79,6 @@ const TAB_ICON: Record<string, React.ReactNode> = {
 
 const TAB_LABEL: Record<string, string> = {
   source: '源代码',
-  snapshots: '快照',
-  frontier: 'URL 队列',
   settings: '设置',
   endpoints: '接口',
   information: '信息',
@@ -98,7 +95,7 @@ const TAB_LABEL: Record<string, string> = {
 };
 
 const TAB_PATHS = [
-  'source', 'snapshots', 'frontier', 'input', 'runs', 'builds', 'versions',
+  'source', 'input', 'runs', 'builds', 'versions',
   'integrations', 'monitoring', 'statistics', 'saved-tasks',
   'endpoints', 'information', 'settings',
 ];
@@ -163,7 +160,13 @@ function CreateActorView() {
                   'cursor-pointer',
                   newType === t.type ? 'border-primary! bg-running-bg' : 'border-line',
                 )}
-                onClick={() => setNewType(t.type)}
+                onClick={() => {
+                  if (t.type === 'crawler') {
+                    navigate('/apify/crawlers/new');
+                    return;
+                  }
+                  setNewType(t.type);
+                }}
               >
                 <div className="text-base mb-1">{t.icon}</div>
                 <Text strong className="text-sm">{t.label}</Text>

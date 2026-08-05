@@ -4,7 +4,7 @@
  * 职责：运行记录 CRUD / Actor 执行 / 日志管理 / 日志流
  */
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { eq, and, desc, asc, sql, count, sum, like } from 'drizzle-orm';
 import { ScraperService } from '../scraper/scraper.service';
@@ -22,6 +22,7 @@ import {
   apifyKvStoreTable,
   apifyRequestQueueTable,
   apifyRequestQueueItemTable,
+  apifyCrawlerTable,
 } from '../database/schema';
 import { LogBus, logBusInstance } from '../common/logbus';
 import { uid, now, safeJson } from '../common/utils';
@@ -32,7 +33,10 @@ import { WorkspaceService } from '../workspace/workspace.service';
 import { WebhookService } from '../webhook/webhook.service';
 import { generatePackageJson } from '../workspace/package-gen';
 import { CrawlService } from '../crawl/crawl.service';
+import { FrontierService } from '../crawl/frontier.service';
 import { parseSiteConfig } from '../crawl/site-config';
+import { crawlerToSiteHttpTemplate } from '../crawl/crawler-migration';
+import { CrawlerService } from '../crawler/crawler.service';
 import { ParseService } from '../parse/parse.service';
 
 // ==================== 类型定义 ====================
@@ -51,6 +55,7 @@ export interface UserFilter {
 export interface RunResult {
   id: string;
   actorId: string;
+  crawlerId?: string;
   actorName?: string;
   actorIcon?: string;
   runNumber: number;
@@ -134,7 +139,9 @@ export class RunService {
     private readonly scraperService: ScraperService,
     private readonly webhookService: WebhookService,
     private readonly crawlService: CrawlService,
+    private readonly frontierService: FrontierService,
     private readonly parseService: ParseService,
+    private readonly crawlerService: CrawlerService,
   ) {}
 
   /** 获取并发执行槽位，超限时等待 */
@@ -159,6 +166,7 @@ export class RunService {
 
   async getRunList(filter?: {
     actorId?: string;
+    crawlerId?: string;
     status?: string;
     triggerType?: string;
     offset?: number;
@@ -172,6 +180,8 @@ export class RunService {
     if (ownerFilter) conditions.push(ownerFilter);
     if (filter?.actorId)
       conditions.push(eq(apifyRunTable.actor_id, filter.actorId));
+    if (filter?.crawlerId)
+      conditions.push(eq(apifyRunTable.crawler_id, filter.crawlerId));
     if (filter?.status)
       conditions.push(eq(apifyRunTable.status, filter.status));
     if (filter?.triggerType)
@@ -188,9 +198,11 @@ export class RunService {
         run: apifyRunTable,
         actorName: apifyActorTable.name,
         actorIcon: apifyActorTable.icon,
+        crawlerName: apifyCrawlerTable.name,
       })
       .from(apifyRunTable)
       .leftJoin(apifyActorTable, eq(apifyRunTable.actor_id, apifyActorTable.id))
+      .leftJoin(apifyCrawlerTable, eq(apifyRunTable.crawler_id, apifyCrawlerTable.id))
       .where(and(...conditions))
       .orderBy(desc(apifyRunTable.created_at))
       .limit(filter?.limit ?? 50)
@@ -199,7 +211,7 @@ export class RunService {
 
     return rows.map((r) =>
       this.mapRun(r.run, {
-        name: r.actorName ?? undefined,
+        name: r.actorName ?? r.crawlerName ?? undefined,
         icon: r.actorIcon ?? undefined,
       }),
     );
@@ -218,14 +230,16 @@ export class RunService {
         run: apifyRunTable,
         actorName: apifyActorTable.name,
         actorIcon: apifyActorTable.icon,
+        crawlerName: apifyCrawlerTable.name,
       })
       .from(apifyRunTable)
       .leftJoin(apifyActorTable, eq(apifyRunTable.actor_id, apifyActorTable.id))
+      .leftJoin(apifyCrawlerTable, eq(apifyRunTable.crawler_id, apifyCrawlerTable.id))
       .where(and(...conditions))
       .execute();
     return rows[0]
       ? this.mapRun(rows[0].run, {
-          name: rows[0].actorName ?? undefined,
+          name: rows[0].actorName ?? rows[0].crawlerName ?? undefined,
           icon: rows[0].actorIcon ?? undefined,
         })
       : null;
@@ -740,33 +754,22 @@ export class RunService {
     // 判断是否为通用采集模式（无自定义代码，有采集配置）
     // 源码以文件系统为准，scraper 类型且配置了 httpTemplate 即视为通用采集
     const isScraperMode =
-      ['http', 'html', 'browser', 'crawlee', 'cheerio', 'list-detail'].includes(actorJson.sourceType) &&
+      ['http', 'html', 'browser', 'crawlee', 'list-detail'].includes(actorJson.sourceType) &&
       actorJson.httpTemplate &&
       Object.keys(actorJson.httpTemplate).length > 0;
 
     if (isScraperMode) {
-      // mode: site → 整站采集（模块 A 爬虫，独立分支，不碰原有四模式路径）
       const template = actorJson.httpTemplate || {};
+      // site 模式已迁移到独立爬虫实体（apify_crawler），残留数据显式报错
       if (template.mode === 'site') {
-        this.runSiteCrawler(
-          actorJson,
-          id,
-          runNumber,
-          datasetId,
-          kvStoreId,
-          requestQueueId,
-          input || {},
-          ts,
-        ).catch((err) => {
-          this.logger.error(`整站采集执行异常: ${err.message}`);
-        });
-        return id;
+        this.logger.error(`Actor ${actorJson.id} 仍是已废弃的 site 模式，请使用 /v2/crawlers`);
+        throw new BadRequestException('site 模式已迁移到爬虫实体（/v2/crawlers），请创建爬虫而非 Actor');
       }
-      // sourceType=crawlee 且配置可被 CheerioCrawler 表达（无 XPath、非 browser/list-detail/site）→ Crawlee 配置驱动
+      // 配置即引擎（显式声明）：sourceType=crawlee 且 mode∈{http,html} → 官方 SDK 配置驱动；
+      // 其余（XPath/browser/list-detail/未声明）一律走进程内 ScraperService
       const crawleeCompatible =
         actorJson.sourceType === 'crawlee' &&
-        !['browser', 'list-detail', 'site'].includes(template.mode) &&
-        !this.hasXPathSelectors(template);
+        ['http', 'html'].includes(template.mode);
       if (crawleeCompatible) {
         this.runCrawleeConfiguredActor(
           actorJson,
@@ -807,6 +810,169 @@ export class RunService {
         this.logger.error(`Actor 执行异常: ${err.message}`);
       });
     }
+
+    return id;
+  }
+
+  /**
+   * 执行爬虫运行（整站采集独立入口，不复用 executeActor 的 site 分支）
+   *
+   * - 固定 dataset `results-<crawlerId>`（跨 run 幂等积累），run.dataset_id 直接挂它，
+   *   使 run 详情页 dataset 展示/items_count 校准天然正确
+   * - run 记录 actor_id='' + crawler_id=<crawlerId>，复用 run 全套基础设施（日志/中止/超时/webhook）
+   * - 构造 site 模式伪 actorJson（crawlerToSiteHttpTemplate）驱动既有 runSiteCrawler 编排
+   */
+  async executeCrawlerRun(
+    crawlerId: string,
+    input?: any,
+    triggerType?: string,
+    userId?: string,
+  ): Promise<string> {
+    this.logger.log(`执行爬虫: crawlerId=${crawlerId}, triggerType=${triggerType}`);
+
+    await this.acquireConcurrencySlot(crawlerId);
+
+    const crawler = await this.crawlerService.getCrawlerById(crawlerId);
+    if (!crawler) {
+      this.releaseConcurrencySlot(crawlerId);
+      throw new NotFoundException('爬虫不存在');
+    }
+    // fromStart：从头重试，先重置 frontier（等价全量重置重采）
+    if (input?.fromStart === true) {
+      const reset = await this.frontierService.resetForFullCrawl(crawlerId).catch(() => 0);
+      this.logger.log(`爬虫从头重试: frontier 重置 ${reset} 行`);
+    }
+    const drizzle = await this.db.getDb();
+    const id = uid();
+    const ts = now();
+    const maxRunRow = await drizzle
+      .select({ max: sql<number>`MAX(run_number)` })
+      .from(apifyRunTable)
+      .where(eq(apifyRunTable.crawler_id, crawlerId))
+      .execute();
+    const runNumber = (maxRunRow[0]?.max ?? 0) + 1;
+
+    // 1. 固定 dataset：results-<crawlerId>（getOrCreate 幂等，跨 run 积累）
+    let datasetId = crawler.defaultDatasetId;
+    if (!datasetId) {
+      const targetName = `results-${crawlerId}`;
+      const existing = await this.datasetService.getDatasetByName(targetName);
+      datasetId = existing
+        ? existing.id
+        : (await this.datasetService.createDataset({ name: targetName, actorId: '', crawlerId })).id;
+      await drizzle
+        .update(apifyCrawlerTable)
+        .set({ default_dataset_id: datasetId })
+        .where(eq(apifyCrawlerTable.id, crawlerId))
+        .execute();
+    }
+
+    // 2. 本次运行的独立 KV Store（kv_run_<runId>）
+    const kvStoreId = `kv_run_${id}`;
+    await drizzle
+      .insert(apifyKvStoreTable)
+      .values({
+        id: kvStoreId,
+        name: 'default',
+        actor_id: crawlerId,
+        key: '_meta',
+        value: '{}',
+        content_type: 'json',
+        created_at: ts,
+        updated_at: ts,
+      })
+      .execute();
+
+    // 3. 本次运行的独立 Request Queue（queue_run_<runId>）
+    const requestQueueId = `queue_run_${id}`;
+    await this.requestQueueService.createQueue({
+      name: 'default',
+      queueId: requestQueueId,
+      actorId: crawlerId,
+      runId: id,
+    });
+
+    // 3.1 官方 SDK 输入约定：input 写入默认 KV 的 INPUT key
+    await drizzle
+      .insert(apifyKvStoreTable)
+      .values({
+        id: kvStoreId,
+        name: 'default',
+        actor_id: crawlerId,
+        key: 'INPUT',
+        value: JSON.stringify(input ?? {}),
+        content_type: 'application/json; charset=utf-8',
+        created_at: ts,
+        updated_at: ts,
+      })
+      .onConflictDoUpdate({
+        target: [apifyKvStoreTable.id, apifyKvStoreTable.key],
+        set: { value: JSON.stringify(input ?? {}), updated_at: ts },
+      })
+      .execute();
+
+    // 4. 创建运行记录（crawler run：actor_id 置空，crawler_id 关联）
+    await drizzle
+      .insert(apifyRunTable)
+      .values({
+        id,
+        actor_id: '',
+        crawler_id: crawlerId,
+        task_id: '',
+        run_number: runNumber,
+        status: 'running',
+        trigger_type: triggerType ?? 'manual',
+        input: JSON.stringify(input ?? {}),
+        output: '{}',
+        dataset_id: datasetId,
+        kv_store_id: kvStoreId,
+        request_queue_id: requestQueueId,
+        items_count: 0,
+        requests_count: 0,
+        retry_count: 0,
+        config_snapshot: JSON.stringify({ timeoutSec: crawler.timeoutSec }),
+        user_id: userId ?? '',
+        created_at: ts,
+        started_at: ts,
+        finished_at: '',
+        duration_ms: 0,
+        run_time_secs: 0,
+        memory_mb: 0,
+        error: '',
+      })
+      .execute();
+
+    await drizzle
+      .update(apifyCrawlerTable)
+      .set({
+        total_runs: sql`total_runs + 1`,
+        last_run_at: ts,
+        last_run_status: 'running',
+        updated_at: ts,
+      })
+      .where(eq(apifyCrawlerTable.id, crawlerId))
+      .execute();
+
+    // 5. 构造 site 模式伪 actorJson，复用 runSiteCrawler 编排（采集/解析/清理）
+    const actorJson = {
+      id: crawler.id,
+      name: crawler.name,
+      sourceType: 'html',
+      httpTemplate: crawlerToSiteHttpTemplate(crawler),
+      runConfig: { timeoutSec: crawler.timeoutSec },
+    };
+    this.runSiteCrawler(
+      actorJson,
+      id,
+      runNumber,
+      datasetId,
+      kvStoreId,
+      requestQueueId,
+      input || {},
+      ts,
+    ).catch((err) => {
+      this.logger.error(`爬虫执行异常: ${err.message}`);
+    });
 
     return id;
   }
@@ -1392,21 +1558,6 @@ export class RunService {
 
   // ==================== Crawlee 配置驱动执行 ====================
 
-  /** 检测 httpTemplate 是否包含 XPath 选择器（crawlee 配置驱动模式不支持，回退自研引擎） */
-  private hasXPathSelectors(template: any): boolean {
-    const isXPath = (s: unknown) =>
-      typeof s === 'string' &&
-      (s.startsWith('/') || s.startsWith('./') || s.includes('//'));
-    const fields = template.extractFields || template.fields || [];
-    if (isXPath(template.itemSelector)) return true;
-    if (fields.some((f: any) => isXPath(f?.selector))) return true;
-    const ld = template.listDetail;
-    if (ld && (isXPath(ld.itemSelector) || (ld.detailFields || []).some((f: any) => isXPath(f?.selector)))) {
-      return true;
-    }
-    return false;
-  }
-
   /**
    * Crawlee 配置驱动执行：把 httpTemplate 生成 crawlee 脚本（CheerioCrawler）并以子进程运行。
    *
@@ -1934,7 +2085,7 @@ await Actor.main(async () => {
     const statusMsg = r.status_message || r.error ||
       (status === 'succeeded' ? '已完成' : status === 'failed' ? '运行失败' : status === 'running' ? '执行中…' : status === 'pending' ? '等待开始…' : status === 'timeout' ? '运行超时' : status === 'aborted' ? '已中止' : undefined);
     return {
-      id: r.id, actorId: r.actor_id, runNumber: r.run_number ?? 0,
+      id: r.id, actorId: r.actor_id, crawlerId: r.crawler_id ?? '', runNumber: r.run_number ?? 0,
       actorName: actorInfo?.name, actorIcon: actorInfo?.icon,
       status, statusMessage: statusMsg, triggerType: r.trigger_type,
       input: safeJson(r.input, {}), output: safeJson(r.output, {}),

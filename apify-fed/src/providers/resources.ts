@@ -11,6 +11,13 @@ import type { ResourceProps } from '@refinedev/core';
 
 export const resources: ResourceProps[] = [
   {
+    name: 'crawlers',
+    meta: {
+      label: '爬虫',
+      route: '/apify/crawlers',
+    },
+  },
+  {
     name: 'actors',
     meta: {
       label: '执行器',

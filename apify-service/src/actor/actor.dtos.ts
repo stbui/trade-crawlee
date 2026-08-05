@@ -3,8 +3,9 @@
  */
 
 import {
-  IsString, IsOptional, IsObject, IsArray, IsBoolean, IsNumber, Min,
+  IsString, IsOptional, IsObject, IsArray, IsBoolean, IsNumber, Min, IsIn,
 } from 'class-validator';
+import { SOURCE_TYPES } from './engine-config';
 
 export class CreateActorDto {
   @IsString() name!: string;
@@ -16,7 +17,7 @@ export class CreateActorDto {
   @IsOptional() @IsObject() datasetSchema?: Record<string, unknown>;
   @IsOptional() @IsObject() outputSchema?: Record<string, unknown>;
   @IsOptional() @IsObject() runConfig?: Record<string, unknown>;
-  @IsOptional() @IsString() sourceType?: string;
+  @IsOptional() @IsIn([...SOURCE_TYPES, 'cheerio']) sourceType?: string;
   @IsOptional() @IsString() sourceCode?: string;
   @IsOptional() @IsObject() httpTemplate?: Record<string, unknown>;
   @IsOptional() @IsString() status?: string;
@@ -33,7 +34,7 @@ export class UpdateActorDto {
   @IsOptional() @IsObject() datasetSchema?: Record<string, unknown>;
   @IsOptional() @IsObject() outputSchema?: Record<string, unknown>;
   @IsOptional() @IsObject() runConfig?: Record<string, unknown>;
-  @IsOptional() @IsString() sourceType?: string;
+  @IsOptional() @IsIn([...SOURCE_TYPES, 'cheerio']) sourceType?: string;
   @IsOptional() @IsString() sourceCode?: string;
   @IsOptional() @IsObject() httpTemplate?: Record<string, unknown>;
   @IsOptional() @IsString() status?: string;

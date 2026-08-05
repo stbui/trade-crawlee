@@ -105,7 +105,10 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     timeoutSec: typeof site.timeoutSec === 'number' ? site.timeoutSec : def.timeoutSec,
     retry: {
       maxRetries: typeof site.retry?.maxRetries === 'number' ? site.retry.maxRetries : def.retry.maxRetries,
-      statusCodes: toStrArray(site.retry?.statusCodes).map(Number).filter((n) => Number.isFinite(n) && n > 0),
+      // statusCodes 为数字数组（[429,500,...]），toStrArray 会误滤，单独解析
+      statusCodes: Array.isArray(site.retry?.statusCodes)
+        ? site.retry.statusCodes.map(Number).filter((n: number) => Number.isFinite(n) && n > 0)
+        : def.retry.statusCodes,
     },
     snapshot: {
       keepVersionsPerUrl: typeof site.snapshot?.keepVersionsPerUrl === 'number' ? site.snapshot.keepVersionsPerUrl : def.snapshot.keepVersionsPerUrl,

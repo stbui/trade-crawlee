@@ -395,6 +395,7 @@ export class CrawlService {
           void this.webhookService
             .deliverSnapshotChanged({
               actorId: siteId,
+              crawlerId: siteId,
               snapshotId: result.snapshotId,
               url,
               sha256,

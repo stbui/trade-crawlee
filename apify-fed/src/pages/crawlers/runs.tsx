@@ -1,0 +1,125 @@
+'use client';
+
+/**
+ * 爬虫运行记录页 — GET /v2/crawlers/:crawlerId/runs，点击进入全局 run 详情。
+ */
+
+import { App, Button, Card, Space, Table, Tag, Typography } from 'antd';
+import { ReloadOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { authHeaders } from '@/lib/api-client';
+
+const { Text } = Typography;
+
+interface RunItem {
+  id: string;
+  status: string;
+  triggerType: string;
+  itemsCount: number;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+}
+
+const STATUS_COLOR: Record<string, string> = {
+  running: 'blue',
+  succeeded: 'green',
+  failed: 'red',
+  aborted: 'orange',
+  pending: 'default',
+};
+
+export default function CrawlerRunsPage() {
+  const { message } = App.useApp();
+  const { crawlerId } = useParams<{ crawlerId: string }>();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [runs, setRuns] = useState<RunItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+
+  const load = useCallback(async (page: number) => {
+    if (!crawlerId) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`/v2/crawlers/${crawlerId}/runs?offset=${page * 20}&limit=20`, { headers: authHeaders() });
+      const j = await r.json();
+      if (j?.data) {
+        setRuns(j.data.items || []);
+        setTotal(j.data.total || 0);
+      } else {
+        message.error(j?.error?.message || '加载运行记录失败');
+      }
+    } catch {
+      message.error('请求失败');
+    } finally {
+      setLoading(false);
+    }
+  }, [crawlerId, message]);
+
+  useEffect(() => {
+    load(0);
+  }, [load]);
+
+  const columns = [
+    {
+      title: 'Run ID',
+      dataIndex: 'id',
+      render: (id: string) => (
+        <a onClick={() => navigate(`/apify/actors/runs/${id}`)} style={{ fontFamily: 'monospace', fontSize: 12 }}>
+          {id.slice(0, 12)}…
+        </a>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 100,
+      render: (s: string) => <Tag color={STATUS_COLOR[s] || 'default'}>{s}</Tag>,
+    },
+    { title: '触发方式', dataIndex: 'triggerType', width: 100 },
+    { title: '条目数', dataIndex: 'itemsCount', width: 80 },
+    {
+      title: '开始时间',
+      dataIndex: 'startedAt',
+      width: 170,
+      render: (t: string) => (t ? new Date(t).toLocaleString() : '—'),
+    },
+    {
+      title: '耗时',
+      dataIndex: 'durationMs',
+      width: 100,
+      render: (d: number) => (d ? `${(d / 1000).toFixed(1)}s` : '—'),
+    },
+  ];
+
+  return (
+    <div className="overflow-auto p-6">
+      <Card
+        size="small"
+        title={`运行记录 (${total})`}
+        extra={<Button icon={<ReloadOutlined />} onClick={() => load(Math.floor(offset / 20))}>刷新</Button>}
+      >
+        <Table<RunItem>
+          rowKey="id"
+          size="small"
+          loading={loading}
+          columns={columns}
+          dataSource={runs}
+          locale={{ emptyText: <Text type="secondary">暂无运行记录</Text> }}
+          pagination={{
+            current: Math.floor(offset / 20) + 1,
+            pageSize: 20,
+            total,
+            showSizeChanger: false,
+            onChange: (page) => {
+              setOffset((page - 1) * 20);
+              load(page - 1);
+            },
+          }}
+        />
+      </Card>
+    </div>
+  );
+}
