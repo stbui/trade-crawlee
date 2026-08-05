@@ -1,4 +1,4 @@
-import { getToken } from '../../lib/api-client';
+import { getToken, authHeaders } from '../../lib/api-client';
 'use client';
 
 import { Modal, Checkbox, Input, Select, Button, Tabs as AntTabs, Typography, Flex, Alert, App } from 'antd';
@@ -26,7 +26,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
   // 拉取一份数据用于预选字段
   useEffect(() => {
     if (!datasetId) return;
-    fetch(`/v2/datasets/${datasetId}/items?offset=0&limit=1`)
+    fetch(`/v2/datasets/${datasetId}/items?offset=0&limit=1`, { headers: authHeaders() })
       .then(r => r.json())
       .then(j => {
         const first = Array.isArray(j) ? j[0] : undefined;
@@ -128,7 +128,7 @@ export function ApiModalContent({ run, onClose }: ApiModalProps) {
 
   // 拉取 API token
   useEffect(() => {
-    fetch('/v2/api-tokens')
+    fetch('/v2/api-tokens', { headers: authHeaders() })
       .then(r => r.json())
       .then(j => {
         if (j && j.data !== undefined && j.data?.items?.[0]) {
@@ -240,7 +240,7 @@ export function IntegrateModalContent({ actorId, onClose, onNavigate }: Integrat
     try {
       const r = await fetch('/v2/webhooks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           actorId,
           url,

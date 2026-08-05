@@ -14,6 +14,7 @@ import {
 import type { TableProps } from 'antd';
 import { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
+import { authHeaders } from '@/lib/api-client';
 
 const PAGE_SIZE = 20;
 
@@ -80,7 +81,7 @@ export default function ActorBuildsPage() {
         try {
           const r = await fetch(`/v2/acts/${actorId}/versions/${version}`, {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
+            headers: authHeaders(),
           });
           const j = await r.json();
           if (j && j.data !== undefined) {
@@ -114,7 +115,7 @@ export default function ActorBuildsPage() {
     try {
       const r = await fetch(`/v2/acts/${actorId}/builds`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ buildDocker: false }),
       });
       const j = await r.json();

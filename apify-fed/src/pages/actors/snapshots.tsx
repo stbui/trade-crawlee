@@ -11,6 +11,7 @@ import { App, Button, Card, Col, Empty, Modal, Row, Select, Space, Table, Tag, T
 import { EyeOutlined, ReloadOutlined, ThunderboltOutlined, HistoryOutlined, DiffOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
+import { authHeaders, getToken } from '@/lib/api-client';
 
 const { Text } = Typography;
 
@@ -50,8 +51,8 @@ export default function ActorSnapshotsPage() {
     setLoading(true);
     try {
       const [snapRes, statsRes] = await Promise.all([
-        fetch(`/v2/sites/${actorId}/snapshots?offset=${page * 50}&limit=50${status ? `&parseStatus=${status}` : ''}`),
-        fetch(`/v2/sites/${actorId}/stats`),
+        fetch(`/v2/sites/${actorId}/snapshots?offset=${page * 50}&limit=50${status ? `&parseStatus=${status}` : ''}`, { headers: authHeaders() }),
+        fetch(`/v2/sites/${actorId}/stats`, { headers: authHeaders() }),
       ]);
       const snap = await snapRes.json();
       const st = await statsRes.json();
@@ -81,7 +82,7 @@ export default function ActorSnapshotsPage() {
     try {
       const r = await fetch(`/v2/sites/${actorId}/parse`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ full }),
       });
       const j = await r.json();
@@ -97,8 +98,9 @@ export default function ActorSnapshotsPage() {
   };
 
   const openSnapshot = (id: string) => {
-    // cookie 认证（JwtAuthGuard 支持），新窗口回放原始 HTML
-    window.open(`/v2/snapshots/${id}/content`, '_blank');
+    // EventSource 同款方案：新窗口直链无法带 header，用 ?token= query（JwtAuthGuard 支持）
+    const token = getToken();
+    window.open(`/v2/snapshots/${id}/content${token ? `?token=${encodeURIComponent(token)}` : ''}`, '_blank');
   };
 
   // 版本 Diff 对比
@@ -109,7 +111,7 @@ export default function ActorSnapshotsPage() {
     if (!diffModal?.target) return;
     setDiffLoading(true);
     try {
-      const r = await fetch(`/v2/snapshots/diff?a=${diffModal.base.id}&b=${diffModal.target}`);
+      const r = await fetch(`/v2/snapshots/diff?a=${diffModal.base.id}&b=${diffModal.target}`, { headers: authHeaders() });
       const j = await r.json();
       if (j?.data) {
         setDiffModal({ ...diffModal, result: { removed: j.data.removed, added: j.data.added, changed: j.data.changed } });

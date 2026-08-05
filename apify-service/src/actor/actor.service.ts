@@ -13,6 +13,7 @@ import {
 } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
 import { WorkspaceService } from '../workspace/workspace.service';
+import { AuditService } from '../audit/audit.service';
 
 
 // ==================== 类型定义 ====================
@@ -44,7 +45,7 @@ export class ActorService {
   constructor(
     private readonly db: DatabaseService,
     private readonly workspaceService: WorkspaceService,
-    private readonly auditService: import('../audit/audit.service').AuditService,
+    private readonly auditService: AuditService,
   ) {}
 
   static ACTOR_TEMPLATES: any[] = [

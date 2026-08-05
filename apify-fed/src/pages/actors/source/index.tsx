@@ -12,6 +12,7 @@ import { useParams, useNavigate, useBlocker } from 'react-router';
 
 import PageLoader from '@/components/page-loader';
 import AiChatPanel from '@/components/AiChatPanel';
+import { authHeaders } from '@/lib/api-client';
 import type { Actor } from '@/types';
 
 import CodeEditor from './Editor';
@@ -77,7 +78,7 @@ return { success: true, title };
   useEffect(() => {
     if (!actorId) return;
     let cancelled = false;
-    fetch(`/v2/acts/${actorId}/source-files?action=file&path=src%2Fmain.js`)
+    fetch(`/v2/acts/${actorId}/source-files?action=file&path=src%2Fmain.js`, { headers: authHeaders() })
       .then(r => r.json())
       .then(j => {
         if (cancelled) return;
@@ -103,7 +104,7 @@ return { success: true, title };
     setSaving(true);
     try {
       const r = await fetch(`/v2/acts/${actorId}/source-files?path=src%2Fmain.js`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ content: code }),
       });
       const j = await r.json();
@@ -132,7 +133,7 @@ return { success: true, title };
     if (dirty && !(await saveFile({ silent: true }))) return;
     setBuildStatus('building');
     try {
-      const r = await fetch(`/v2/acts/${actorId}/builds`, { method: 'POST' });
+      const r = await fetch(`/v2/acts/${actorId}/builds`, { method: 'POST', headers: authHeaders() });
       const j = await r.json();
       if (j && j.data !== undefined) {
         setBuildStatus('success');
@@ -151,11 +152,11 @@ return { success: true, title };
       try {
         await Promise.all([
           fetch(`/v2/acts/${actorId}`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            method: 'PUT', headers: authHeaders(),
             body: JSON.stringify({ inputSchema: schema }),
           }),
           fetch(`/v2/acts/${actorId}/source-files?path=.actor%2Finput_schema.json`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            method: 'PUT', headers: authHeaders(),
             body: JSON.stringify({ content: JSON.stringify(schema, null, 2) }),
           }),
         ]);
@@ -173,7 +174,7 @@ return { success: true, title };
   const handleShowLastRun = async () => {
     if (!actorId) return;
     try {
-      const r = await fetch(`/v2/acts/${actorId}/runs?offset=0&limit=1`);
+      const r = await fetch(`/v2/acts/${actorId}/runs?offset=0&limit=1`, { headers: authHeaders() });
       const j = await r.json();
       const run = j?.data?.items?.[0];
       if (run?.id) navigate(`/apify/actors/${actorId}/runs/${run.id}`);
@@ -188,7 +189,7 @@ return { success: true, title };
     if (!actorId) return;
     if (dirty && !(await saveFile({ silent: true }))) return;
     try {
-      const r = await fetch(`/v2/acts/${actorId}/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+      const r = await fetch(`/v2/acts/${actorId}/runs`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({}) });
       const j = await r.json();
       if (j && j.data !== undefined) {
         message.success('已启动运行');

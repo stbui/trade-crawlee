@@ -18,6 +18,7 @@ import {
 } from 'antd';
 import { useState, useEffect } from 'react';
 import { FORM_MAX_W } from '@/components/lib/styles';
+import { authHeaders } from '@/lib/api-client';
 import { useParams } from 'react-router';
 
 import { ACTOR_STATUS_LABELS as STATUS_LABELS, ContentContainer , DetailSkeleton } from '@/components';
@@ -150,7 +151,7 @@ export default function ActorSettingsPage() {
       };
       const r = await fetch(`/v2/acts/${actorId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(body),
       });
       const j = await r.json();

@@ -11,6 +11,7 @@
 import { App, Button, Card, Col, Divider, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, Typography } from 'antd';
 import { PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
+import { authHeaders } from '@/lib/api-client';
 import type { Actor } from '@/types';
 
 const { Text } = Typography;
@@ -111,7 +112,7 @@ export default function SiteConfigPanel({ actor, onSaved }: PropsType) {
     try {
       const r = await fetch(`/v2/acts/${actor.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ httpTemplate: template }),
       });
       const j = await r.json();

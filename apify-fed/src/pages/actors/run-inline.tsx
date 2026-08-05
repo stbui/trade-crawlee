@@ -13,6 +13,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import RunDetailView from '@/pages/run-detail';
+import { authHeaders } from '@/lib/api-client';
 import { TableSkeleton } from '@/components';
 import { useList, useInvalidate } from '@refinedev/core';
 import type { Run } from '@/types';
@@ -41,7 +42,7 @@ export default function RunInline({ actorId, onRun }: Props) {
     setStarting(true);
     try {
       const resp = await fetch(`/v2/acts/${actorId}/runs`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: {} }),
+        method: 'POST', headers: authHeaders(), body: JSON.stringify({ input: {} }),
       });
       const j = await resp.json();
       if (j && j.data !== undefined) {

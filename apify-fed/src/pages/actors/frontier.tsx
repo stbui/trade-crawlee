@@ -11,6 +11,7 @@ import { App, Button, Card, Col, Empty, Row, Select, Space, Table, Tag, Typograp
 import { ReloadOutlined, RedoOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
+import { authHeaders } from '@/lib/api-client';
 
 const { Text } = Typography;
 
@@ -50,8 +51,8 @@ export default function ActorFrontierPage() {
     setLoading(true);
     try {
       const [urlRes, statsRes] = await Promise.all([
-        fetch(`/v2/sites/${actorId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`),
-        fetch(`/v2/sites/${actorId}/stats`),
+        fetch(`/v2/sites/${actorId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`, { headers: authHeaders() }),
+        fetch(`/v2/sites/${actorId}/stats`, { headers: authHeaders() }),
       ]);
       const u = await urlRes.json();
       const s = await statsRes.json();
@@ -76,7 +77,7 @@ export default function ActorFrontierPage() {
   const requeueFailed = async () => {
     if (!actorId) return;
     try {
-      const r = await fetch(`/v2/sites/${actorId}/urls/requeue`, { method: 'POST' });
+      const r = await fetch(`/v2/sites/${actorId}/urls/requeue`, { method: 'POST', headers: authHeaders() });
       const j = await r.json();
       if (j?.data) {
         message.success(`已重试 ${j.data.requeued} 个失败 URL`);

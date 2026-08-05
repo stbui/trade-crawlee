@@ -20,6 +20,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
 import PageLoader from '@/components/page-loader';
+import { authHeaders } from '@/lib/api-client';
 import type { Actor } from '@/types';
 
 const { Text } = Typography;
@@ -322,7 +323,7 @@ export default function ActorInputPage() {
     try {
       const schema = fieldsToSchema(fields);
       const r = await fetch(`/v2/acts/${actorId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ inputSchema: schema }),
       });
       const j = await r.json();
@@ -339,7 +340,7 @@ export default function ActorInputPage() {
     try {
       JSON.parse(outputSchemaText); // validate
       const r = await fetch(`/v2/acts/${actorId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ outputSchema: outputSchemaText }),
       });
       const j = await r.json();
@@ -366,7 +367,7 @@ export default function ActorInputPage() {
     setRunning(true);
     try {
       const r = await fetch(`/v2/acts/${actorId}/runs`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ input: formValues }),
       });
       const j = await r.json();
