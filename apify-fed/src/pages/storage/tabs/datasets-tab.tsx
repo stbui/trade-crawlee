@@ -4,19 +4,20 @@
  * 数据集列表：搜索、分页、行选择批量删除、导出。
  */
 import { useList } from '@refinedev/core';
-import { App, Button, Dropdown, Empty, Flex, Input, Space, Table, Typography } from 'antd';
+import { Button, Dropdown, Empty, Flex, Input, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BulkActionBar, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import type { Dataset } from '@/types';
-import { apiFetch , getToken } from '@/lib/api-client';
+import { getToken } from '@/lib/api-client';
 
 import { EXPORT_FORMATS } from '../constants';
 import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
+import { fmtDateTime } from '@/utils/format';
 
 const { Text } = Typography;
 
@@ -25,7 +26,7 @@ const toText = (d: Dataset) => `${d.id} ${d.name || ''}`;
 
 export default function DatasetsTab() {
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { confirmDelete, confirmBatchDelete } = useDeleteConfirm();
   const { query: { isLoading: loading, refetch: refresh = () => {} } = {}, result: { data = [] } = {} } = useList<Dataset>({ resource: 'datasets', pagination: { mode: 'off' } });
   const { search, setSearch, filtered } = useStoreFilter(data, toText);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -33,46 +34,25 @@ export default function DatasetsTab() {
   /* ── 删除单个 ── */
 
   const handleDelete = useCallback((id: string, name: string) => {
-    modal.confirm({
-      title: '删除数据集',
-      content: `确定删除「${name || id}」吗？此操作不可撤销。`,
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
-          message.success('已删除');
-          refresh();
-        } catch { /* apiFetch 已提示错误 */ }
-      },
+    confirmDelete({
+      subject: '数据集',
+      name: name || id,
+      apiUrl: `/v2/datasets/${id}`,
+      onDone: refresh,
     });
-  }, [message, modal, refresh]);
+  }, [confirmDelete, refresh]);
 
   /* ── 批量删除 ── */
 
-  const handleBatchDelete = useCallback(async () => {
+  const handleBatchDelete = useCallback(() => {
     if (!selectedRowKeys.length) return;
-    modal.confirm({
-      title: '批量删除',
-      content: `确定删除选中的 ${selectedRowKeys.length} 个数据集吗？此操作不可撤销。`,
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        let success = 0;
-        for (const id of selectedRowKeys) {
-          try {
-            await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
-            success++;
-          } catch { /* 忽略单个失败 */ }
-        }
-        message.success(`已删除 ${success} 个数据集`);
-        setSelectedRowKeys([]);
-        refresh();
-      },
+    confirmBatchDelete({
+      subject: '数据集',
+      apiUrl: (id) => `/v2/datasets/${id}`,
+      ids: selectedRowKeys as string[],
+      onDone: () => { setSelectedRowKeys([]); refresh(); },
     });
-  }, [selectedRowKeys, modal, message, refresh]);
+  }, [selectedRowKeys, confirmBatchDelete, refresh]);
 
   /* ── 导出 ── */
 
@@ -116,12 +96,12 @@ export default function DatasetsTab() {
     {
       key: 'createdAt',
       title: '创建时间',
-      render: (_, record) => record.createdAt ? dayjs(record.createdAt).format('YYYY-MM-DD HH:mm') : '—',
+      render: (_, record) => record.createdAt ? fmtDateTime(record.createdAt) : '—',
     },
     {
       key: 'updatedAt',
       title: '修改时间',
-      render: (_, record) => record.modifiedAt ? dayjs(record.modifiedAt).format('YYYY-MM-DD HH:mm') : '—',
+      render: (_, record) => record.modifiedAt ? fmtDateTime(record.modifiedAt) : '—',
     },
     {
       key: '_actions',

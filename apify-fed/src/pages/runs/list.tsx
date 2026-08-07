@@ -11,31 +11,17 @@ import {
 import { useList, useDelete, useCustomMutation } from '@refinedev/core';
 import { App, Input, Select, Card, Table, Tag, Typography, Button, Flex, Space, Avatar, Empty, Result, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useState, useMemo, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BulkActionBar, StatusBadgeIcon, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
+import { fmtDateTime, fmtDuration } from '@/utils/format';
 import type { Run } from '@/types';
 
 const { Text } = Typography;
 
 // ─── 工具函数 ───
-
-function fmtDateTime(iso?: string) {
-  if (!iso) return '—';
-  return dayjs(iso).format('YYYY-MM-DD HH:mm:ss');
-}
-
-function fmtDuration(ms?: number) {
-  if (!ms) return '—';
-  const sec = ms / 1000;
-  if (sec < 60) return `${sec.toFixed(1)}s`;
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
-  return `${m}m ${s}s`;
-}
 
 function actorAvatar(icon?: string, name?: string) {
   if (icon) return icon;
@@ -101,6 +87,8 @@ function renderStatusCell(record: Run) {
 }
 
 function renderActorCell(record: Run, onNavigate: (path: string) => void) {
+  // crawler run → 跳爬虫详情；actor run → 跳执行器详情
+  const detailPath = record.crawlerId ? `/apify/crawlers/${record.crawlerId}/config` : `/apify/actors/${record.actorId}`;
   return (
     <Flex align="center" gap={6}>
       <Avatar
@@ -111,10 +99,10 @@ function renderActorCell(record: Run, onNavigate: (path: string) => void) {
         {(record.actorName || '?').charAt(0).toUpperCase()}
       </Avatar>
       <Typography.Link
-        onClick={(e) => { e.stopPropagation(); onNavigate(`/apify/actors/${record.actorId}`); }}
+        onClick={(e) => { e.stopPropagation(); onNavigate(detailPath); }}
         className="text-sm"
       >
-        {record.actorName || record.actorId}
+        {record.actorName || record.actorId || record.crawlerId}
       </Typography.Link>
     </Flex>
   );
@@ -122,7 +110,7 @@ function renderActorCell(record: Run, onNavigate: (path: string) => void) {
 
 function renderTimeCell(iso?: string) {
   if (!iso) return <Text type="secondary">—</Text>;
-  return <span className="text-sm whitespace-nowrap">{fmtDateTime(iso)}</span>;
+  return <span className="text-sm whitespace-nowrap">{fmtDateTime(iso, { seconds: true })}</span>;
 }
 
 function renderActionsCell(
@@ -307,11 +295,12 @@ export function RunsTable({ actorId, taskId }: RunsTableProps = {}) {
     }
   }, [customMutate, message, refetch]);
 
-  /** 重试单条 */
+  /** 重试单条（crawler run → crawler 端点；actor run → acts 端点） */
   const handleRetryOne = useCallback(async (record: Run) => {
     try {
+      const url = record.crawlerId ? `/crawlers/${record.crawlerId}/runs` : `/acts/${record.actorId}/runs`;
       const result = await customMutate({
-        url: `/acts/${record.actorId}/runs`,
+        url,
         method: 'post',
         values: { input: record.input ?? {} },
       });

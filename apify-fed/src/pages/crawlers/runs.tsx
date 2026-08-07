@@ -8,7 +8,9 @@ import { App, Button, Card, Space, Table, Tag, Typography } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { authHeaders } from '@/lib/api-client';
+import { getStatusConf } from '@/components';
+import { apiFetchSilent } from '@/lib/api-client';
+import { fmtDateTime, fmtDuration } from '@/utils/format';
 
 const { Text } = Typography;
 
@@ -21,14 +23,6 @@ interface RunItem {
   finishedAt: string;
   durationMs: number;
 }
-
-const STATUS_COLOR: Record<string, string> = {
-  running: 'blue',
-  succeeded: 'green',
-  failed: 'red',
-  aborted: 'orange',
-  pending: 'default',
-};
 
 export default function CrawlerRunsPage() {
   const { message } = App.useApp();
@@ -43,13 +37,12 @@ export default function CrawlerRunsPage() {
     if (!crawlerId) return;
     setLoading(true);
     try {
-      const r = await fetch(`/v2/crawlers/${crawlerId}/runs?offset=${page * 20}&limit=20`, { headers: authHeaders() });
-      const j = await r.json();
-      if (j?.data) {
-        setRuns(j.data.items || []);
-        setTotal(j.data.total || 0);
+      const data = await apiFetchSilent<{ items: RunItem[]; total: number }>(`/v2/crawlers/${crawlerId}/runs?offset=${page * 20}&limit=20`);
+      if (data) {
+        setRuns(data.items || []);
+        setTotal(data.total || 0);
       } else {
-        message.error(j?.error?.message || '加载运行记录失败');
+        message.error('加载运行记录失败');
       }
     } catch {
       message.error('请求失败');
@@ -61,6 +54,15 @@ export default function CrawlerRunsPage() {
   useEffect(() => {
     load(0);
   }, [load]);
+
+  // 运行中状态轮询（5s）：整站采集通常持续数分钟到数小时，状态需实时可见
+  useEffect(() => {
+    if (!runs.some((r) => r.status === 'RUNNING' || r.status === 'running' || r.status === 'PENDING' || r.status === 'pending')) return;
+    const timer = setInterval(() => {
+      load(Math.floor(offset / 20)).catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [runs, offset, load]);
 
   const columns = [
     {
@@ -76,7 +78,10 @@ export default function CrawlerRunsPage() {
       title: '状态',
       dataIndex: 'status',
       width: 100,
-      render: (s: string) => <Tag color={STATUS_COLOR[s] || 'default'}>{s}</Tag>,
+      render: (s: string) => {
+        const conf = getStatusConf(s);
+        return <Tag color={conf.status}>{conf.label}</Tag>;
+      },
     },
     { title: '触发方式', dataIndex: 'triggerType', width: 100 },
     { title: '条目数', dataIndex: 'itemsCount', width: 80 },
@@ -84,13 +89,13 @@ export default function CrawlerRunsPage() {
       title: '开始时间',
       dataIndex: 'startedAt',
       width: 170,
-      render: (t: string) => (t ? new Date(t).toLocaleString() : '—'),
+      render: (t: string) => (t ? fmtDateTime(t) : '—'),
     },
     {
       title: '耗时',
       dataIndex: 'durationMs',
       width: 100,
-      render: (d: number) => (d ? `${(d / 1000).toFixed(1)}s` : '—'),
+      render: (d: number) => (d ? fmtDuration(d) : '—'),
     },
   ];
 

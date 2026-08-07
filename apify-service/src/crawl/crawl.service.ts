@@ -24,6 +24,8 @@ import {
   apifyRequestQueueTable,
   apifySnapshotTable,
   apifySiteUrlTable,
+  apifyParseStateTable,
+  apifyCrawlerTable,
 } from '../database/schema';
 import { now, uid } from '../common/utils';
 import { safeFetch } from '../common/safe-fetch';
@@ -37,6 +39,7 @@ import {
   validateSiteConfig,
   inferAllowedDomains,
 } from './site-config';
+import { CategoryRule, categorizeUrl, parseCategoryRules } from './category';
 import {
   parseRobotsTxt,
   isAllowedByRobots,
@@ -200,6 +203,7 @@ export class CrawlService {
     input: any,
   ): Promise<SiteCrawlPrepared> {
     const config = parseSiteConfig(actor.httpTemplate || {});
+    const categoryRules = parseCategoryRules((actor.httpTemplate || {}).categoryRules);
     const safeInput = input || {};
 
     // input 覆盖（mode: full / incremental；单次页数上限）
@@ -228,7 +232,11 @@ export class CrawlService {
     if (config.startUrls.length > 0) {
       const added = await this.frontierService.enqueueUrls(
         siteId,
-        config.startUrls.map((url) => ({ url, depth: 0 })),
+        config.startUrls.map((url) => ({
+          url,
+          depth: 0,
+          category: categorizeUrl(url, categoryRules)?.category ?? '',
+        })),
       );
       if (added > 0) {
         this.logger.log(`起始 URL 补入队: site=${siteId}, added=${added}`);
@@ -251,7 +259,12 @@ export class CrawlService {
         if (filtered.length) {
           const added = await this.frontierService.enqueueUrls(
             siteId,
-            filtered.map((u) => ({ url: u, depth: 0, referrer: config.sitemapUrl! })),
+            filtered.map((u) => ({
+              url: u,
+              depth: 0,
+              referrer: config.sitemapUrl!,
+              category: categorizeUrl(u, categoryRules)?.category ?? '',
+            })),
           );
           if (added > 0) {
             this.logger.log(`sitemap 种子补入队: site=${siteId}, parsed=${sitemapUrls.length}, allowed=${filtered.length}, added=${added}`);
@@ -303,7 +316,7 @@ export class CrawlService {
         ACTOR_MANIFEST: join(snapshotRoot, `manifest-${runId}.jsonl`),
       },
       onBeforeFinish: async (rId, status, error) => {
-        await this.importManifest(siteId, config, rId, status, error);
+        await this.importManifest(siteId, config, rId, status, error, categoryRules);
       },
     };
   }
@@ -322,6 +335,7 @@ export class CrawlService {
     runId: string,
     _status: string,
     _error?: string,
+    categoryRules?: CategoryRule[] | null,
   ): Promise<void> {
     const snapshotRoot = await this.snapshotService.getSiteRoot(siteId);
     const manifestPath = join(snapshotRoot, `manifest-${runId}.jsonl`);
@@ -374,10 +388,12 @@ export class CrawlService {
         );
 
         // 1. 快照索引（内容去重：已存在则不重复建索引）
+        // 分类由 URL 直接推导（确定性），快照行自包含，与入队时机无关
         const result = await this.snapshotService.insertIndexOnly({
           siteId,
           urlId: row?.id ?? '',
           url,
+          category: categorizeUrl(url, categoryRules)?.category ?? '',
           finalUrl: entry.finalUrl || url,
           statusCode: entry.statusCode ?? 0,
           mimeType: entry.mimeType || '',
@@ -426,7 +442,12 @@ export class CrawlService {
         if (links.length) {
           newUrls += await this.frontierService.enqueueUrls(
             siteId,
-            [...new Set(links)].map((l) => ({ url: l, depth: (row?.depth ?? 0) + 1, referrer: url })),
+            [...new Set(links)].map((l) => ({
+              url: l,
+              depth: (row?.depth ?? 0) + 1,
+              referrer: url,
+              category: categorizeUrl(l, categoryRules)?.category ?? '',
+            })),
           );
         }
         imported++;
@@ -617,9 +638,6 @@ await Actor.main(async () => {
     maxConcurrency: CONFIG.maxConcurrency,
     maxRequestRetries: CONFIG.maxRetries,
     requestHandlerTimeoutSecs: 60,
-    // 单响应体上限：超限的请求（大文件/异常响应）由 crawlee 按失败处理，
-    // 避免 2GB 下载 OOM 子进程（M3）
-    maxRequestBodySizeBytes: CONFIG.maxBodyBytes || 20 * 1024 * 1024,
     ...(CONFIG.proxyUrls.length > 0
       ? { proxyConfiguration: new ProxyConfiguration({ proxyUrls: CONFIG.proxyUrls }) }
       : {}),
@@ -702,7 +720,7 @@ await Actor.main(async () => {
 
   /** 站点综合统计（FR-07 stats 端点） */
   async getSiteStats(siteId: string): Promise<Record<string, unknown>> {
-    const [urlStats, snapshotCount, diskBytes, parseRows] = await Promise.all([
+    const [urlStats, snapshotCount, diskBytes, parseRows, categoryRows] = await Promise.all([
       this.frontierService.getStats(siteId),
       this.snapshotService.countBySite(siteId),
       this.snapshotService.diskBytesBySite(siteId),
@@ -716,16 +734,136 @@ await Actor.main(async () => {
           .where(eq(apifySnapshotTable.site_id, siteId))
           .groupBy(apifySnapshotTable.parse_status),
       ),
+      this.db.getDb().then((drizzle) =>
+        drizzle
+          .select({
+            category: apifySnapshotTable.category,
+            c: count(),
+          })
+          .from(apifySnapshotTable)
+          .where(eq(apifySnapshotTable.site_id, siteId))
+          .groupBy(apifySnapshotTable.category),
+      ),
     ]);
     const parseStatusCounts: Record<string, number> = {};
     for (const row of parseRows) {
       parseStatusCounts[row.parseStatus] = Number(row.c);
     }
+    // 各解析任务状态计数：真实语义 = COALESCE(state.status, 'pending')（惰性 pending），
+    // 以快照为主表 left join 任务态聚合，与快照页/解析扫描口径一致
+    const drizzle = await this.db.getDb();
+    const crawlerRow = await drizzle
+      .select({ parseTasks: apifyCrawlerTable.parse_tasks })
+      .from(apifyCrawlerTable)
+      .where(eq(apifyCrawlerTable.id, siteId))
+      .execute();
+    let taskIds: string[] = [];
+    try {
+      const parsed = JSON.parse(crawlerRow[0]?.parseTasks ?? '[]');
+      if (Array.isArray(parsed)) taskIds = parsed.map((t: any) => t?.id).filter(Boolean);
+    } catch { /* 非法 JSON 按无任务 */ }
+    const taskStateCounts: Record<string, Record<string, number>> = {};
+    for (const taskId of taskIds) {
+      const effStatus = sql<string>`COALESCE(${apifyParseStateTable.status}, 'pending')`;
+      const rows = await drizzle
+        .select({ status: effStatus, c: count() })
+        .from(apifySnapshotTable)
+        .leftJoin(
+          apifyParseStateTable,
+          and(
+            eq(apifyParseStateTable.snapshot_id, apifySnapshotTable.id),
+            eq(apifyParseStateTable.task_id, taskId),
+          ),
+        )
+        .where(eq(apifySnapshotTable.site_id, siteId))
+        .groupBy(effStatus)
+        .execute();
+      taskStateCounts[taskId] = { pending: 0, done: 0, failed: 0, skipped: 0 };
+      for (const row of rows) {
+        const st = String(row.status);
+        if (st in taskStateCounts[taskId]) taskStateCounts[taskId][st] = Number(row.c);
+      }
+    }
+    // 分类分布：分类路径串 → 快照数；空分类单独计入 unclassified
+    const categoryCounts: Record<string, number> = {};
+    let unclassified = 0;
+    for (const row of categoryRows) {
+      if (!row.category) {
+        unclassified = Number(row.c);
+      } else {
+        categoryCounts[row.category] = Number(row.c);
+      }
+    }
     return {
       urls: urlStats,
-      snapshots: { total: snapshotCount, parseStatus: parseStatusCounts },
+      snapshots: {
+        total: snapshotCount,
+        parseStatus: parseStatusCounts,
+        parseTasks: taskStateCounts,
+        categories: categoryCounts,
+        unclassified,
+      },
       diskBytes,
     };
+  }
+
+  /**
+   * 存量分类回填（幂等）：对 category 为空的行按 URL 重算分类。
+   * 每次 run 开头调用，配置变更 / 新规则即时生效，历史数据自动补齐。
+   */
+  async backfillCategories(
+    siteId: string,
+    rules: CategoryRule[] | null,
+  ): Promise<{ urlRows: number; snapshotRows: number }> {
+    const drizzle = await this.db.getDb();
+    const urlRows = await drizzle
+      .select({ id: apifySiteUrlTable.id, url: apifySiteUrlTable.url })
+      .from(apifySiteUrlTable)
+      .where(
+        and(
+          eq(apifySiteUrlTable.site_id, siteId),
+          eq(apifySiteUrlTable.category, ''),
+        ),
+      )
+      .execute();
+    const snapshotRows = await drizzle
+      .select({ id: apifySnapshotTable.id, url: apifySnapshotTable.url })
+      .from(apifySnapshotTable)
+      .where(
+        and(
+          eq(apifySnapshotTable.site_id, siteId),
+          eq(apifySnapshotTable.category, ''),
+        ),
+      )
+      .execute();
+    let urlUpdated = 0;
+    for (const row of urlRows) {
+      const cat = categorizeUrl(row.url, rules)?.category ?? '';
+      if (!cat) continue;
+      await drizzle
+        .update(apifySiteUrlTable)
+        .set({ category: cat, updated_at: now() })
+        .where(eq(apifySiteUrlTable.id, row.id))
+        .execute();
+      urlUpdated++;
+    }
+    let snapshotUpdated = 0;
+    for (const row of snapshotRows) {
+      const cat = categorizeUrl(row.url, rules)?.category ?? '';
+      if (!cat) continue;
+      await drizzle
+        .update(apifySnapshotTable)
+        .set({ category: cat, updated_at: now() })
+        .where(eq(apifySnapshotTable.id, row.id))
+        .execute();
+      snapshotUpdated++;
+    }
+    if (urlUpdated || snapshotUpdated) {
+      this.logger.log(
+        `分类回填: site=${siteId}, urls=${urlUpdated}, snapshots=${snapshotUpdated}`,
+      );
+    }
+    return { urlRows: urlUpdated, snapshotRows: snapshotUpdated };
   }
 
   /** 按保留策略清理站点快照（run 收尾自动执行 + 手动 API） */

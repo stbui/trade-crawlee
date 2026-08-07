@@ -73,7 +73,11 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
   const prevRun = runIdx < neighborItems.length - 1 ? neighborItems[runIdx + 1]?.id : null;
   const nextRun = runIdx > 0 ? neighborItems[runIdx - 1]?.id : null;
 
+  // crawler run 无详情子路由（crawler 详情只有 4 个 tab）→ 详情页走全局路径；
+  // 返回按钮回 crawler 运行记录列表
+  const isCrawlerRun = !!run?.crawlerId;
   const baseRunPath = run?.actorId ? `/apify/actors/${run.actorId}/runs` : '/apify/actors/runs';
+  const backPath = isCrawlerRun ? `/apify/crawlers/${run.crawlerId}/runs` : baseRunPath;
   const rawTab = hash?.replace('#', '') || 'output';
   const activeTab = (TAB_KEYS.includes(rawTab) ? rawTab : 'output') as (typeof TAB_KEYS)[number];
 
@@ -239,7 +243,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
         prevRun={prevRun}
         nextRun={nextRun}
         baseRunPath={baseRunPath}
-        onBack={() => onBack ? onBack() : navigate(run.actorId ? `/apify/actors/${run.actorId}/runs` : '/apify/actors/runs')}
+        onBack={() => onBack ? onBack() : navigate(backPath)}
         onNavigate={navigate}
         onPrevRun={() => prevRun && navigate(`${baseRunPath}/${prevRun}`)}
         onNextRun={() => nextRun && navigate(`${baseRunPath}/${nextRun}`)}
@@ -260,7 +264,7 @@ export default function RunDetailPage({ runId: propRunId, onBack }: { runId?: st
       {showApi && <ApiModalContent run={run} onClose={() => setShowApi(false)} />}
       {showIntegrate && (
         <IntegrateModalContent
-          actorId={run?.actorId}
+          actorId={isCrawlerRun ? run?.crawlerId : run?.actorId}
           onClose={() => setShowIntegrate(false)}
           onNavigate={(p) => { setShowIntegrate(false); navigate(p); }}
         />

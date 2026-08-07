@@ -101,6 +101,7 @@ export class WebhookService {
   async deliverRunFinished(params: {
     runId: string;
     actorId: string;
+    crawlerId?: string;
     status: string;
     error?: string;
     finishedAt: string;
@@ -108,8 +109,11 @@ export class WebhookService {
     try {
       const drizzle = await this.db.getDb();
       const conditions: any[] = [eq(apifyWebhookTable.is_enabled, 1)];
-      if (params.actorId)
+      if (params.crawlerId) {
+        conditions.push(sql`(${apifyWebhookTable.actor_id} = ${params.crawlerId} OR ${apifyWebhookTable.crawler_id} = ${params.crawlerId})`);
+      } else if (params.actorId) {
         conditions.push(eq(apifyWebhookTable.actor_id, params.actorId));
+      }
       const rows = await drizzle
         .select()
         .from(apifyWebhookTable)

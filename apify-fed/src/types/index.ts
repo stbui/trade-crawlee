@@ -32,6 +32,19 @@ export interface Actor {
   changeNote?: string;
 }
 
+/** 解析任务（多解析规则集）— 与后端 parseTasks 对齐 */
+export interface ParseTask {
+  id: string;
+  name: string;
+  description?: string;
+  enabled?: boolean;
+  /** URL 正则过滤（可选） */
+  urlPattern?: string;
+  /** 菜单分类前缀过滤（可选） */
+  categoryPatterns?: string[];
+  rules: unknown[];
+}
+
 /** 爬虫（整站采集独立实体）— 与后端 /v2/crawlers 响应对齐 */
 export interface Crawler {
   id: string;
@@ -49,6 +62,8 @@ export interface Crawler {
   retry: { maxRetries: number; statusCodes: number[] };
   snapshot: { keepVersionsPerUrl: number; maxAgeDays: number; storeHeaders: boolean };
   parseRules: unknown[];
+  parseTasks: ParseTask[];
+  categoryRules: unknown[];
   proxyUrls: string[];
   browserConfig: unknown;
   status: string;
@@ -200,9 +215,10 @@ export interface Proxy {
 
 /** 调度执行动作（对齐 Apify API） */
 export interface ScheduleAction {
-  type: 'RUN_ACTOR' | 'RUN_ACTOR_TASK';
+  type: 'RUN_ACTOR' | 'RUN_ACTOR_TASK' | 'RUN_CRAWLER';
   actorId?: string;
   actorTaskId?: string;
+  crawlerId?: string;
   input?: Record<string, unknown>;
   options?: {
     build?: string;

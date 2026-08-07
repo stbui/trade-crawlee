@@ -10,6 +10,7 @@ import type { MenuProps } from 'antd';
 import { useState, useCallback } from 'react';
 import { useParams } from 'react-router';
 import { ContentContainer, StatusChip , TableSkeleton } from '@/components';
+import { fmtDateTime } from '@/utils/format';
 import { cn } from '@/components/lib/cn';
 import { TABLE_TH_LG, TD_LG, TD_LG_MUTED, CARD_WRAP, BTN_PRIMARY } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
@@ -150,7 +151,7 @@ export default function ActorIssuesPage() {
                     <td className={TD_LG}><StatusChip label={sm.label} bg={sm.bg} color={sm.color} /></td>
                     <td className={TD_LG_MUTED}>{i.reporter}</td>
                     <td className={TD_LG_MUTED}>
-                      {i.createdAt ? new Date(i.createdAt).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : '-'}
+                      {i.createdAt ? fmtDateTime(i.createdAt) : '-'}
                     </td>
                     <td className={cn(TD_LG, 'text-right')}>
                       <Dropdown menu={{ items: menu, onClick: ({ key }) => handleAction(key, i) }} trigger={['click']}>

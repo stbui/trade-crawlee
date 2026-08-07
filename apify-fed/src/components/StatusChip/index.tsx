@@ -21,6 +21,20 @@ const TONE_CLASS: Record<StatusTone, string> = {
   neutral: 'bg-chip text-muted',
 };
 
+/** 运行状态 → tone（大小写兼容，未识别回退 neutral） */
+const TONE_BY_STATUS: Record<string, StatusTone> = {
+  succeeded: 'success',
+  failed: 'failed',
+  running: 'running',
+  pending: 'pending',
+  aborted: 'aborted',
+  timeout: 'failed',
+};
+
+export function toneFromStatus(status: string): StatusTone {
+  return TONE_BY_STATUS[status.toLowerCase()] ?? 'neutral';
+}
+
 interface StatusChipProps {
   label: ReactNode
   tone?: StatusTone

@@ -7,17 +7,19 @@
  * 数据来自 /v2/crawlers/:crawlerId/{urls,stats} 与 /v2/crawlers/:crawlerId/urls/requeue。
  */
 
-import { App, Button, Card, Col, Empty, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, Empty, Row, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { ReloadOutlined, RedoOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { authHeaders } from '@/lib/api-client';
+import { apiFetchSilent } from '@/lib/api-client';
+import { fmtDateTime } from '@/utils/format';
 
 const { Text } = Typography;
 
 interface UrlItem {
   id: string;
   url: string;
+  category?: string;
   status: string;
   depth: number;
   retryCount: number;
@@ -50,19 +52,17 @@ export default function CrawlerFrontierPage() {
     if (!crawlerId) return;
     setLoading(true);
     try {
-      const [urlRes, statsRes] = await Promise.all([
-        fetch(`/v2/crawlers/${crawlerId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`, { headers: authHeaders() }),
-        fetch(`/v2/crawlers/${crawlerId}/stats`, { headers: authHeaders() }),
+      const [u, s] = await Promise.all([
+        apiFetchSilent<{ items: UrlItem[]; total: number }>(`/v2/crawlers/${crawlerId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`),
+        apiFetchSilent<Record<string, any>>(`/v2/crawlers/${crawlerId}/stats`),
       ]);
-      const u = await urlRes.json();
-      const s = await statsRes.json();
-      if (u?.data) {
-        setUrls(u.data.items || []);
-        setTotal(u.data.total || 0);
+      if (u) {
+        setUrls(u.items || []);
+        setTotal(u.total || 0);
       } else {
-        message.error(u?.error?.message || '加载 URL 队列失败');
+        message.error('加载 URL 队列失败');
       }
-      if (s?.data) setStats(s.data);
+      if (s) setStats(s);
     } catch {
       message.error('请求失败');
     } finally {
@@ -74,19 +74,22 @@ export default function CrawlerFrontierPage() {
     load(0);
   }, [load]);
 
+  const [requeueLoading, setRequeueLoading] = useState(false);
   const requeueFailed = async () => {
-    if (!crawlerId) return;
+    if (!crawlerId || requeueLoading) return;
+    setRequeueLoading(true);
     try {
-      const r = await fetch(`/v2/crawlers/${crawlerId}/urls/requeue`, { method: 'POST', headers: authHeaders() });
-      const j = await r.json();
-      if (j?.data) {
-        message.success(`已重试 ${j.data.requeued} 个失败 URL`);
+      const data = await apiFetchSilent<{ requeued: number }>(`/v2/crawlers/${crawlerId}/urls/requeue`, { method: 'POST' });
+      if (data) {
+        message.success(`已重试 ${data.requeued} 个失败 URL`);
         load(0, status);
       } else {
-        message.error(j?.error?.message || '重试失败');
+        message.error('重试失败');
       }
     } catch {
       message.error('请求失败');
+    } finally {
+      setRequeueLoading(false);
     }
   };
 
@@ -96,6 +99,12 @@ export default function CrawlerFrontierPage() {
       dataIndex: 'url',
       ellipsis: true,
       render: (url: string) => <Text ellipsis style={{ maxWidth: 460 }}>{url}</Text>,
+    },
+    {
+      title: '分类',
+      dataIndex: 'category',
+      width: 180,
+      render: (c: string) => (c ? <Tag color="blue">{c}</Tag> : <Text type="secondary">—</Text>),
     },
     {
       title: '状态',
@@ -109,18 +118,34 @@ export default function CrawlerFrontierPage() {
       width: 80,
       render: (_: unknown, r: UrlItem) => `${r.retryCount}/${r.maxRetries}`,
     },
-    { title: '错误', dataIndex: 'error', width: 200, ellipsis: true, render: (e: string) => e || '—' },
+    {
+      title: '错误',
+      dataIndex: 'error',
+      width: 200,
+      ellipsis: true,
+      render: (e: string) => (e ? <Tooltip title={e}><Text ellipsis>{e}</Text></Tooltip> : '—'),
+    },
     {
       title: '上次抓取',
       dataIndex: 'lastFetchedAt',
       width: 160,
-      render: (t: string) => (t ? new Date(t).toLocaleString() : '—'),
+      render: (t: string) => (t ? fmtDateTime(t) : '—'),
     },
     {
       title: '下次抓取',
       dataIndex: 'nextFetchAt',
-      width: 160,
-      render: (t: string) => (t ? new Date(t).toLocaleString() : '立即'),
+      width: 170,
+      render: (t: string, r: UrlItem) => {
+        // 已到重试上限的 failed 行不会再被抓取，显示 — 而非未来时间
+        if (r.status === 'failed' && r.retryCount >= r.maxRetries) {
+          return <Text type="secondary">—</Text>;
+        }
+        if (t) return fmtDateTime(t);
+        // 无排期时间：按状态语义化显示（"立即"会误导为马上抓取）
+        if (r.status === 'fetched') return <Text type="secondary">不重抓</Text>;
+        if (r.status === 'queued') return '下次运行';
+        return <Text type="secondary">—</Text>;
+      },
     },
   ];
 
@@ -128,11 +153,11 @@ export default function CrawlerFrontierPage() {
   const urlStats = stats?.urls || {};
 
   const statCards = [
-    { label: '待抓取', value: urlStats.queued ?? 0, color: '#1677ff' },
-    { label: '抓取中', value: urlStats.processing ?? 0, color: '#fa8c16' },
-    { label: '已抓取', value: urlStats.fetched ?? 0, color: '#52c41a' },
-    { label: '失败', value: urlStats.failed ?? 0, color: '#ff4d4f' },
-    { label: '跳过', value: urlStats.skipped ?? 0, color: undefined },
+    { label: '待抓取', value: urlStats.queued ?? 0, color: '#1677ff', filterStatus: 'queued' },
+    { label: '抓取中', value: urlStats.processing ?? 0, color: '#fa8c16', filterStatus: 'processing' },
+    { label: '已抓取', value: urlStats.fetched ?? 0, color: '#52c41a', filterStatus: 'fetched' },
+    { label: '失败', value: urlStats.failed ?? 0, color: '#ff4d4f', filterStatus: 'failed' },
+    { label: '跳过', value: urlStats.skipped ?? 0, color: undefined, filterStatus: 'skipped' },
     { label: '总计', value: urlStats.total ?? 0, color: undefined },
   ];
 
@@ -141,7 +166,15 @@ export default function CrawlerFrontierPage() {
       <Row gutter={16} style={{ marginBottom: 16 }}>
         {statCards.map((c) => (
           <Col span={4} key={c.label}>
-            <Card size="small">
+            <Card
+              size="small"
+              className={c.filterStatus ? 'cursor-pointer transition-shadow hover:shadow-md' : undefined}
+              onClick={c.filterStatus ? () => {
+                setStatus(c.filterStatus);
+                setOffset(0);
+                load(0, c.filterStatus);
+              } : undefined}
+            >
               <Text type="secondary">{c.label}</Text>
               <div style={{ fontSize: 22, fontWeight: 600, color: c.color }}>{c.value}</div>
             </Card>
@@ -166,7 +199,7 @@ export default function CrawlerFrontierPage() {
               }}
               options={['queued', 'processing', 'fetched', 'failed', 'skipped'].map((s) => ({ value: s, label: s }))}
             />
-            <Button icon={<RedoOutlined />} onClick={requeueFailed} disabled={(urlStats.failed ?? 0) === 0}>
+            <Button icon={<RedoOutlined />} onClick={requeueFailed} loading={requeueLoading} disabled={(urlStats.failed ?? 0) === 0}>
               重试失败 URL
             </Button>
             <Button icon={<ReloadOutlined />} onClick={() => load(Math.floor(offset / 50), status)}>

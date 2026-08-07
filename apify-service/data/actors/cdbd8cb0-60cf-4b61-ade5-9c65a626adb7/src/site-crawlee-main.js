@@ -13,13 +13,26 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+/** 按 charset 解码 Buffer；非 UTF-8（GBK/GB2312/Big5 等）用 iconv-lite，失败回退 utf-8 */
+let iconv = null;
+async function decodeBody(buf, charset) {
+  const enc = (charset || 'utf-8').toLowerCase().replace(/["']/g, '');
+  if (enc === '' || enc === 'utf-8' || enc === 'utf8') return buf.toString('utf-8');
+  try {
+    if (!iconv) iconv = await import('iconv-lite');
+    return iconv.decode(buf, enc);
+  } catch {
+    return buf.toString('utf-8');
+  }
+}
+
 await Actor.init();
 
 const CONFIG = {
-  "maxConcurrency": 3,
-  "perHostDelayMs": 600,
-  "maxPagesPerRun": 3,
-  "maxRetries": 2,
+  "maxConcurrency": 5,
+  "perHostDelayMs": 800,
+  "maxPagesPerRun": 20000,
+  "maxRetries": 3,
   "proxyUrls": []
 };
 const BATCH_FILE = process.env.ACTOR_SITE_BATCH || '';
@@ -31,6 +44,25 @@ const USER_AGENT =
 
 function sha256hex(buf) {
   return createHash('sha256').update(buf).digest('hex');
+}
+
+/** 私网地址检测（SSRF 防护；hostname 字面判断，DNS rebinding 场景由宿主导入白名单兜底） */
+function isPrivateHost(urlStr) {
+  try {
+    const host = new URL(urlStr).hostname.toLowerCase();
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
+    const m = host.match(/^(d{1,3}).(d{1,3}).(d{1,3}).(d{1,3})$/);
+    if (m) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (a === 10) return true;
+      if (a === 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+    }
+    if (host === '::1' || host === '::') return true;
+  } catch { /* 非法 URL 不拦截（crawlee 会自行失败） */ }
+  return false;
 }
 
 /** 响应头精简（去敏感 + 截断） */
@@ -85,6 +117,11 @@ await Actor.main(async () => {
       : {}),
     async requestHandler({ request, response, body, contentType }) {
       await enforcePerHostDelay(request.url);
+      // 私网拦截（SSRF 防护，site.allowPrivateIp=true 可关闭）
+      if (!CONFIG.allowPrivateIp && isPrivateHost(request.url)) {
+        writeManifest({ url: request.url, failed: true, error: '私网地址拦截（SSRF）' });
+        return;
+      }
       try {
         // body 为 Buffer：crawlee 已按响应 charset 解码（GBK 等已转 utf-8），
         // contentType.encoding 即 body 的实际编码——快照元数据的 charset 以此为准，
@@ -92,15 +129,18 @@ await Actor.main(async () => {
         const headers = sanitizeHeaders(response.headers || {});
         const charset = (contentType && contentType.encoding) || 'utf8';
 
-        // 链接发现（仅遍历用途，不提取数据）
+        // 链接发现（仅遍历用途，不提取数据）— 按实际 charset 解码，避免 GBK 页乱码链接
         const links = [];
         try {
-          const $ = cheerio.load(body.toString('utf-8'));
+          const html = await decodeBody(body, charset);
+          const $ = cheerio.load(html);
+          // 用重定向后的最终 URL 作为相对链接解析基准（M2）
+          const baseUrl = response.url || request.url;
           $('a[href]').each((_, el) => {
             const href = $(el).attr('href');
             if (!href) return;
             try {
-              const u = new URL(href, request.url);
+              const u = new URL(href, baseUrl);
               if (['http:', 'https:'].includes(u.protocol)) links.push(u.href);
             } catch { /* 忽略非法链接 */ }
           });

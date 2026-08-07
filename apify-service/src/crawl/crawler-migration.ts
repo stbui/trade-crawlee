@@ -93,6 +93,11 @@ function safeParse(raw: string): unknown {
   }
 }
 
+/** 旧单组 parseRules → 默认解析任务（'default' 保留固定 dataset 名 results-<crawlerId>） */
+export function buildDefaultParseTask(parseRules: unknown[]): unknown {
+  return { id: 'default', name: '默认解析', rules: Array.isArray(parseRules) ? parseRules : [] };
+}
+
 /** Crawler 结果 → site 模式 httpTemplate（run.service 执行编排消费，兼容 parseSiteConfig） */
 export function crawlerToSiteHttpTemplate(c: {
   startUrls: string[]; allowedDomains: string[]; sitemapUrl: string;
@@ -101,6 +106,8 @@ export function crawlerToSiteHttpTemplate(c: {
   retry: { maxRetries: number; statusCodes: number[] };
   snapshot: { keepVersionsPerUrl: number; maxAgeDays: number; storeHeaders: boolean };
   parseRules: unknown[]; proxyUrls: string[]; browserConfig: unknown;
+  categoryRules?: unknown[];
+  parseTasks?: unknown[];
 }): Record<string, unknown> {
   return {
     mode: 'site',
@@ -120,6 +127,8 @@ export function crawlerToSiteHttpTemplate(c: {
       proxyUrls: c.proxyUrls,
     },
     parseRules: c.parseRules,
+    parseTasks: Array.isArray(c.parseTasks) ? c.parseTasks : [],
+    categoryRules: c.categoryRules ?? [],
     // runActorProcess 的代理注入读取这两个字段（crawlee ProxyConfiguration）
     proxyList: c.proxyUrls,
     proxyUrl: '',

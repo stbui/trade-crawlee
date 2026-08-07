@@ -66,6 +66,12 @@ export async function handleResponse<T>(res: Response): Promise<T> {
   return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T;
 }
 
+/** 合并认证头与调用方自定义头（后者优先，避免覆盖 Authorization） */
+function mergeHeaders(options?: RequestInit): Record<string, string> {
+  const custom = (options?.headers ?? {}) as Record<string, string>;
+  return { ...authHeaders(), ...custom };
+}
+
 /** 构建带错误处理的 fetch（Bearer token 认证） */
 export async function apiFetch<T>(
   url: string,
@@ -73,8 +79,8 @@ export async function apiFetch<T>(
 ): Promise<T> {
   try {
     const res = await fetch(url, {
-      headers: authHeaders(),
       ...options,
+      headers: mergeHeaders(options),
     });
     return await handleResponse<T>(res);
   } catch (err) {
@@ -95,8 +101,8 @@ export async function apiFetchSilent<T>(
 ): Promise<T | null> {
   try {
     const res = await fetch(url, {
-      headers: authHeaders(),
       ...options,
+      headers: mergeHeaders(options),
     });
     return await handleResponse<T>(res);
   } catch {

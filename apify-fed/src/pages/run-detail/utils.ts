@@ -1,6 +1,7 @@
 import type { DatasetItem } from '@/types';
+import { fmtBytes, fmtNum } from '@/utils/format';
 
-// ==================== 工具函数 ====================
+export { fmtBytes, fmtNum };
 
 /** 文件扩展名正则（常见可下载文件） */
 const FILE_EXT_RE = /\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|tar\.gz|tgz|tar|gz|bz2|xz|csv|txt|json|xml|mp[34]|mov|avi|exe|dmg|apk|iso|bin)(\?|$)/i;
@@ -32,19 +33,6 @@ export function isTimestamp(v: unknown): boolean {
 /** 判断值是否为布尔 */
 export function isBoolVal(v: unknown): boolean {
   return typeof v === 'boolean';
-}
-
-/** 格式化数字（加千分位） */
-export function fmtNum(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
-/** 格式化字节 */
-export function fmtBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
 /** 计算字段覆盖率 */
@@ -87,24 +75,6 @@ export function detectViewGroups(fields: string[]): { key: string; label: string
   }
 
   return groups;
-}
-
-/** 智能分页页码（官方 Apify 风格） */
-export function buildPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const result: (number | 'ellipsis')[] = [];
-  if (current <= 4) {
-    for (let i = 1; i <= 5; i++) result.push(i);
-    result.push('ellipsis', total);
-  } else if (current >= total - 3) {
-    result.push(1, 'ellipsis');
-    for (let i = total - 4; i <= total; i++) result.push(i);
-  } else {
-    result.push(1, 'ellipsis', current - 1, current, current + 1, 'ellipsis', total);
-  }
-  return result;
 }
 
 import type { ReactNode } from 'react';

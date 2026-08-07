@@ -21,6 +21,7 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard, TableSkeleton } from '@/components';
 import { apiFetch } from '@/lib/api-client';
+import { fmtBytes } from '@/utils/format';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -87,13 +88,6 @@ export default function KvStoreDetailPage() {
       return sum + new Blob([str]).size;
     }, 0);
   }, [entries]);
-
-  function fmtBytes(bytes: number): string {
-    if (!bytes || bytes === 0) return '0 B';
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  }
 
   // 创建新 key
   const handleNewKey = useCallback(async () => {

@@ -14,19 +14,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { Run } from '@/types';
+import { fmtBytes } from '@/utils/format';
 
 const { Text } = Typography;
-
-/* ================================================================
-   工具函数
-   ================================================================ */
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 /** 复制到剪贴板并弹出提示 */
 function useCopyToClipboard() {
@@ -139,7 +129,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
               {dsWrites.toLocaleString()}
             </Descriptions.Item>
             <Descriptions.Item label="存储大小">
-              {formatBytes(dsStorageBytes)}
+              {fmtBytes(dsStorageBytes)}
             </Descriptions.Item>
             <Descriptions.Item label="数据集 ID" span={2}>
               <StorageId

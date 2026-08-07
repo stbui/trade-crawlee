@@ -35,16 +35,16 @@ export class ActorRunsV2Controller {
   ) {
     const offsetNum = Number(offset) || 0;
     const limitNum = limit !== undefined && limit !== '' ? Number(limit) : undefined;
-    const runs = await this.runService.getRunList({
-      status: status ? status.toLowerCase() : undefined,
-      offset: offsetNum,
-      limit: limitNum,
-    });
+    const statusLower = status ? status.toLowerCase() : undefined;
+    const [runs, total] = await Promise.all([
+      this.runService.getRunList({ status: statusLower, offset: offsetNum, limit: limitNum }),
+      this.runService.getRunCount({ status: statusLower }),
+    ]);
     const items = runs.map((r) => mapToActorRun(r));
     return {
       data: {
         items,
-        total: items.length,
+        total,
         offset: offsetNum,
         limit: limitNum ?? null,
         desc: false,

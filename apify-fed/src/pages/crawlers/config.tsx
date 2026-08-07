@@ -9,9 +9,10 @@
 import { App, Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
 import { PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
-import { authHeaders } from '@/lib/api-client';
-import type { Crawler } from '@/types';
+import { useBlocker, useParams } from 'react-router';
+import { apiFetch } from '@/lib/api-client';
+import type { Crawler, ParseTask } from '@/types';
+import ParseTasksEditor from './ParseTasksEditor';
 
 const { Text } = Typography;
 
@@ -20,6 +21,7 @@ export default function CrawlerConfigPage() {
   const { crawlerId } = useParams<{ crawlerId: string }>();
   const [crawler, setCrawler] = useState<Crawler | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -28,10 +30,11 @@ export default function CrawlerConfigPage() {
       if (!crawlerId) return;
       setLoading(true);
       try {
-        const r = await fetch(`/v2/crawlers/${crawlerId}`, { headers: authHeaders() });
-        const j = await r.json();
-        if (alive && j?.data) setCrawler(j.data);
-      } catch { /* 静默 */ }
+        const data = await apiFetch<Crawler>(`/v2/crawlers/${crawlerId}`);
+        if (alive) setCrawler(data);
+      } catch {
+        if (alive) setLoadFailed(true);
+      }
       if (alive) setLoading(false);
     })();
     return () => { alive = false; };
@@ -40,7 +43,7 @@ export default function CrawlerConfigPage() {
   if (loading) {
     return <div style={{ padding: 80, textAlign: 'center' }}><Spin /></div>;
   }
-  if (!crawler) return <Empty description="爬虫不存在" style={{ padding: 80 }} />;
+  if (loadFailed || !crawler) return <Empty description="爬虫不存在或加载失败" style={{ padding: 80 }} />;
 
   return (
     <CrawlerConfigForm
@@ -51,13 +54,46 @@ export default function CrawlerConfigPage() {
 }
 
 function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: () => void }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [form] = Form.useForm();
 
-  // parseRules：JSON 文本编辑（离线解析规则）
-  const [parseRulesText, setParseRulesText] = useState(() =>
-    crawler.parseRules?.length ? JSON.stringify(crawler.parseRules, null, 2) : '',
+  // 未保存修改时拦截离开（切换 tab / 跳转其他页面）
+  const blocker = useBlocker(dirty && !saving);
+  useEffect(() => {
+    if (blocker?.state !== 'blocked') return;
+    modal.confirm({
+      title: '有未保存的配置',
+      content: '离开将丢失未保存的修改，是否放弃修改并离开？',
+      okText: '放弃修改并离开',
+      cancelText: '留在本页',
+      onOk: () => blocker.proceed?.(),
+      onCancel: () => blocker.reset?.(),
+    });
+  }, [blocker, modal]);
+
+  // 关闭/刷新浏览器窗口的兜底提示
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  // 解析任务（多规则集）：新配置存 parseTasks；存量 crawler 只有 parseRules 时合成 default 任务
+  const [parseTasks, setParseTasks] = useState<ParseTask[]>(() =>
+    crawler.parseTasks?.length
+      ? crawler.parseTasks
+      : crawler.parseRules?.length
+        ? [{ id: 'default', name: '默认解析', enabled: true, rules: crawler.parseRules }]
+        : [],
+  );
+  const [parseTaskErrors, setParseTaskErrors] = useState<string[]>([]);
+
+  // categoryRules：JSON 文本编辑（菜单分类规则，URL 栏目码 → 分类名）
+  const [categoryRulesText, setCategoryRulesText] = useState(() =>
+    crawler.categoryRules?.length ? JSON.stringify(crawler.categoryRules, null, 2) : '',
   );
 
   const initial = {
@@ -84,21 +120,30 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
       message.error('至少填写一个起始 URL');
       return;
     }
-    // parseRules JSON 解析（可选：留空 = 无解析规则，快照只落库不抽取）
-    let parseRules: unknown[] = [];
-    if (parseRulesText.trim()) {
+    if (parseTaskErrors.length) {
+      message.error('解析任务规则 JSON 有误，请修正后再保存');
+      return;
+    }
+
+    // categoryRules JSON 解析（可选：留空 = 无分类规则，所有页面归未分类）
+    let categoryRules: unknown[] = [];
+    if (categoryRulesText.trim()) {
       try {
-        const parsed = JSON.parse(parseRulesText);
+        const parsed = JSON.parse(categoryRulesText);
         if (!Array.isArray(parsed)) {
-          message.error('parseRules 必须是 JSON 数组');
+          message.error('categoryRules 必须是 JSON 数组');
           return;
         }
-        parseRules = parsed;
+        categoryRules = parsed;
       } catch {
-        message.error('parseRules JSON 格式错误');
+        message.error('categoryRules JSON 格式错误');
         return;
       }
     }
+
+    // parseRules 兼容镜像：default 任务的规则（后端合并规则同样处理）
+    const defaultTask = parseTasks.find((t) => t.id === 'default');
+    const parseRules: unknown[] = defaultTask?.rules ?? [];
 
     const body: Record<string, unknown> = {
       name: crawler.name,
@@ -112,32 +157,28 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
       timeoutSec: v.timeoutSec,
       retry: { maxRetries: v.retryMaxRetries, statusCodes: [429, 500, 502, 503] },
       snapshot: { keepVersionsPerUrl: v.keepVersions, maxAgeDays: v.maxAgeDays, storeHeaders: true },
+      // 显式写入（空数组 = 清空任务，不能省略字段否则后端保留旧值）
+      parseTasks,
+      parseRules,
+      categoryRules,
     };
-    if (parseRules.length) body.parseRules = parseRules;
     setSaving(true);
     try {
-      const r = await fetch(`/v2/crawlers/${crawler.id}`, {
+      await apiFetch(`/v2/crawlers/${crawler.id}`, {
         method: 'PUT',
-        headers: authHeaders(),
         body: JSON.stringify(body),
       });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        message.success('站点配置已保存');
-        onSaved?.();
-      } else {
-        message.error(j?.error?.message || '保存失败');
-      }
-    } catch {
-      message.error('请求失败');
-    } finally {
+      message.success('站点配置已保存');
+      setDirty(false);
+      onSaved?.();
+    } catch { /* apiFetch 已统一提示 */ } finally {
       setSaving(false);
     }
-  }, [crawler.id, crawler.name, form, message, onSaved, parseRulesText]);
+  }, [crawler.id, crawler.name, form, message, onSaved, parseTasks, parseTaskErrors]);
 
   return (
     <div className="overflow-auto p-6">
-      <Form form={form} layout="vertical" initialValues={initial} style={{ maxWidth: 760 }}>
+      <Form form={form} layout="vertical" initialValues={initial} style={{ maxWidth: 760 }} onValuesChange={() => setDirty(true)}>
         <Card
           size="small"
           title={<Space><Tag color="geekblue">整站采集</Tag>站点配置</Space>}
@@ -249,18 +290,39 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
           </Row>
         </Card>
 
-        <Card size="small" title="离线解析规则 (parseRules)" style={{ marginBottom: 16 }}>
+        <Card size="small" title="解析任务 (parseTasks)" style={{ marginBottom: 16 }}>
+          <ParseTasksEditor
+            tasks={parseTasks}
+            onChange={(tasks, errors) => {
+              setParseTasks(tasks);
+              setParseTaskErrors(errors);
+              setDirty(true);
+            }}
+          />
+        </Card>
+
+        <Card size="small" title="菜单分类规则 (categoryRules)" style={{ marginBottom: 16 }}>
           <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-            按 urlPattern（正则）分流：<Tag>list</Tag> 列表页提取详情链接回注采集队列；{' '}
-            <Tag>fields</Tag> 详情页字段抽取（CSS / XPath 双引擎）；留空则快照只落库不抽取。
+            从 URL 中精确推导页面所属菜单分类（建站系统栏目码内嵌在路径中）。每条规则含
+            <Tag>urlPattern</Tag>（正则，限定 URL 范围）与 <Tag>codeMap</Tag>（栏目码 → 分类名，
+            码呈父子前缀：6 位大类 → 9 位二级 → 12 位三级）。快照页按此构建分类树，解析数据自动带
+            category 字段；留空则全部归「未分类」。
           </Text>
           <Input.TextArea
             rows={10}
-            value={parseRulesText}
-            onChange={(e) => setParseRulesText(e.target.value)}
+            value={categoryRulesText}
+            onChange={(e) => { setCategoryRulesText(e.target.value); setDirty(true); }}
             placeholder={JSON.stringify([
-              { urlPattern: 'index|list', type: 'list', itemLinkSelector: 'a[href]' },
-              { urlPattern: 'detail', type: 'fields', fields: [{ name: 'title', selector: '//h1', engine: 'xpath' }] },
+              {
+                name: '交易信息',
+                urlPattern: 'jyxx',
+                codeMap: {
+                  '003001': '工程建设',
+                  '003001001': '招标公告',
+                  '003001006': '招标计划',
+                  '003001006001': '房屋市政',
+                },
+              },
             ], null, 2)}
             style={{ fontFamily: 'monospace', fontSize: 12 }}
           />

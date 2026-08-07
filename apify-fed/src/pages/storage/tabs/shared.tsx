@@ -12,15 +12,10 @@ import type { TablePaginationConfig } from 'antd';
 const { Text } = Typography;
 
 /* ================================================================
-   字节格式化
+   字节格式化（统一实现见 utils/format）
    ================================================================ */
 
-export function fmtBytes(bytes?: number): string {
-  if (!bytes || bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
+export { fmtBytes } from '@/utils/format';
 
 /* ================================================================
    统一分页配置

@@ -117,7 +117,7 @@ export function ExportModalContent({ datasetId, onClose }: ExportModalProps) {
 // ==================== API Modal ====================
 
 interface ApiModalProps {
-  run: { id: string; actorId: string; input: Record<string, unknown> } | null
+  run: { id: string; actorId: string; crawlerId?: string; input: Record<string, unknown> } | null
   onClose: () => void
 }
 
@@ -151,7 +151,7 @@ curl -X GET "https://api.apify.com/v2/actor-runs/${run.id}?token=${token || 'YOU
 curl -X GET "https://api.apify.com/v2/actor-runs/${run.id}/log?token=${token || 'YOUR_API_TOKEN'}"
 
 # Re-run with same input
-curl -X POST "https://api.apify.com/v2/acts/${run.actorId}/runs?token=${token || 'YOUR_API_TOKEN'}" \\
+curl -X POST "https://api.apify.com/v2/${run.crawlerId ? `crawlers/${run.crawlerId}` : `acts/${run.actorId}`}/runs?token=${token || 'YOUR_API_TOKEN'}" \\
   -H "Content-Type: application/json" \\
   -d '${inputStr.replace(/'/g, "\\'")}'`,
     js: `// Get run details

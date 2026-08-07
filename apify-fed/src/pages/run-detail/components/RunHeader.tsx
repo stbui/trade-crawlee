@@ -10,24 +10,11 @@ import type { MenuProps } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Run } from '@/types';
+import { fmtDateTime, fmtDuration } from '@/utils/format';
 
 
 const { Text } = Typography;
 const { useToken } = theme;
-
-/** 运行时间显示格式 */
-function formatTime(ts?: string | null): string {
-  return ts
-    ? new Date(ts).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16)
-    : '-';
-}
-
-/** 运行耗时显示格式 */
-function formatDuration(run: Run): string {
-  if (run.runTimeSecs != null && run.runTimeSecs > 0) return `${run.runTimeSecs.toFixed(1)} s`;
-  if (run.durationMs != null && run.durationMs > 0) return `${(run.durationMs / 1000).toFixed(1)} s`;
-  return '-';
-}
 
 /** 次要信息项：图标 + 标签 + 值；strong 用于运行中的高亮数据 */
 function MetaItem({ icon, label, children, show = true, strong = false }: {
@@ -88,12 +75,12 @@ export function RunHeader({
 
           <Flex align="center" gap={8} className="min-w-0">
             <Typography.Link
-              onClick={e => { e.preventDefault(); onNavigate(`/apify/actors/${run.actorId}`); }}
+              onClick={e => { e.preventDefault(); onNavigate(run.crawlerId ? `/apify/crawlers/${run.crawlerId}/config` : `/apify/actors/${run.actorId}`); }}
               className="text-base font-[650]"
             >
-              {run.actorName || run.actorId}
+              {run.actorName || run.actorId || run.crawlerId}
             </Typography.Link>
-            <Tag className="m-0 text-xs rounded">执行器</Tag>
+            <Tag className="m-0 text-xs rounded">{run.crawlerId ? '爬虫' : '执行器'}</Tag>
             <Tag color={sc.tagColor} icon={sc.icon} className="m-0">
               {sc.label}
             </Tag>
@@ -124,11 +111,11 @@ export function RunHeader({
         <Flex wrap="wrap" align="center" className="pl-1" data-test="actor-job-summary">
           <Flex wrap align="center" gap={8}>
             <MetaItem icon={<ClockCircleOutlined />} label="开始">
-              {formatTime(run.startedAt || run.createdAt)}
+              {fmtDateTime(run.startedAt || run.createdAt)}
             </MetaItem>
             <span className="h-3.5 w-px bg-line" />
             <MetaItem icon={<FieldTimeOutlined />} label="耗时">
-              {formatDuration(run)}
+              {fmtDuration(run.runTimeSecs != null && run.runTimeSecs > 0 ? run.runTimeSecs * 1000 : run.durationMs)}
             </MetaItem>
             <span className="h-3.5 w-px bg-line" />
             <MetaItem

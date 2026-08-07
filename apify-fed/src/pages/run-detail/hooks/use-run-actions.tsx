@@ -63,7 +63,10 @@ export function useRunActions({ run, retryRun, abortRun, refetchRun, navigate, m
       items.push({ key: 'retry-from-start', label: '从头重试' });
     }
     items.push({ type: 'divider' });
-    items.push({ key: 'open-cli', label: '在 CLI 中打开' });
+    // crawler run 无 CLI 语义（apify actor run 需要 actorId）
+    if (!run.crawlerId) {
+      items.push({ key: 'open-cli', label: '在 CLI 中打开' });
+    }
     items.push({ key: 'open-new-tab', label: '在新标签页打开' });
     if (isRunning) {
       items.push({ key: 'open-live-view', label: '打开实时视图' });

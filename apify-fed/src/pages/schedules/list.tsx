@@ -102,6 +102,12 @@ export function SchedulesTable({ actorId }: SchedulesTableProps = {}) {
             body: JSON.stringify({ input: action.input || {} }),
           });
           successCount++;
+        } else if (action.type === 'RUN_CRAWLER' && action.crawlerId) {
+          await apiFetch(`/v2/crawlers/${action.crawlerId}/runs`, {
+            method: 'POST',
+            body: JSON.stringify({ input: action.input || {} }),
+          });
+          successCount++;
         }
       } catch { /* 忽略单条失败 */ }
     }

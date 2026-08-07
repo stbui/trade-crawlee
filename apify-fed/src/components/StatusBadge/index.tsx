@@ -19,6 +19,7 @@ const STATUS_MAP: Record<string, StatusConf> = {
   pending: { status: 'warning', label: '等待中' },
   aborted: { status: 'default', label: '已中止' },
   timeout: { status: 'error',   label: '超时' },
+  timed_out: { status: 'error', label: '超时' },
   ready: { status: 'default', label: '就绪' },
   building: { status: 'processing', label: '构建中' },
 };

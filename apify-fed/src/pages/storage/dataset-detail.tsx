@@ -1,7 +1,6 @@
 'use client';
 
 import { LeftOutlined, DownOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import {
   App, Button, Space, Flex, Typography, Segmented, Descriptions,
   Table, Empty, Dropdown, Tooltip, Result, Form, Select, Modal,
@@ -14,6 +13,8 @@ import { useInvalidate } from '@refinedev/core';
 import { Page, TableSkeleton } from '@/components';
 import type { Dataset, DatasetItem } from '@/types';
 import { apiFetch, apiFetchSilent , getToken } from '@/lib/api-client';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { fmtBytes, fmtDateTime } from '@/utils/format';
 
 import { EXPORT_FORMATS } from './constants';
 
@@ -31,13 +32,6 @@ function renderCellValue(v: unknown) {
   return <Tooltip title={str}><span>{str.slice(0, 150)}</span></Tooltip>;
 }
 
-function fmtBytes(bytes: number): string {
-  if (!bytes || bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 /* ================================================================
    页面组件
    ================================================================ */
@@ -45,7 +39,8 @@ function fmtBytes(bytes: number): string {
 export default function DatasetDetailPage() {
   const { storageId: id } = useParams<{ storageId: string }>();
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const { confirmDelete } = useDeleteConfirm();
   const invalidate = useInvalidate();
 
   const [meta, setMeta] = useState<Dataset | null>(null);
@@ -167,22 +162,17 @@ export default function DatasetDetailPage() {
 
   const handleDelete = useCallback(() => {
     if (!id) return;
-    modal.confirm({
-      title: '删除数据集',
+    confirmDelete({
+      subject: '数据集',
+      name: id,
       content: '删除后数据将永久丢失，此操作不可撤销。',
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/datasets/${id}`, { method: 'DELETE' });
-          message.success('已删除');
-          invalidate({ resource: 'datasets', invalidates: ['list'] });
-          navigate('/apify/storage');
-        } catch { /* apiFetch 已提示错误 */ }
+      apiUrl: `/v2/datasets/${id}`,
+      onDone: () => {
+        invalidate({ resource: 'datasets', invalidates: ['list'] });
+        navigate('/apify/storage');
       },
     });
-  }, [id, message, modal, navigate, invalidate]);
+  }, [id, confirmDelete, navigate, invalidate]);
 
   /* ---- 清理数据集（Modal 表单） ---- */
   const [cleanOpen, setCleanOpen] = useState(false);
@@ -308,8 +298,8 @@ export default function DatasetDetailPage() {
           <Descriptions.Item label="条目数">{(total || 0).toLocaleString()}</Descriptions.Item>
           <Descriptions.Item label="字段">{allFields.length}</Descriptions.Item>
           <Descriptions.Item label="大小">{fmtBytes(meta?.stats?.storageBytes || 0)}</Descriptions.Item>
-          <Descriptions.Item label="创建时间">{meta?.createdAt ? dayjs(meta.createdAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
-          <Descriptions.Item label="修改时间">{meta?.modifiedAt ? dayjs(meta.modifiedAt).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
+          <Descriptions.Item label="创建时间">{fmtDateTime(meta?.createdAt)}</Descriptions.Item>
+          <Descriptions.Item label="修改时间">{fmtDateTime(meta?.modifiedAt)}</Descriptions.Item>
           <Descriptions.Item label="数据集 ID">
             <Typography.Text code>{id}</Typography.Text>
           </Descriptions.Item>

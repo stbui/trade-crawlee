@@ -8,11 +8,13 @@ import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { eq, and, desc, count, sql, inArray } from 'drizzle-orm';
 import {
-  apifyCrawlerTable, apifySnapshotTable, apifySiteUrlTable, apifyRunTable,
+  apifyCrawlerTable, apifySnapshotTable, apifySiteUrlTable, apifyRunTable, apifyParseStateTable,
 } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
 import { SnapshotService } from '../snapshot/snapshot.service';
 import { AuditService } from '../audit/audit.service';
+import { buildDefaultParseTask } from '../crawl/crawler-migration';
+import { validateParseTasks } from '../parse/parse-rules';
 
 // ==================== 类型定义 ====================
 
@@ -32,6 +34,8 @@ export interface CrawlerResult {
   retry: { maxRetries: number; statusCodes: number[] };
   snapshot: { keepVersionsPerUrl: number; maxAgeDays: number; storeHeaders: boolean };
   parseRules: unknown[];
+  parseTasks: unknown[];
+  categoryRules: unknown[];
   proxyUrls: string[];
   browserConfig: unknown;
   status: string;
@@ -129,6 +133,8 @@ export class CrawlerService {
         storeHeaders: snapshot.storeHeaders !== false,
       },
       parseRules: Array.isArray(safeJson(row.parse_rules, [])) ? safeJson(row.parse_rules, []) : [],
+      parseTasks: Array.isArray(safeJson(row.parse_tasks, [])) ? safeJson(row.parse_tasks, []) : [],
+      categoryRules: Array.isArray(safeJson(row.category_rules, [])) ? safeJson(row.category_rules, []) : [],
       proxyUrls: safeArray(safeJson(row.proxy_urls, [])),
       browserConfig: safeJson(row.browser_config, null),
       status: row.status ?? 'active',
@@ -203,6 +209,10 @@ export class CrawlerService {
       timeoutSec: data.timeoutSec,
     });
     if (errors.length) throw new BadRequestException(`爬虫配置校验失败: ${errors.join('; ')}`);
+    if (data.parseTasks !== undefined) {
+      const taskErrors = validateParseTasks(data.parseTasks);
+      if (taskErrors.length) throw new BadRequestException(`解析任务配置校验失败: ${taskErrors.join('; ')}`);
+    }
 
     const drizzle = await this.db.getDb();
     const id = data.id ?? uid();
@@ -230,6 +240,12 @@ export class CrawlerService {
       retry_config: data.retry ? JSON.stringify(data.retry) : '{"maxRetries":3,"statusCodes":[429,500,502,503]}',
       snapshot_policy: data.snapshot ? JSON.stringify(data.snapshot) : '{"keepVersionsPerUrl":3,"maxAgeDays":180,"storeHeaders":true}',
       parse_rules: data.parseRules ? JSON.stringify(data.parseRules) : '[]',
+      parse_tasks: data.parseTasks
+        ? JSON.stringify(data.parseTasks)
+        : data.parseRules
+          ? JSON.stringify([buildDefaultParseTask(data.parseRules)])
+          : '[]',
+      category_rules: data.categoryRules ? JSON.stringify(data.categoryRules) : '[]',
       proxy_urls: JSON.stringify(data.proxyUrls ?? []),
       browser_config: data.browserConfig ? JSON.stringify(data.browserConfig) : 'null',
       status: data.status ?? 'active',
@@ -262,6 +278,32 @@ export class CrawlerService {
 
     const drizzle = await this.db.getDb();
     const values: Record<string, unknown> = { updated_at: now() };
+
+    // parseTasks 与 parseRules 合并规则：
+    // - parseTasks 提供 → 权威写入 parse_tasks，default 任务 rules 镜像回 parse_rules（旧读取方兼容）；
+    //   无 default 任务 → parse_rules 清空（旧单规则集已不存在）
+    // - 仅 parseRules 提供（旧客户端）→ 合并进 default 任务（无则创建），双列同写
+    if (data.parseTasks !== undefined) {
+      const taskErrors = validateParseTasks(data.parseTasks);
+      if (taskErrors.length) throw new BadRequestException(`解析任务配置校验失败: ${taskErrors.join('; ')}`);
+      const defaultTask = (data.parseTasks as any[]).find((t) => t && t.id === 'default');
+      values.parse_tasks = JSON.stringify(data.parseTasks);
+      values.parse_rules = defaultTask
+        ? JSON.stringify(Array.isArray(defaultTask.rules) ? defaultTask.rules : [])
+        : '[]';
+    } else if (data.parseRules !== undefined) {
+      const currentTasks = Array.isArray(current.parseTasks)
+        ? (current.parseTasks as any[]).map((t) => ({ ...t }))
+        : [];
+      const existing = currentTasks.find((t) => t && t.id === 'default');
+      if (existing) {
+        existing.rules = data.parseRules;
+      } else {
+        currentTasks.unshift(buildDefaultParseTask(data.parseRules) as any);
+      }
+      values.parse_tasks = JSON.stringify(currentTasks);
+      values.parse_rules = JSON.stringify(data.parseRules);
+    }
     if (data.name !== undefined) values.name = data.name;
     if (data.description !== undefined) values.description = data.description;
     if (data.startUrls !== undefined) values.start_urls = JSON.stringify(data.startUrls);
@@ -276,6 +318,7 @@ export class CrawlerService {
     if (data.retry !== undefined) values.retry_config = JSON.stringify(data.retry);
     if (data.snapshot !== undefined) values.snapshot_policy = JSON.stringify(data.snapshot);
     if (data.parseRules !== undefined) values.parse_rules = JSON.stringify(data.parseRules);
+    if (data.categoryRules !== undefined) values.category_rules = JSON.stringify(data.categoryRules);
     if (data.proxyUrls !== undefined) values.proxy_urls = JSON.stringify(data.proxyUrls);
     if (data.browserConfig !== undefined) values.browser_config = data.browserConfig ? JSON.stringify(data.browserConfig) : 'null';
     if (data.status !== undefined) values.status = data.status;
@@ -302,6 +345,7 @@ export class CrawlerService {
       .execute();
     await drizzle.delete(apifySnapshotTable).where(eq(apifySnapshotTable.site_id, id)).execute();
     await drizzle.delete(apifySiteUrlTable).where(eq(apifySiteUrlTable.site_id, id)).execute();
+    await drizzle.delete(apifyParseStateTable).where(eq(apifyParseStateTable.crawler_id, id)).execute();
     await drizzle.delete(apifyCrawlerTable).where(eq(apifyCrawlerTable.id, id)).execute();
     void this.auditService.record({
       actor: userId || 'system',

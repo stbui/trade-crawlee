@@ -20,8 +20,8 @@ import {
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { eq, and, or, desc, asc, gt, count, sql } from 'drizzle-orm';
-import { apifySnapshotTable } from '../database/schema';
+import { eq, and, or, desc, asc, gt, count, sql, like, inArray, getTableColumns } from 'drizzle-orm';
+import { apifySnapshotTable, apifyParseStateTable } from '../database/schema';
 import { uid, now } from '../common/utils';
 
 /**
@@ -85,6 +85,8 @@ export interface SnapshotInput {
   headers?: Record<string, string>;
   /** 快照抓取时间（ISO），默认当前时间 */
   fetchedAt?: string;
+  /** 菜单分类路径串（由 URL 推导，空 = 未分类） */
+  category?: string;
 }
 
 /** 快照索引行 */
@@ -93,6 +95,7 @@ export interface SnapshotRow {
   siteId: string;
   urlId: string;
   url: string;
+  category: string;
   finalUrl: string;
   statusCode: number;
   mimeType: string;
@@ -110,6 +113,9 @@ export interface SnapshotRow {
   datasetId: string;
   datasetItemId: string;
   createdAt: string;
+  /** 按解析任务查询（taskId 过滤）时的任务状态/错误（惰性：无状态行 = pending） */
+  parseTaskStatus?: string;
+  parseTaskError?: string;
 }
 
 @Injectable()
@@ -205,6 +211,7 @@ export class SnapshotService {
         site_id: input.siteId,
         url_id: input.urlId,
         url: input.url,
+        category: input.category ?? '',
         final_url: input.finalUrl || input.url,
         status_code: input.statusCode,
         mime_type: input.mimeType,
@@ -264,6 +271,7 @@ export class SnapshotService {
         site_id: input.siteId,
         url_id: input.urlId,
         url: input.url,
+        category: input.category ?? '',
         final_url: input.finalUrl || input.url,
         status_code: input.statusCode,
         mime_type: input.mimeType,
@@ -332,46 +340,85 @@ export class SnapshotService {
     parseStatus?: string;
     /** 在 parseStatus 基础上额外纳入 parse_status='failed'（解析失败重试场景） */
     parseFailedIncluded?: boolean;
+    /** 解析任务过滤：按 apify_parse_state 查该任务状态（无行 = pending） */
+    taskId?: string;
+    /** 菜单分类过滤：分类路径串精确匹配；'__none__' = 未分类（category=''） */
+    category?: string;
     offset?: number;
     limit?: number;
     /** 游标分页：只返回 id > cursor 的行（按 id 升序）。用于边处理边改状态的场景，避免 offset 跳行 */
     cursor?: string;
+    /** 强制按 id 升序（游标分页要求全程同序；cursor 存在时已隐含） */
+    orderById?: boolean;
   }): Promise<{ rows: SnapshotRow[]; total: number }> {
     const drizzle = await this.db.getDb();
     const conditions: any[] = [eq(apifySnapshotTable.site_id, filter.siteId)];
+    if (filter.category) {
+      // 前缀匹配：树节点点击父分类时包含全部子分类（"工程建设" 含 "工程建设/招标计划/…"）
+      conditions.push(
+        filter.category === '__none__'
+          ? eq(apifySnapshotTable.category, '')
+          : like(apifySnapshotTable.category, `${filter.category}%`),
+      );
+    }
+    // 任务态（COALESCE 惰性 pending）；无 taskId 时走快照 parse_status 列（= default 任务镜像）
+    const effectiveStatus = filter.taskId
+      ? sql<string>`COALESCE(${apifyParseStateTable.status}, 'pending')`
+      : sql<string>`${apifySnapshotTable.parse_status}`;
     if (filter.parseStatus) {
       if (filter.parseFailedIncluded) {
         conditions.push(
           or(
-            eq(apifySnapshotTable.parse_status, filter.parseStatus),
-            eq(apifySnapshotTable.parse_status, 'failed'),
+            eq(effectiveStatus, filter.parseStatus),
+            eq(effectiveStatus, 'failed'),
           ),
         );
       } else {
-        conditions.push(eq(apifySnapshotTable.parse_status, filter.parseStatus));
+        conditions.push(eq(effectiveStatus, filter.parseStatus));
       }
     }
     if (filter.cursor)
       conditions.push(gt(apifySnapshotTable.id, filter.cursor));
 
+    const baseQuery = drizzle
+      .select({ ...getTableColumns(apifySnapshotTable), stateStatus: apifyParseStateTable.status, stateError: apifyParseStateTable.error })
+      .from(apifySnapshotTable)
+      .$dynamic();
+    if (filter.taskId) {
+      baseQuery.leftJoin(
+        apifyParseStateTable,
+        and(
+          eq(apifyParseStateTable.snapshot_id, apifySnapshotTable.id),
+          eq(apifyParseStateTable.task_id, filter.taskId),
+        ),
+      );
+    }
+    // 计数查询与行查询同 join：parseStatus 条件可能引用 state 列（taskId 模式）
+    const countQuery = drizzle
+      .select({ c: count() })
+      .from(apifySnapshotTable)
+      .$dynamic();
+    if (filter.taskId) {
+      countQuery.leftJoin(
+        apifyParseStateTable,
+        and(
+          eq(apifyParseStateTable.snapshot_id, apifySnapshotTable.id),
+          eq(apifyParseStateTable.task_id, filter.taskId),
+        ),
+      );
+    }
     const [rows, totalRows] = await Promise.all([
-      drizzle
-        .select()
-        .from(apifySnapshotTable)
+      baseQuery
         .where(and(...conditions))
         .orderBy(
-          filter.cursor
+          filter.orderById || filter.cursor
             ? asc(apifySnapshotTable.id) // 游标模式按 id 升序稳定翻页
             : desc(apifySnapshotTable.fetched_at),
         )
         .limit(filter.limit ?? 50)
         .offset(filter.offset ?? 0)
         .execute(),
-      drizzle
-        .select({ c: count() })
-        .from(apifySnapshotTable)
-        .where(and(...conditions))
-        .execute(),
+      countQuery.where(and(...conditions)).execute(),
     ]);
     return {
       rows: rows.map((r) => this.mapRow(r)),
@@ -505,6 +552,11 @@ export class SnapshotService {
 
     let deletedFiles = 0;
     if (deleteIds.size) {
+      // 快照删除前先清其解析任务状态行（防孤儿）
+      await drizzle
+        .delete(apifyParseStateTable)
+        .where(inArray(apifyParseStateTable.snapshot_id, [...deleteIds]))
+        .execute();
       for (const row of rows) {
         if (!deleteIds.has(row.id)) continue;
         const abs = await this.resolveStoredPath(siteId, row.stored_path).catch(() => null);
@@ -527,12 +579,18 @@ export class SnapshotService {
 
   // ==================== 工具 ====================
 
-  private mapRow(r: typeof apifySnapshotTable.$inferSelect): SnapshotRow {
+  private mapRow(
+    r: (typeof apifySnapshotTable.$inferSelect) & {
+      stateStatus?: string | null;
+      stateError?: string | null;
+    },
+  ): SnapshotRow {
     return {
       id: r.id,
       siteId: r.site_id,
       urlId: r.url_id ?? '',
       url: r.url,
+      category: r.category ?? '',
       finalUrl: r.final_url ?? '',
       statusCode: r.status_code ?? 0,
       mimeType: r.mime_type ?? '',
@@ -550,7 +608,55 @@ export class SnapshotService {
       datasetId: r.dataset_id ?? '',
       datasetItemId: r.dataset_item_id ?? '',
       createdAt: r.created_at ?? '',
+      parseTaskStatus: r.stateStatus ?? undefined,
+      parseTaskError: r.stateError ?? undefined,
     };
+  }
+
+  /**
+   * 解析任务状态 upsert（每快照 × 每任务；唯一 (snapshot_id, task_id)）。
+   * 失败只记日志不回抛（解析主流程不受状态写失败影响）。
+   */
+  async upsertParseTaskState(
+    snapshotId: string,
+    taskId: string,
+    crawlerId: string,
+    status: string,
+    extra?: { datasetId?: string; datasetItemId?: string; error?: string },
+  ): Promise<void> {
+    try {
+      const drizzle = await this.db.getDb();
+      const ts = now();
+      await drizzle
+        .insert(apifyParseStateTable)
+        .values({
+          id: uid(),
+          snapshot_id: snapshotId,
+          task_id: taskId,
+          crawler_id: crawlerId,
+          status,
+          dataset_id: extra?.datasetId ?? '',
+          dataset_item_id: extra?.datasetItemId ?? '',
+          error: extra?.error ?? '',
+          created_at: ts,
+          updated_at: ts,
+        })
+        .onConflictDoUpdate({
+          target: [apifyParseStateTable.snapshot_id, apifyParseStateTable.task_id],
+          set: {
+            status,
+            dataset_id: extra?.datasetId ?? '',
+            dataset_item_id: extra?.datasetItemId ?? '',
+            error: extra?.error ?? '',
+            updated_at: ts,
+          },
+        })
+        .execute();
+    } catch (err) {
+      this.logger.warn(
+        `解析任务状态写入失败: snapshot=${snapshotId}, task=${taskId} — ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   /** 站点快照目录统计（供清理/排查） */

@@ -321,7 +321,7 @@ function buildItemBlockPattern(selector: string): string {
   for (const cls of classNames) {
     pattern += `(?=[^>]*\\b${escapeRegex(cls)}\\b)`;
   }
-  pattern += `>((?:(?!<\\/${escapeRegex(tag)}>).|\\n)*)<\\/${escapeRegex(tag)}>`;
+  pattern += `>((?:(?!<\\/${escapeRegex(tag)}>)[\\s\\S])*)<\\/${escapeRegex(tag)}>`;
 
   return pattern;
 }

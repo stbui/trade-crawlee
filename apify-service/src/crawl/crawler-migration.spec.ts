@@ -1,4 +1,4 @@
-import { migrateSiteActorToCrawler } from './crawler-migration';
+import { migrateSiteActorToCrawler, crawlerToSiteHttpTemplate, buildDefaultParseTask } from './crawler-migration';
 
 const siteActor = {
   id: 'abc123',
@@ -74,5 +74,39 @@ describe('crawler-migration', () => {
     const c = migrateSiteActorToCrawler({ ...siteActor, httpTemplate: 'not-json' });
     expect(c.id).toBe('abc123');
     expect(JSON.parse(c.parseRules)).toEqual([]);
+  });
+});
+
+describe('crawlerToSiteHttpTemplate — parseTasks 透传', () => {
+  const base = {
+    startUrls: ['https://example.com/'], allowedDomains: [], sitemapUrl: '',
+    respectRobots: true, perHostDelayMs: 800, maxConcurrency: 5, maxPagesPerRun: 100,
+    refreshIntervalDays: 7, timeoutSec: 3600,
+    retry: { maxRetries: 3, statusCodes: [429] },
+    snapshot: { keepVersionsPerUrl: 3, maxAgeDays: 180, storeHeaders: true },
+    parseRules: [], proxyUrls: [], browserConfig: null,
+  };
+
+  it('parseTasks 原样透传（与 parseRules 平级）', () => {
+    const tasks = [{ id: 'notice', name: '通知公告', rules: [] }];
+    const tpl = crawlerToSiteHttpTemplate({ ...base, parseTasks: tasks });
+    expect(tpl.parseTasks).toEqual(tasks);
+    expect(Array.isArray(tpl.parseTasks)).toBe(true);
+  });
+
+  it('缺省 parseTasks → 空数组', () => {
+    const tpl = crawlerToSiteHttpTemplate(base);
+    expect(tpl.parseTasks).toEqual([]);
+  });
+});
+
+describe('buildDefaultParseTask', () => {
+  it('parseRules → default 任务（固定 id/name，rules 原样）', () => {
+    const rules = [{ type: 'fields', match: '/detail', fields: [] }];
+    expect(buildDefaultParseTask(rules)).toEqual({ id: 'default', name: '默认解析', rules });
+  });
+
+  it('非数组入参 → 空 rules（容错）', () => {
+    expect(buildDefaultParseTask(null as any)).toEqual({ id: 'default', name: '默认解析', rules: [] });
   });
 });

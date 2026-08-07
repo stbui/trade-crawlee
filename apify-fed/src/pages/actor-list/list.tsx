@@ -15,22 +15,17 @@ import {
   App, Table, Typography, Tag, Button, Space, Flex,
   Empty, Input, Avatar, Select, Switch, Card, Badge,
 } from 'antd';
-import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
+import { getStatusConf } from '@/components';
+import { fmtDateTime } from '@/utils/format';
 import type { Actor } from '@/types';
 
 const { Text } = Typography;
 
 // ─── 工具函数 ───
-
-/** 格式化时间 */
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return new Date(t).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16);
-}
 
 /** Actor 类别 → 颜色 */
 function categoryColor(category: string): string {
@@ -47,20 +42,6 @@ function sourceTypeColor(t: string): string {
     script: 'blue', http: 'green', browser: 'purple', crawlee: 'orange',
   };
   return map[t] || 'default';
-}
-
-/** 运行状态 → antd Badge 语义色 */
-const STATUS_CONF: Record<string, { status: BadgeProps['status']; label: string }> = {
-  succeeded: { status: 'success', label: '成功' },
-  failed: { status: 'error', label: '失败' },
-  running: { status: 'processing', label: '运行中' },
-  pending: { status: 'warning', label: '等待中' },
-  aborted: { status: 'default', label: '已中止' },
-  timeout: { status: 'error', label: '超时' },
-};
-
-function statusConf(status: string): { status: BadgeProps['status']; label: string } {
-  return STATUS_CONF[status.toLowerCase()] ?? { status: 'default', label: status };
 }
 
 // ─── Hook：筛选/分页/选择 状态管理 ───
@@ -154,13 +135,13 @@ function renderSourceTypeCell(sourceType: string) {
 
 /** 上次运行时间 */
 function renderLastRunCell(t: string) {
-  return <Text type="secondary">{fmtTime(t)}</Text>;
+  return <Text type="secondary">{fmtDateTime(t)}</Text>;
 }
 
 /** 运行状态 */
 function renderStatusCell(status: string) {
   if (!status) return <Text type="secondary">—</Text>;
-  const conf = statusConf(status);
+  const conf = getStatusConf(status);
   return <Badge status={conf.status} text={conf.label} />;
 }
 
@@ -319,7 +300,7 @@ export function ActorListTable() {
             value={statusFilter} onChange={setStatusFilter}
             className="w-[140px]"
             options={['succeeded', 'failed', 'running', 'pending', 'aborted', 'timeout']
-              .map(s => ({ value: s, label: statusConf(s).label }))}
+              .map(s => ({ value: s, label: getStatusConf(s).label }))}
           />
           <Select
             placeholder="类型" allowClear

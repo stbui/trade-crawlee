@@ -4,17 +4,17 @@
  * 请求队列列表：搜索、分页、行选择批量删除。
  */
 import { useList } from '@refinedev/core';
-import { App, Button, Empty, Flex, Input, Space, Table, Typography } from 'antd';
+import { Button, Empty, Flex, Input, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BulkActionBar, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
-import { apiFetch } from '@/lib/api-client';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 
 import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
+import { fmtDateTime } from '@/utils/format';
 
 const { Text } = Typography;
 
@@ -38,7 +38,7 @@ const toText = (d: QueueItem) => `${d.id} ${d.name || ''}`;
 
 export default function RequestQueuesTab() {
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { confirmDelete, confirmBatchDelete } = useDeleteConfirm();
   const { query: { isLoading: loading, refetch: refresh = () => {} } = {}, result: { data = [] } = {} } = useList({ resource: 'request-queues', pagination: { mode: 'off' } });
   const list = data as QueueItem[];
   const { search, setSearch, filtered } = useStoreFilter(list, toText);
@@ -47,48 +47,25 @@ export default function RequestQueuesTab() {
   /* ── 删除单个 ── */
 
   const handleDelete = useCallback((id: string, name: string) => {
-    modal.confirm({
-      title: '删除请求队列',
-      content: `确定删除「${name || id}」吗？此操作不可撤销。`,
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/request-queues/${id}`, { method: 'DELETE' });
-          message.success('已删除');
-          refresh();
-        } catch {
-          message.error('删除失败');
-        }
-      },
+    confirmDelete({
+      subject: '请求队列',
+      name: name || id,
+      apiUrl: `/v2/request-queues/${id}`,
+      onDone: refresh,
     });
-  }, [message, modal, refresh]);
+  }, [confirmDelete, refresh]);
 
   /* ── 批量删除 ── */
 
-  const handleBatchDelete = useCallback(async () => {
+  const handleBatchDelete = useCallback(() => {
     if (!selectedRowKeys.length) return;
-    modal.confirm({
-      title: '批量删除',
-      content: `确定删除选中的 ${selectedRowKeys.length} 个请求队列吗？此操作不可撤销。`,
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        let success = 0;
-        for (const id of selectedRowKeys) {
-          try {
-            await apiFetch(`/v2/request-queues/${id}`, { method: 'DELETE' });
-            success++;
-          } catch { /* 忽略单个失败 */ }
-        }
-        message.success(`已删除 ${success} 个请求队列`);
-        setSelectedRowKeys([]);
-        refresh();
-      },
+    confirmBatchDelete({
+      subject: '请求队列',
+      apiUrl: (id) => `/v2/request-queues/${id}`,
+      ids: selectedRowKeys as string[],
+      onDone: () => { setSelectedRowKeys([]); refresh(); },
     });
-  }, [selectedRowKeys, modal, message, refresh]);
+  }, [selectedRowKeys, confirmBatchDelete, refresh]);
 
   /* ── 列定义 ── */
 
@@ -143,12 +120,12 @@ export default function RequestQueuesTab() {
     {
       key: 'createdAt',
       title: '创建时间',
-      render: (_, record) => record.createdAt ? dayjs(record.createdAt).format('YYYY-MM-DD HH:mm') : '—',
+      render: (_, record) => record.createdAt ? fmtDateTime(record.createdAt) : '—',
     },
     {
       key: 'updatedAt',
       title: '修改时间',
-      render: (_, record) => record.modifiedAt ? dayjs(record.modifiedAt).format('YYYY-MM-DD HH:mm') : '—',
+      render: (_, record) => record.modifiedAt ? fmtDateTime(record.modifiedAt) : '—',
     },
     {
       key: '_actions',

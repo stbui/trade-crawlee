@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { drizzle, LibSQLDatabase } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
-import { migrateSiteActorToCrawler } from '../crawl/crawler-migration';
+import { migrateSiteActorToCrawler, buildDefaultParseTask } from '../crawl/crawler-migration';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as schema from './schema';
@@ -144,13 +144,16 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log (created_at)`,
 
         // 整站采集：爬虫实体（独立于 Actor）
-        `CREATE TABLE IF NOT EXISTS apify_crawler (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', description TEXT DEFAULT '', start_urls TEXT NOT NULL DEFAULT '[]', allowed_domains TEXT NOT NULL DEFAULT '[]', sitemap_url TEXT DEFAULT '', respect_robots INTEGER NOT NULL DEFAULT 1, per_host_delay_ms INTEGER NOT NULL DEFAULT 800, max_concurrency INTEGER NOT NULL DEFAULT 5, max_pages_per_run INTEGER NOT NULL DEFAULT 20000, refresh_interval_days INTEGER NOT NULL DEFAULT 7, timeout_sec INTEGER NOT NULL DEFAULT 3600, retry_config TEXT NOT NULL DEFAULT '{}', snapshot_policy TEXT NOT NULL DEFAULT '{}', parse_rules TEXT NOT NULL DEFAULT '[]', proxy_urls TEXT NOT NULL DEFAULT '[]', browser_config TEXT DEFAULT 'null', status TEXT NOT NULL DEFAULT 'active', default_dataset_id TEXT DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_by TEXT DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS apify_crawler (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', description TEXT DEFAULT '', start_urls TEXT NOT NULL DEFAULT '[]', allowed_domains TEXT NOT NULL DEFAULT '[]', sitemap_url TEXT DEFAULT '', respect_robots INTEGER NOT NULL DEFAULT 1, per_host_delay_ms INTEGER NOT NULL DEFAULT 800, max_concurrency INTEGER NOT NULL DEFAULT 5, max_pages_per_run INTEGER NOT NULL DEFAULT 20000, refresh_interval_days INTEGER NOT NULL DEFAULT 7, timeout_sec INTEGER NOT NULL DEFAULT 3600, retry_config TEXT NOT NULL DEFAULT '{}', snapshot_policy TEXT NOT NULL DEFAULT '{}', parse_rules TEXT NOT NULL DEFAULT '[]', parse_tasks TEXT NOT NULL DEFAULT '[]', proxy_urls TEXT NOT NULL DEFAULT '[]', browser_config TEXT DEFAULT 'null', status TEXT NOT NULL DEFAULT 'active', default_dataset_id TEXT DEFAULT '', total_runs INTEGER NOT NULL DEFAULT 0, last_run_at TEXT DEFAULT '', last_run_status TEXT DEFAULT '', created_by TEXT DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
         // 整站采集：URL Frontier（跨 run 持久化）
         `CREATE TABLE IF NOT EXISTS apify_site_url (id TEXT PRIMARY KEY, crawler_id TEXT DEFAULT '', site_id TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', depth INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, referrer TEXT DEFAULT '', redirect_to TEXT DEFAULT '', last_sha256 TEXT DEFAULT '', last_fetched_at TEXT DEFAULT '', next_fetch_at TEXT DEFAULT '', retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 3, error TEXT DEFAULT '', discovered_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 
         // 整站采集：快照索引（文件在 data/snapshots/）
         `CREATE TABLE IF NOT EXISTS apify_snapshot (id TEXT PRIMARY KEY, crawler_id TEXT DEFAULT '', site_id TEXT NOT NULL, url_id TEXT DEFAULT '', url TEXT NOT NULL, final_url TEXT DEFAULT '', status_code INTEGER NOT NULL DEFAULT 0, mime_type TEXT DEFAULT '', charset TEXT DEFAULT '', sha256 TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, gz_size INTEGER NOT NULL DEFAULT 0, stored_path TEXT NOT NULL, response_headers TEXT DEFAULT '{}', fetched_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, parse_status TEXT NOT NULL DEFAULT 'pending', parse_error TEXT DEFAULT '', parsed_at TEXT DEFAULT '', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+
+        // 整站采集：解析任务状态（每快照 × 每任务；无行 = pending）
+        `CREATE TABLE IF NOT EXISTS apify_parse_state (id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL, task_id TEXT NOT NULL, crawler_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', error TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
       ];
       for (const sql of TABLE_SQLS) {
         await this.client.execute(sql);
@@ -213,6 +216,10 @@ export class DatabaseService implements OnModuleDestroy {
         // apify_crawler
         `CREATE INDEX IF NOT EXISTS idx_apify_crawler_created_by ON apify_crawler (created_by)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_crawler_status ON apify_crawler (status)`,
+        // apify_parse_state
+        `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_parse_state_snapshot_task ON apify_parse_state (snapshot_id, task_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_parse_state_task ON apify_parse_state (task_id, status)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_parse_state_crawler ON apify_parse_state (crawler_id, task_id, status)`,
       ];
       for (const sql of MIGRATION_SQLS) {
         try {
@@ -245,6 +252,8 @@ export class DatabaseService implements OnModuleDestroy {
         { table: 'apify_snapshot', column: 'crawler_id', sql: `ALTER TABLE apify_snapshot ADD COLUMN crawler_id TEXT DEFAULT ''` },
         { table: 'apify_webhook', column: 'crawler_id', sql: `ALTER TABLE apify_webhook ADD COLUMN crawler_id TEXT DEFAULT ''` },
         { table: 'apify_task', column: 'crawler_id', sql: `ALTER TABLE apify_task ADD COLUMN crawler_id TEXT DEFAULT ''` },
+        // 多解析任务：无默认值 → 存量行 NULL，由下方回填迁移写入 default 任务
+        { table: 'apify_crawler', column: 'parse_tasks', sql: `ALTER TABLE apify_crawler ADD COLUMN parse_tasks TEXT` },
       ];
       for (const m of ALTER_MIGRATIONS) {
         try {
@@ -346,6 +355,50 @@ export class DatabaseService implements OnModuleDestroy {
         }
       } catch (error) {
         this.logger.warn(`site actor → crawler 迁移跳过: ${(error as Error)?.message ?? String(error)}`);
+      }
+
+      // 数据迁移：存量 parse_rules → parse_tasks 默认任务（幂等：parse_tasks 非空即跳过）
+      // 无默认值列（存量 NULL）与空数组 `[]`（用户清空）区分：只有 NULL/'' 触发回填
+      try {
+        const rows = await this.client.execute(
+          `SELECT id, parse_rules FROM apify_crawler WHERE parse_tasks IS NULL OR parse_tasks = ''`,
+        );
+        for (const row of rows.rows) {
+          const r = row as Record<string, any>;
+          let rules: unknown[] = [];
+          try {
+            const parsed = JSON.parse(String(r.parse_rules || '[]'));
+            if (Array.isArray(parsed)) rules = parsed;
+          } catch {
+            /* 非法 JSON 按空规则处理 */
+          }
+          const task = buildDefaultParseTask(rules);
+          await this.client.execute(
+            `UPDATE apify_crawler SET parse_tasks = ?, updated_at = ? WHERE id = ?`,
+            [JSON.stringify([task]), new Date().toISOString(), r.id],
+          );
+          this.logger.log(`迁移: crawler ${r.id} parse_rules → parse_tasks 默认任务`);
+        }
+      } catch (error) {
+        this.logger.warn(`parse_rules → parse_tasks 迁移跳过: ${(error as Error)?.message ?? String(error)}`);
+      }
+
+      // 数据迁移：存量已解析快照回填 parse_state 的 default 任务（历史状态继承，避免惰性 pending 全量重扫）。
+      // 幂等：INSERT OR IGNORE（id 确定性 = snapshotId:default）；新代码解析路径已写状态，同样被忽略
+      try {
+        const backfilled = await this.client.execute(
+          `INSERT OR IGNORE INTO apify_parse_state
+             (id, snapshot_id, task_id, crawler_id, status, dataset_id, dataset_item_id, error, created_at, updated_at)
+           SELECT id || ':default', id, 'default', COALESCE(crawler_id, ''), parse_status,
+                  COALESCE(dataset_id, ''), COALESCE(dataset_item_id, ''), COALESCE(parse_error, ''),
+                  created_at, updated_at
+           FROM apify_snapshot WHERE parse_status != 'pending'`,
+        );
+        if (Number(backfilled.rowsAffected ?? 0) > 0) {
+          this.logger.log(`迁移: 快照历史解析状态回填 parse_state 共 ${backfilled.rowsAffected} 行`);
+        }
+      } catch (error) {
+        this.logger.warn(`parse_state 历史状态回填跳过: ${(error as Error)?.message ?? String(error)}`);
       }
 
       this.logger.log('数据库初始化完成');

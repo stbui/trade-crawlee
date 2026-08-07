@@ -10,7 +10,6 @@ import { Bar } from '@ant-design/charts';
 import {
   ArrowLeftOutlined, DeleteOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import {
   App, Card, Typography, Button, Space, Tag, Row, Col,
   Table, Empty, Result,
@@ -21,14 +20,10 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard, TableSkeleton } from '@/components';
 import { apiFetch } from '@/lib/api-client';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { fmtDateTime } from '@/utils/format';
 
 const { Text, Title } = Typography;
-
-/** 格式化时间 */
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return dayjs(t).format('YYYY-MM-DD HH:mm');
-}
 
 interface QueueRequest {
   id: string;
@@ -43,7 +38,8 @@ interface QueueRequest {
 export default function RequestQueueDetailPage() {
   const { storageId: id } = useParams<{ storageId: string }>();
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const { confirmDelete } = useDeleteConfirm();
 
   const [items, setItems] = useState<QueueRequest[]>([]);
   const [total, setTotal] = useState(0);
@@ -100,21 +96,14 @@ export default function RequestQueueDetailPage() {
   // 删除 queue
   const handleDelete = useCallback(() => {
     if (!id) return;
-    modal.confirm({
-      title: '删除请求队列',
+    confirmDelete({
+      subject: '请求队列',
+      name: id,
       content: '删除后所有数据将永久丢失，此操作不可撤销。',
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/request-queues/${id}`, { method: 'DELETE' });
-          message.success('已删除');
-          navigate('/apify/storage/queues');
-        } catch { /* apiFetch 已提示错误 */ }
-      },
+      apiUrl: `/v2/request-queues/${id}`,
+      onDone: () => navigate('/apify/storage/queues'),
     });
-  }, [id, message, modal, navigate]);
+  }, [id, confirmDelete, navigate]);
 
   const columns: ColumnsType<QueueRequest> = [
     {
@@ -161,7 +150,7 @@ export default function RequestQueueDetailPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 170,
-      render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
+      render: (t: string) => <Text type="secondary">{fmtDateTime(t)}</Text>,
     },
   ];
 

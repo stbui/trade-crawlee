@@ -8,7 +8,7 @@ import { App, Button, Card, Col, Form, Input, InputNumber, Row, Space, Tag, Typo
 import { ArrowLeftOutlined, PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { authHeaders } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 
 const { Text, Title } = Typography;
 
@@ -29,9 +29,8 @@ export default function NewCrawlerPage() {
     }
     setSaving(true);
     try {
-      const r = await fetch('/v2/crawlers', {
+      const data = await apiFetch<{ id: string }>('/v2/crawlers', {
         method: 'POST',
-        headers: authHeaders(),
         body: JSON.stringify({
           name: (v.name || '').trim(),
           description: (v.description || '').trim(),
@@ -45,16 +44,9 @@ export default function NewCrawlerPage() {
           timeoutSec: v.timeoutSec ?? 3600,
         }),
       });
-      const j = await r.json();
-      if (j?.data?.id) {
-        message.success('爬虫已创建，请完善配置');
-        navigate(`/apify/crawlers/${j.data.id}/config`);
-      } else {
-        message.error(j?.error?.message || '创建失败');
-      }
-    } catch {
-      message.error('请求失败');
-    } finally {
+      message.success('爬虫已创建，请完善配置');
+      navigate(`/apify/crawlers/${data.id}/config`);
+    } catch { /* apiFetch 已统一提示 */ } finally {
       setSaving(false);
     }
   }, [form, message, navigate]);
@@ -67,10 +59,10 @@ export default function NewCrawlerPage() {
       </div>
 
       <Card size="small" title={<Space><Tag color="geekblue">整站采集</Tag>基本信息</Space>} style={{ maxWidth: 760 }}>
-        <Form form={form} layout="vertical" initialValues={{ perHostDelayMs: 800, maxConcurrency: 5, maxPagesPerRun: 20000, refreshIntervalDays: 7, timeoutSec: 3600 }}>
+        <Form form={form} layout="vertical" initialValues={{ startUrls: [''], allowedDomains: [''], perHostDelayMs: 800, maxConcurrency: 5, maxPagesPerRun: 20000, refreshIntervalDays: 7, timeoutSec: 3600 }}>
           <Row gutter={16}>
             <Col span={24}>
-              <Form.Item name="name" label="名称" rules={[{ required: true, message: '必填' }]}>
+              <Form.Item name="name" label="名称" rules={[{ required: true, whitespace: true, message: '请输入名称' }]}>
                 <Input placeholder="例如：武汉财政公告采集" />
               </Form.Item>
             </Col>
@@ -86,7 +78,7 @@ export default function NewCrawlerPage() {
                     <Form.Item label="起始 URL" required style={{ marginBottom: 8 }}>
                       {fields.map((f, idx) => (
                         <Space key={f.key} align="baseline" style={{ display: 'flex', marginBottom: 8 }}>
-                          <Form.Item name={f.name} noStyle rules={[{ required: true, message: '必填' }]}>
+                          <Form.Item name={f.name} noStyle rules={[{ required: true, message: '必填' }, { type: 'url', message: '需为 http(s) 链接' }]}>
                             <Input placeholder="https://example.com/" style={{ width: 560 }} />
                           </Form.Item>
                           {idx === 0 ? (

@@ -11,6 +11,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 
 import { apiFetch } from '../../lib/api-client';
+import { fmtDateTime } from '@/utils/format';
 
 const { Text, Link } = Typography;
 
@@ -103,7 +104,7 @@ export default function IssuesTab() {
       width: 170,
       render: (t: string) => (
         <Text type="secondary">
-          {new Date(t).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16)}
+          {fmtDateTime(t)}
         </Text>
       ),
     },

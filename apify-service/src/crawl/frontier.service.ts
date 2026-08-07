@@ -31,6 +31,7 @@ export interface UrlRow {
   depth: number;
   priority: number;
   referrer: string;
+  category: string;
   redirectTo: string;
   lastSha256: string;
   lastFetchedAt: string;
@@ -121,7 +122,7 @@ export class FrontierService {
    */
   async enqueueUrls(
     siteId: string,
-    entries: { url: string; depth?: number; referrer?: string }[],
+    entries: { url: string; depth?: number; referrer?: string; category?: string }[],
   ): Promise<number> {
     const drizzle = await this.db.getDb();
     const ts = now();
@@ -140,6 +141,7 @@ export class FrontierService {
             status: 'queued',
             depth: entry.depth ?? 0,
             referrer: entry.referrer ?? '',
+            category: entry.category ?? '',
             max_retries: 3,
             discovered_at: ts,
             created_at: ts,
@@ -469,6 +471,7 @@ export class FrontierService {
       depth: r.depth ?? 0,
       priority: r.priority ?? 0,
       referrer: r.referrer ?? '',
+      category: r.category ?? '',
       redirectTo: r.redirect_to ?? '',
       lastSha256: r.last_sha256 ?? '',
       lastFetchedAt: r.last_fetched_at ?? '',

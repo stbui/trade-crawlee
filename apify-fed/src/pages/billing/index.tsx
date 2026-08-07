@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { useMemo } from 'react';
 import { EmptyState, Page, StatCard , StatCardSkeleton } from '@/components';
+import { fmtBytes } from '@/utils/format';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -30,13 +31,6 @@ const USAGE_COLORS: Record<string, string> = {
   '构建次数': '#faad14',
   '其他': '#999',
 };
-
-function fmtBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 export default function BillingPage() {
   const { query: _q, result } = useOne<any>({ resource: 'billing' });

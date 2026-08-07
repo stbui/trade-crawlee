@@ -44,9 +44,10 @@ export { explainCron };
 
 export interface ActionFormItem {
   key: string
-  type: 'RUN_ACTOR' | 'RUN_ACTOR_TASK'
+  type: 'RUN_ACTOR' | 'RUN_ACTOR_TASK' | 'RUN_CRAWLER'
   actorId?: string
   actorTaskId?: string
+  crawlerId?: string
   input?: string
 }
 
@@ -214,6 +215,7 @@ export function ScheduleActionsCard({
                 options={[
                   { value: 'RUN_ACTOR', label: '运行 Actor' },
                   { value: 'RUN_ACTOR_TASK', label: '运行 Task' },
+                  { value: 'RUN_CRAWLER', label: '运行爬虫' },
                 ]}
               />
             </Space>
@@ -236,6 +238,18 @@ export function ScheduleActionsCard({
                 placeholder="输入 Actor ID"
                 value={action.actorId || ''}
                 onChange={e => updateAction(action.key, 'actorId', e.target.value)}
+              />
+            </Form.Item>
+          ) : action.type === 'RUN_CRAWLER' ? (
+            <Form.Item
+              label="爬虫 ID" required
+              validateTrigger="onBlur"
+              rules={[{ required: action.type === 'RUN_CRAWLER', message: '请输入爬虫 ID' }]}
+            >
+              <Input
+                placeholder="输入爬虫 ID（/v2/crawlers 列表可查）"
+                value={action.crawlerId || ''}
+                onChange={e => updateAction(action.key, 'crawlerId', e.target.value)}
               />
             </Form.Item>
           ) : (

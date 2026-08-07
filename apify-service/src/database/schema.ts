@@ -365,6 +365,10 @@ export const apifyCrawlerTable = sqliteTable(
     retry_config: text('retry_config').notNull().default('{}'),
     snapshot_policy: text('snapshot_policy').notNull().default('{}'),
     parse_rules: text('parse_rules').notNull().default('[]'),
+    // 多解析任务（权威配置）：[{ id, name, description?, enabled?, urlPattern?, categoryPatterns?, rules: ParseRule[] }]
+    // parse_rules 列保留为 task 'default' 的兼容镜像
+    parse_tasks: text('parse_tasks').notNull().default('[]'),
+    category_rules: text('category_rules').notNull().default('[]'),
     proxy_urls: text('proxy_urls').notNull().default('[]'),
     browser_config: text('browser_config').default('null'),
     status: text('status').notNull().default('active'),
@@ -396,6 +400,7 @@ export const apifySiteUrlTable = sqliteTable(
     depth: integer('depth').notNull().default(0),
     priority: integer('priority').notNull().default(0),
     referrer: text('referrer').default(''),
+    category: text('category').default(''),
     redirect_to: text('redirect_to').default(''),
     last_sha256: text('last_sha256').default(''),
     last_fetched_at: text('last_fetched_at').default(''),
@@ -426,6 +431,7 @@ export const apifySnapshotTable = sqliteTable(
     site_id: text('site_id').notNull(),
     url_id: text('url_id').default(''),
     url: text('url').notNull(),
+    category: text('category').default(''),
     final_url: text('final_url').default(''),
     status_code: integer('status_code').notNull().default(0),
     mime_type: text('mime_type').default(''),
@@ -449,6 +455,36 @@ export const apifySnapshotTable = sqliteTable(
     uniqueIndex('uq_apify_snapshot_sha').on(table.sha256),
     index('idx_apify_snapshot_site').on(table.site_id, table.fetched_at),
     index('idx_apify_snapshot_parse').on(table.site_id, table.parse_status),
+  ],
+);
+
+// ==================== 整站采集：解析任务状态 ====================
+// 每快照 × 每解析任务的状态（惰性：无行 = pending）；task 'default' 与快照 parse_status 列镜像
+export const apifyParseStateTable = sqliteTable(
+  'apify_parse_state',
+  {
+    id: text('id').primaryKey(),
+    snapshot_id: text('snapshot_id').notNull(),
+    task_id: text('task_id').notNull(),
+    crawler_id: text('crawler_id').notNull().default(''),
+    status: text('status').notNull().default('pending'), // pending/done/skipped/failed
+    dataset_id: text('dataset_id').default(''),
+    dataset_item_id: text('dataset_item_id').default(''),
+    error: text('error').default(''),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull().default(''),
+  },
+  (table) => [
+    uniqueIndex('uq_apify_parse_state_snapshot_task').on(
+      table.snapshot_id,
+      table.task_id,
+    ),
+    index('idx_apify_parse_state_task').on(table.task_id, table.status),
+    index('idx_apify_parse_state_crawler').on(
+      table.crawler_id,
+      table.task_id,
+      table.status,
+    ),
   ],
 );
 

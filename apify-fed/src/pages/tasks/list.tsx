@@ -11,32 +11,15 @@ import { SearchOutlined, PlusOutlined, EyeOutlined, DeleteOutlined } from '@ant-
 import { useList, useDelete, useCreate } from '@refinedev/core';
 import { App, Table, Typography, Space, Flex, Input, Tag, Empty, Modal, Form, Select, Button, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BulkActionBar, TableSkeleton } from '@/components';
+import { BulkActionBar, TableSkeleton, getStatusConf } from '@/components';
 import type { BulkAction } from '@/components';
+import { fmtDateTime } from '@/utils/format';
 import type { Actor, Task } from '@/types';
 
 const { Text } = Typography;
-
-/** 格式化时间 */
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return dayjs(t).format('YYYY-MM-DD HH:mm');
-}
-
-/** 状态标签配置 */
-const STATUS_CONF: Record<string, { label: string; color: string }> = {
-  SUCCEEDED: { label: '成功', color: 'success' },
-  FAILED: { label: '失败', color: 'error' },
-  RUNNING: { label: '运行中', color: 'processing' },
-  PENDING: { label: '等待中', color: 'warning' },
-  READY: { label: '就绪', color: 'default' },
-  ABORTED: { label: '已中止', color: 'default' },
-  TIMEOUT: { label: '超时', color: 'error' },
-};
 
 // ── 表格组件 ──
 
@@ -199,7 +182,7 @@ export function TasksTable({ actorId }: TasksTableProps = {}) {
       key: 'lastRunAt',
       width: 170,
       sorter: (a, b) => (a.lastRunAt || '').localeCompare(b.lastRunAt || ''),
-      render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
+      render: (t: string) => <Text type="secondary">{fmtDateTime(t)}</Text>,
     },
     {
       title: '描述',
@@ -215,8 +198,8 @@ export function TasksTable({ actorId }: TasksTableProps = {}) {
       width: 110,
       sorter: (a, b) => (a.lastRunStatus || '').localeCompare(b.lastRunStatus || ''),
       render: (status: string) => {
-        const conf = STATUS_CONF[status] || { label: status || '就绪', color: 'default' };
-        return <Tag color={conf.color}>{conf.label}</Tag>;
+        const conf = getStatusConf(status);
+        return <Tag color={conf.status}>{conf.label}</Tag>;
       },
     },
     {
@@ -234,7 +217,7 @@ export function TasksTable({ actorId }: TasksTableProps = {}) {
       key: 'createdAt',
       width: 170,
       sorter: (a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''),
-      render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
+      render: (t: string) => <Text type="secondary">{fmtDateTime(t)}</Text>,
     },
     {
       title: '修改时间',
@@ -242,7 +225,7 @@ export function TasksTable({ actorId }: TasksTableProps = {}) {
       key: 'updatedAt',
       width: 170,
       sorter: (a, b) => (a.modifiedAt || '').localeCompare(b.modifiedAt || ''),
-      render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
+      render: (t: string) => <Text type="secondary">{fmtDateTime(t)}</Text>,
     },
     {
       title: '操作',

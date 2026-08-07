@@ -6,13 +6,13 @@
  * Tabs：配置 / 快照 / URL 队列 / 运行记录；运行按钮语义化四模式。
  */
 
-import { App, Button, Dropdown, Flex, Space, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Dropdown, Empty, Flex, Space, Tabs, Tag, Typography } from 'antd';
 import { ArrowLeftOutlined, CaretRightOutlined, DownOutlined, GlobalOutlined } from '@ant-design/icons';
 import type { TabsProps } from 'antd';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import PageLoader from '@/components/page-loader';
-import { authHeaders } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 import type { Crawler } from '@/types';
 
 const { Text, Title } = Typography;
@@ -33,53 +33,79 @@ const RUN_MODES = [
 ];
 
 export default function CrawlerDetailPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const { crawlerId } = useParams<{ crawlerId: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [crawler, setCrawler] = useState<Crawler | null>(null);
   const [running, setRunning] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!crawlerId) return;
     try {
-      const r = await fetch(`/v2/crawlers/${crawlerId}`, { headers: authHeaders() });
-      const j = await r.json();
-      if (j?.data) setCrawler(j.data);
-    } catch { /* 详情加载失败静默 */ }
-  }, [crawlerId]);
+      const data = await apiFetch<Crawler>(`/v2/crawlers/${crawlerId}`);
+      setCrawler(data);
+      setLoadFailed(false);
+    } catch (err) {
+      setLoadFailed(true);
+      if ((err as { statusCode?: number })?.statusCode !== 404) {
+        message.error('爬虫详情加载失败');
+      }
+    }
+  }, [crawlerId, message]);
 
+  // pathname 依赖：切 tab 时重新拉详情（config 保存后切走即刷新头部名称）
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, pathname]);
 
   const currentTab = TABS.find((t) => pathname.endsWith(`/${t.path}`))?.path || 'config';
 
   const runCrawler = async (mode: string) => {
-    if (!crawlerId) return;
+    if (!crawlerId || running) return;
+    const confirmFull = () => {
+      if (mode !== 'full') return Promise.resolve(true);
+      return new Promise<boolean>((resolve) => {
+        modal.confirm({
+          title: '全量重置重采',
+          content: '将重置 URL 队列后全量重新抓取整个站点，可能产生大量请求，确定继续？',
+          okText: '继续',
+          okButtonProps: { danger: true },
+          cancelText: '取消',
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      });
+    };
+    if (!(await confirmFull())) return;
     setRunning(true);
     try {
-      const r = await fetch(`/v2/crawlers/${crawlerId}/runs`, {
+      const data = await apiFetch<{ id: string }>(`/v2/crawlers/${crawlerId}/runs`, {
         method: 'POST',
-        headers: authHeaders(),
         body: JSON.stringify({ input: { mode } }),
       });
-      const j = await r.json();
-      if (j?.data?.id) {
-        const label = RUN_MODES.find((m) => m.key === mode)?.label || mode;
-        message.success(`已触发「${label}」，runId: ${j.data.id.slice(0, 8)}…`);
-        navigate(`/apify/crawlers/${crawlerId}/runs`);
-      } else {
-        message.error(j?.error?.message || '启动失败');
-      }
-    } catch {
-      message.error('请求失败');
-    } finally {
+      const label = RUN_MODES.find((m) => m.key === mode)?.label || mode;
+      message.success(`已触发「${label}」，runId: ${data.id.slice(0, 8)}…`);
+      navigate(`/apify/crawlers/${crawlerId}/runs`);
+    } catch { /* apiFetch 已统一提示 */ } finally {
       setRunning(false);
     }
   };
 
   const tabItems: TabsProps['items'] = TABS.map((t) => ({ key: t.path, label: t.label }));
+
+  // 爬虫不存在/加载失败：不渲染 tabs，展示兜底
+  if (loadFailed) {
+    return (
+      <div style={{ padding: 100, textAlign: 'center' }}>
+        <Empty description="爬虫不存在或加载失败">
+          <Button type="primary" onClick={load}>重试</Button>
+          <Button style={{ marginLeft: 8 }} onClick={() => navigate('/apify/crawlers')}>返回列表</Button>
+        </Empty>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -95,7 +121,7 @@ export default function CrawlerDetailPage() {
           <Space>
             <Dropdown
               menu={{
-                items: RUN_MODES.map((m) => ({ key: m.key, label: <>{m.label}<Text type="secondary" style={{ fontSize: 12, display: 'block' }}>{m.desc}</Text></> })),
+                items: RUN_MODES.map((m) => ({ key: m.key, disabled: running, label: <>{m.label}<Text type="secondary" style={{ fontSize: 12, display: 'block' }}>{m.desc}</Text></> })),
                 onClick: ({ key }) => runCrawler(key),
               }}
               trigger={['click']}

@@ -5,6 +5,7 @@ import { Button, Result } from 'antd';
 import { Suspense, useMemo } from 'react';
 import { useParams, useNavigate, Outlet, useLocation } from 'react-router';
 import { Page, StrokeIcon, ICONS } from '@/components';
+import { fmtDateTime } from '@/utils/format';
 import { cn } from '@/components/lib/cn';
 
 import PageLoader from '@/components/page-loader';
@@ -38,7 +39,7 @@ export default function TaskDetailPage() {
           <div className="mb-3 flex flex-wrap items-center gap-5 text-sm text-muted">
             {actorId && <span>执行器：{actorId}</span>}
             {task?.lastRunStatus && <span>状态：{task.lastRunStatus}</span>}
-            {task?.lastRunAt && <span>上次运行：{new Date(task.lastRunAt).toLocaleString('sv-SE').replace('T', ' ')}</span>}
+            {task?.lastRunAt && <span>上次运行：{fmtDateTime(task.lastRunAt, { seconds: true })}</span>}
             {task?.isPublic && <span>公开</span>}
           </div>
           <p className="m-0 text-sm leading-6 text-muted">{task?.description || '暂无描述'}</p>

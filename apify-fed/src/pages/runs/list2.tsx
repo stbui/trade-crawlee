@@ -10,34 +10,16 @@
 import { useList } from '@refinedev/core';
 import { Table, Avatar, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
-import { getStatusConf, StatusChip, EmptyState } from '@/components';
+import { getStatusConf, StatusChip, toneFromStatus, EmptyState } from '@/components';
 import { cn } from '@/components/lib/cn';
 import { LINK_PRIMARY } from '@/components/lib/styles';
+import { fmtDateTime, fmtDuration } from '@/utils/format';
 import type { Run } from '@/types';
 
 const { Text } = Typography;
-
-/** 运行状态对应的样式配置 */
-const STATUS_STYLE: Record<string, { cls: string }> = {
-  succeeded: { cls: 'bg-success-bg text-success' },
-  failed: { cls: 'bg-failed-bg text-failed' },
-  running: { cls: 'bg-running-bg text-running' },
-  pending: { cls: 'bg-pending-bg text-pending' },
-  aborted: { cls: 'bg-bg-muted text-muted' },
-  timeout: { cls: 'bg-failed-bg text-failed' },
-};
-const getStatusStyle = (status: string) =>
-  STATUS_STYLE[status.toLowerCase()] || { cls: 'bg-chip text-muted' };
-
-/** 时间格式化 */
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return dayjs(t).format('YYYY-MM-DD HH:mm');
-}
 
 const TAB_BTN = 'cursor-pointer border-0 border-b-2 bg-transparent px-3 py-1.5 text-sm';
 
@@ -55,8 +37,7 @@ export function DashboardRunsTable({ tab, onTabChange }: { tab: string; onTabCha
       title: '状态', key: 'status', width: 90,
       render: (_, r) => {
         const sc = getStatusConf(r.status);
-        const ss = getStatusStyle(r.status);
-        return <StatusChip label={sc.label} className={ss.cls} />;
+        return <StatusChip label={sc.label} tone={toneFromStatus(r.status)} />;
       },
     },
     {
@@ -67,8 +48,8 @@ export function DashboardRunsTable({ tab, onTabChange }: { tab: string; onTabCha
             {(r.actorName || r.actorId || '?').charAt(0)}
           </Avatar>
           <div className="min-w-0">
-            <a href="#" onClick={e => { e.preventDefault(); navigate(`/apify/actors/${r.actorId}`); }} className={LINK_PRIMARY}>
-              {r.actorName || r.actorId}
+            <a href="#" onClick={e => { e.preventDefault(); navigate(r.crawlerId ? `/apify/crawlers/${r.crawlerId}/config` : `/apify/actors/${r.actorId}`); }} className={LINK_PRIMARY}>
+              {r.actorName || r.actorId || r.crawlerId}
             </a>
             <div className="text-xs text-muted">{(r as { origin?: string }).origin || r.triggerType}</div>
           </div>
@@ -85,11 +66,11 @@ export function DashboardRunsTable({ tab, onTabChange }: { tab: string; onTabCha
     },
     {
       title: '开始时间', dataIndex: 'startedAt', key: 'startedAt', width: 150,
-      render: (t: string) => <Text type="secondary">{fmtTime(t)}</Text>,
+      render: (t: string) => <Text type="secondary">{fmtDateTime(t)}</Text>,
     },
     {
       title: '耗时', key: 'durationMs', width: 80, align: 'right',
-      render: (_, r) => <Text type="secondary">{r.durationMs ? `${Math.round(r.durationMs / 1000)}s` : '—'}</Text>,
+      render: (_, r) => <Text type="secondary">{fmtDuration(r.durationMs)}</Text>,
     },
   ], [navigate]);
 

@@ -21,7 +21,7 @@
  *   />
  */
 
-import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
+import { useReactTable, getCoreRowModel, getPaginationRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import { Empty, Pagination, Skeleton } from 'antd';
 import type { ReactNode, RefObject } from 'react';
 
@@ -73,11 +73,17 @@ export default function DataTable<T>({
   headerClassName, cellClassName, stickyLastColumn, minWidth = 800,
   containerRef, pagination, skeletonRows = 5, className,
 }: DataTableProps<T>) {
+  // 传入 pagination 时启用分页模型：表格行按当前页截取（否则渲染全部数据行）
+  const hasPagination = !!pagination && pagination.total > 0;
   const table = useReactTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: hasPagination ? getPaginationRowModel() : undefined,
     getRowId,
+    state: hasPagination
+      ? { pagination: { pageIndex: (pagination.current ?? 1) - 1, pageSize: pagination.pageSize ?? 20 } }
+      : undefined,
   });
 
   const headerGroups = table.getHeaderGroups();

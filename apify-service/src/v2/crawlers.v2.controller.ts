@@ -46,6 +46,8 @@ const toV2Crawler = (c: any) => ({
   retry: c.retry,
   snapshot: c.snapshot,
   parseRules: c.parseRules,
+  parseTasks: c.parseTasks,
+  categoryRules: c.categoryRules,
   proxyUrls: c.proxyUrls,
   browserConfig: c.browserConfig,
   status: c.status,
@@ -124,18 +126,24 @@ export class CrawlersV2Controller {
     if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
     const offsetNum = Number(offset) || 0;
     const limitNum = limit !== undefined && limit !== '' ? Number(limit) : undefined;
-    const runs = await this.runService.getRunList({
-      crawlerId: id,
-      status: status ? status.toLowerCase() : undefined,
-      offset: offsetNum,
-      limit: limitNum,
-    });
+    const [runs, total] = await Promise.all([
+      this.runService.getRunList({
+        crawlerId: id,
+        status: status ? status.toLowerCase() : undefined,
+        offset: offsetNum,
+        limit: limitNum,
+      }),
+      this.runService.getRunCount({
+        crawlerId: id,
+        status: status ? status.toLowerCase() : undefined,
+      }),
+    ]);
     const items = runs.map((r) => mapToActorRun(r));
-    setPaginationHeaders(res, { total: items.length, offset: offsetNum, limit: limitNum ?? null, count: items.length });
+    setPaginationHeaders(res, { total, offset: offsetNum, limit: limitNum ?? null, count: items.length });
     return res.json({
       data: {
         items,
-        total: items.length,
+        total,
         offset: offsetNum,
         limit: limitNum ?? null,
         desc: false,
@@ -168,6 +176,7 @@ export class CrawlersV2Controller {
       depth: u.depth,
       priority: u.priority,
       referrer: u.referrer,
+      category: u.category,
       redirectTo: u.redirectTo,
       lastSha256: u.lastSha256,
       lastFetchedAt: u.lastFetchedAt,
@@ -183,12 +192,14 @@ export class CrawlersV2Controller {
     });
   }
 
-  /** GET /v2/crawlers/{id}/snapshots?parseStatus=&offset=&limit= — 快照索引 */
+  /** GET /v2/crawlers/{id}/snapshots?parseStatus=&taskId=&category=&offset=&limit= — 快照索引 */
   @Get(':id/snapshots')
   async listSnapshots(
     @Res() res: Response,
     @Param('id') id: string,
     @Query('parseStatus') parseStatus?: string,
+    @Query('taskId') taskId?: string,
+    @Query('category') category?: string,
     @Query('offset') offset?: string,
     @Query('limit') limit?: string,
   ) {
@@ -197,12 +208,15 @@ export class CrawlersV2Controller {
     const { rows, total } = await this.snapshotService.listSnapshots({
       siteId: id,
       parseStatus: parseStatus || undefined,
+      taskId: taskId || undefined,
+      category: category || undefined,
       offset: offsetNum,
       limit: limitNum,
     });
     const items = rows.map((s) => ({
       id: s.id,
       url: s.url,
+      category: s.category,
       finalUrl: s.finalUrl,
       statusCode: s.statusCode,
       mimeType: s.mimeType,
@@ -214,6 +228,9 @@ export class CrawlersV2Controller {
       fetchedAt: s.fetchedAt,
       version: s.version,
       parseStatus: s.parseStatus,
+      // 惰性语义：任务无状态行 = pending；无 taskId 过滤时保持列值
+      parseTaskStatus: s.parseTaskStatus ?? (taskId ? 'pending' : s.parseStatus),
+      parseTaskError: s.parseTaskError,
     }));
     setPaginationHeaders(res, { total, offset: offsetNum, limit: limitNum ?? null, count: items.length });
     return res.json({
@@ -254,8 +271,10 @@ export class CrawlersV2Controller {
   async startRun(@Param('id') id: string, @Body() body: any) {
     const crawler = await this.crawlerService.getCrawlerById(id);
     if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+    // body 可为 { input, fromStart } 包装或裸 input（官方 start/call 语义）；
+    // fromStart 是运行选项（非采集输入），从顶层透传并入 input 供执行器消费
     const input = body?.input !== undefined ? body.input : (body ?? {});
-    if (input.fromStart !== undefined && body?.input !== undefined) {
+    if (body?.input !== undefined && body?.fromStart !== undefined && input.fromStart === undefined) {
       input.fromStart = body.fromStart;
     }
     const runId = await this.runService.executeCrawlerRun(id, input, 'API');

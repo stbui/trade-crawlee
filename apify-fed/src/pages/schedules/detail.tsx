@@ -25,7 +25,9 @@ import type { MenuProps } from 'antd';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
-import { Page, StatCard , DetailSkeleton } from '@/components';
+import { Page, StatCard , DetailSkeleton, getStatusConf } from '@/components';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { fmtDuration } from '@/utils/format';
 import PageLoader from '@/components/page-loader';
 import type { Schedule, Run, ScheduleAction } from '@/types';
 import { apiFetch } from '../../lib/api-client';
@@ -34,15 +36,6 @@ import { fmtTime, explainCron } from './utils';
 const { Text, Title } = Typography;
 
 // ─── 常量 ───
-
-const STATUS_META: Record<string, { color: string; label: string }> = {
-  succeeded: { color: 'green', label: '成功' },
-  failed: { color: 'red', label: '失败' },
-  running: { color: 'blue', label: '运行中' },
-  aborted: { color: 'orange', label: '已中止' },
-  pending: { color: 'default', label: '等待中' },
-  timeout: { color: 'red', label: '超时' },
-};
 
 // ─── 工具函数 ───
 
@@ -59,10 +52,10 @@ function ActionDisplay({ actions }: { actions: ScheduleAction[] }) {
         <Card key={i} size="small" className="bg-bg-muted" variant="outlined">
           <Flex justify="space-between" align="center">
             <Space>
-              <Tag color={a.type === 'RUN_ACTOR' ? 'blue' : 'purple'}>
-                {a.type === 'RUN_ACTOR' ? 'Actor' : 'Task'}
+              <Tag color={a.type === 'RUN_ACTOR' ? 'blue' : a.type === 'RUN_CRAWLER' ? 'geekblue' : 'purple'}>
+                {a.type === 'RUN_ACTOR' ? 'Actor' : a.type === 'RUN_CRAWLER' ? '爬虫' : 'Task'}
               </Tag>
-              <Text code className="text-xs">{a.actorId || a.actorTaskId || '—'}</Text>
+              <Text code className="text-xs">{a.actorId || a.actorTaskId || a.crawlerId || '—'}</Text>
             </Space>
             {a.input && Object.keys(a.input).length > 0 && (
               <Text type="secondary" className="text-xs">有输入参数</Text>
@@ -91,8 +84,8 @@ function RecentRunsTable({ runs, loading, onRowClick }: { runs: Run[]; loading: 
         {
           title: '状态', dataIndex: 'status', width: 120,
           render: (status: string) => {
-            const meta = STATUS_META[status] || STATUS_META.pending;
-            return <Tag color={meta.color}>{meta.label}</Tag>;
+            const conf = getStatusConf(status);
+            return <Tag color={conf.status}>{conf.label}</Tag>;
           },
         },
         {
@@ -101,7 +94,7 @@ function RecentRunsTable({ runs, loading, onRowClick }: { runs: Run[]; loading: 
         },
         {
           title: '耗时', dataIndex: 'durationMs', width: 100, className: 'r',
-          render: (ms: number) => ms ? `${(ms / 1000).toFixed(1)}s` : '—',
+          render: (ms: number) => ms ? fmtDuration(ms) : '—',
         },
         {
           title: '条目数', dataIndex: 'itemsCount', width: 80, className: 'r',
@@ -124,7 +117,7 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
       {allInputs.map((action, i) => (
         <Card key={i} size="small" className="mb-3" title={
           <Space>
-            <Tag>{action.type === 'RUN_ACTOR' ? 'Actor' : 'Task'}</Tag>
+            <Tag>{action.type === 'RUN_ACTOR' ? 'Actor' : action.type === 'RUN_CRAWLER' ? '爬虫' : 'Task'}</Tag>
             <Text code>{action.actorId || action.actorTaskId}</Text>
           </Space>
         }>
@@ -142,7 +135,8 @@ function InputParamsSection({ actions }: { actions: ScheduleAction[] }) {
 export default function ScheduleDetailPage() {
   const { scheduleId } = useParams<{ scheduleId: string }>();
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const { confirmDelete } = useDeleteConfirm();
   const { query: _rq, result: _rr } = useList<Run>({ resource: 'runs', pagination: { mode: 'off' } });
   const runs = (_rr?.data ?? []) as Run[];
   const runsLoading = _rq?.isLoading ?? false;
@@ -164,11 +158,14 @@ export default function ScheduleDetailPage() {
       .finally(() => setLoading(false));
   }, [scheduleId]);
 
-  // 关联的运行记录
+  // 关联的运行记录（actor 与 crawler 动作分别按 actorId / crawlerId 匹配）
   const scheduleRuns = useMemo(() => {
     if (!schedule) return [];
     const actorIds = new Set(schedule.actions?.filter(a => a.actorId).map(a => a.actorId) || []);
-    return ((runs as Run[]) || []).filter(r => actorIds.has(r.actorId)).slice(0, 20);
+    const crawlerIds = new Set(schedule.actions?.filter(a => a.crawlerId).map(a => a.crawlerId) || []);
+    return ((runs as Run[]) || [])
+      .filter(r => actorIds.has(r.actorId) || crawlerIds.has(r.crawlerId ?? ''))
+      .slice(0, 20);
   }, [runs, schedule]);
 
   // 统计数据
@@ -204,15 +201,21 @@ export default function ScheduleDetailPage() {
     if (!schedule.actions || schedule.actions.length === 0) { message.warning('该定时任务没有配置执行动作'); return; }
     let count = 0;
     for (const action of schedule.actions) {
-      if (action.type === 'RUN_ACTOR' && action.actorId) {
-        try {
+      try {
+        if (action.type === 'RUN_ACTOR' && action.actorId) {
           await apiFetch(`/v2/acts/${action.actorId}/runs`, {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
           count++;
-        } catch { /* 忽略 */ }
-      }
+        } else if (action.type === 'RUN_CRAWLER' && action.crawlerId) {
+          await apiFetch(`/v2/crawlers/${action.crawlerId}/runs`, {
+            method: 'POST',
+            body: JSON.stringify({ input: action.input || {} }),
+          });
+          count++;
+        }
+      } catch { /* 忽略 */ }
     }
     if (count > 0) message.success(`已触发 ${count} 个运行`);
     else message.error('触发失败');
@@ -220,17 +223,11 @@ export default function ScheduleDetailPage() {
 
   const handleDelete = () => {
     if (!schedule) return;
-    modal.confirm({
-      title: '删除定时任务',
-      content: `确定删除「${schedule.name}」吗？此操作不可撤销。`,
-      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/schedules/${schedule.id}`, { method: 'DELETE' });
-          message.success('已删除');
-          navigate('/apify/schedules');
-        } catch { /* apiFetch 已提示错误 */ }
-      },
+    confirmDelete({
+      subject: '定时任务',
+      name: schedule.name,
+      apiUrl: `/v2/schedules/${schedule.id}`,
+      onDone: () => navigate('/apify/schedules'),
     });
   };
 

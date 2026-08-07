@@ -35,6 +35,7 @@ import { generatePackageJson } from '../workspace/package-gen';
 import { CrawlService } from '../crawl/crawl.service';
 import { FrontierService } from '../crawl/frontier.service';
 import { parseSiteConfig } from '../crawl/site-config';
+import { parseCategoryRules } from '../crawl/category';
 import { crawlerToSiteHttpTemplate } from '../crawl/crawler-migration';
 import { CrawlerService } from '../crawler/crawler.service';
 import { ParseService } from '../parse/parse.service';
@@ -205,7 +206,8 @@ export class RunService {
       .leftJoin(apifyCrawlerTable, eq(apifyRunTable.crawler_id, apifyCrawlerTable.id))
       .where(and(...conditions))
       .orderBy(desc(apifyRunTable.created_at))
-      .limit(filter?.limit ?? 50)
+      // 默认 500：前端 runs 列表客户端分页依赖完整数据集（total 由 getRunCount 提供）
+      .limit(filter?.limit ?? 500)
       .offset(filter?.offset ?? 0)
       .execute();
 
@@ -260,8 +262,10 @@ export class RunService {
       storage.datasetCreatedAt = stats?.createdAt ?? run.createdAt;
     }
     if (run.kvStoreId) {
+      // crawler run 的 KV 挂在 crawlerId 上（actor_id 为空），取数需兜底
+      const kvOwnerId = run.actorId || run.crawlerId || '';
       const kvItems = await this.kvStoreService
-        .getKvStoreList(run.actorId)
+        .getKvStoreList(kvOwnerId)
         .catch(() => []);
       const runKvKeys = kvItems.filter(
         (k: any) =>
@@ -321,9 +325,9 @@ export class RunService {
       .where(eq(apifyRunTable.id, runId))
       .execute();
 
-    // 3. 同步 actor 状态（finishRun 的 aborted 优先保护依赖它不被覆盖）
+    // 3. 同步 actor / crawler 状态（finishRun 的 aborted 优先保护依赖它不被覆盖）
     const rows = await drizzle
-      .select({ actorId: apifyRunTable.actor_id })
+      .select({ actorId: apifyRunTable.actor_id, crawlerId: apifyRunTable.crawler_id })
       .from(apifyRunTable)
       .where(eq(apifyRunTable.id, runId))
       .limit(1)
@@ -333,6 +337,13 @@ export class RunService {
         .update(apifyActorTable)
         .set({ last_run_status: 'aborted', updated_at: ts })
         .where(eq(apifyActorTable.id, rows[0].actorId))
+        .execute();
+    }
+    if (rows[0]?.crawlerId) {
+      await drizzle
+        .update(apifyCrawlerTable)
+        .set({ last_run_status: 'aborted', updated_at: ts })
+        .where(eq(apifyCrawlerTable.id, rows[0].crawlerId))
         .execute();
     }
 
@@ -498,6 +509,7 @@ export class RunService {
 
   async getRunCount(filter?: {
     actorId?: string;
+    crawlerId?: string;
     status?: string;
     days?: number;
     userFilter?: UserFilter;
@@ -508,6 +520,8 @@ export class RunService {
     if (ownerFilter) conditions.push(ownerFilter);
     if (filter?.actorId)
       conditions.push(eq(apifyRunTable.actor_id, filter.actorId));
+    if (filter?.crawlerId)
+      conditions.push(eq(apifyRunTable.crawler_id, filter.crawlerId));
     if (filter?.status)
       conditions.push(eq(apifyRunTable.status, filter.status));
     if (filter?.days && filter.days > 0) {
@@ -832,17 +846,21 @@ export class RunService {
 
     await this.acquireConcurrencySlot(crawlerId);
 
-    const crawler = await this.crawlerService.getCrawlerById(crawlerId);
-    if (!crawler) {
-      this.releaseConcurrencySlot(crawlerId);
-      throw new NotFoundException('爬虫不存在');
-    }
-    // fromStart：从头重试，先重置 frontier（等价全量重置重采）
-    if (input?.fromStart === true) {
-      const reset = await this.frontierService.resetForFullCrawl(crawlerId).catch(() => 0);
-      this.logger.log(`爬虫从头重试: frontier 重置 ${reset} 行`);
-    }
-    const drizzle = await this.db.getDb();
+    // 主体包 try/catch：任何创建阶段的异常都释放并发槽位（防泄漏）
+    try {
+      const crawler = await this.crawlerService.getCrawlerById(crawlerId);
+      if (!crawler) {
+        throw new NotFoundException('爬虫不存在');
+      }
+      // fromStart：从头重试，先重置 frontier（等价全量重置重采）。
+      // 消费后从 input 剥离，避免残留进 run.input 导致后续普通重试误触发重置
+      const fromStart = input?.fromStart === true;
+      if (fromStart) {
+        delete input.fromStart;
+        const reset = await this.frontierService.resetForFullCrawl(crawlerId).catch(() => 0);
+        this.logger.log(`爬虫从头重试: frontier 重置 ${reset} 行`);
+      }
+      const drizzle = await this.db.getDb();
     const id = uid();
     const ts = now();
     const maxRunRow = await drizzle
@@ -853,7 +871,10 @@ export class RunService {
     const runNumber = (maxRunRow[0]?.max ?? 0) + 1;
 
     // 1. 固定 dataset：results-<crawlerId>（getOrCreate 幂等，跨 run 积累）
-    let datasetId = crawler.defaultDatasetId;
+    // 校验 defaultDatasetId 仍可用（可能已被删除 cleaned=1），失效则重建
+    let datasetId = crawler.defaultDatasetId
+      ? (await this.datasetService.getDatasetById(crawler.defaultDatasetId))?.id
+      : '';
     if (!datasetId) {
       const targetName = `results-${crawlerId}`;
       const existing = await this.datasetService.getDatasetByName(targetName);
@@ -961,20 +982,24 @@ export class RunService {
       httpTemplate: crawlerToSiteHttpTemplate(crawler),
       runConfig: { timeoutSec: crawler.timeoutSec },
     };
-    this.runSiteCrawler(
-      actorJson,
-      id,
-      runNumber,
-      datasetId,
-      kvStoreId,
-      requestQueueId,
-      input || {},
-      ts,
-    ).catch((err) => {
-      this.logger.error(`爬虫执行异常: ${err.message}`);
-    });
+      this.runSiteCrawler(
+        actorJson,
+        id,
+        runNumber,
+        datasetId,
+        kvStoreId,
+        requestQueueId,
+        input || {},
+        ts,
+      ).catch((err) => {
+        this.logger.error(`爬虫执行异常: ${err.message}`);
+      });
 
-    return id;
+      return id;
+    } catch (err) {
+      this.releaseConcurrencySlot(crawlerId);
+      throw err;
+    }
   }
 
   /** 在子进程中实际执行 Actor 代码 */
@@ -1302,6 +1327,7 @@ export class RunService {
     const runRows = await drizzle
       .select({
         actorId: apifyRunTable.actor_id,
+        crawlerId: apifyRunTable.crawler_id,
         datasetId: apifyRunTable.dataset_id,
         kvStoreId: apifyRunTable.kv_store_id,
         status: apifyRunTable.status,
@@ -1399,6 +1425,18 @@ export class RunService {
         })
         .where(eq(apifyActorTable.id, runRow.actorId))
         .execute();
+      // crawler run：回写爬虫最近运行状态（actor_id 为空，走 crawler_id 分支）
+      if (runRow.crawlerId) {
+        await drizzle
+          .update(apifyCrawlerTable)
+          .set({
+            last_run_at: ts,
+            last_run_status: effectiveStatus,
+            updated_at: ts,
+          })
+          .where(eq(apifyCrawlerTable.id, runRow.crawlerId))
+          .execute();
+      }
     }
 
     const statusLabel =
@@ -1420,6 +1458,19 @@ export class RunService {
         .deliverRunFinished({
           runId,
           actorId: runRow.actorId,
+          status: effectiveStatus,
+          error: effectiveError,
+          finishedAt: ts,
+        })
+        .catch(() => {});
+    }
+    // crawler run：按 crawler_id 投递（webhook 已迁移到 crawler_id 关联）
+    if (runRow?.crawlerId) {
+      void this.webhookService
+        .deliverRunFinished({
+          runId,
+          actorId: '',
+          crawlerId: runRow.crawlerId,
           status: effectiveStatus,
           error: effectiveError,
           finishedAt: ts,
@@ -1451,11 +1502,19 @@ export class RunService {
   ): Promise<void> {
     const mode = input?.mode || 'incremental';
     const parseOnly = ['parse', 'parse-only'].includes(mode);
-    const crawlOnly = ['crawl', 'crawl-only'].includes(mode);
     // 全量重放：parse 端点 input.full=true 或编排模式 full
     const isFullReplay = input?.full === true || mode === 'full';
 
-    // 解析阶段（纯离线，采集完成后执行）
+    // 存量分类回填（幂等）：URL/快照行按 URL 重算菜单分类，
+    // 配置变更后每次 run 自动补齐历史数据（快照页分类树数据源）
+    try {
+      const rules = parseCategoryRules((actor.httpTemplate || {}).categoryRules);
+      await this.crawlService.backfillCategories(actor.id, rules);
+    } catch (err: unknown) {
+      this.logger.warn(`分类回填失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // 解析阶段（纯离线；仅解析模式触发 —— 采集 run 不再自动解析，改为快照页按任务手动触发）
     const runParse = async (): Promise<void> => {
       try {
         const label = isFullReplay ? '全量重放' : '增量 pending';
@@ -1493,11 +1552,12 @@ export class RunService {
       }
     };
 
-    // 仅解析模式：不采集，直接解析后收尾
+    // 仅解析模式：不采集，直接解析后收尾（不启动子进程 → 手动释放并发槽位）
     if (parseOnly) {
       await runParse();
       await runCleanup();
       await this.finishRun(runId, 'succeeded', undefined, 0, datasetId);
+      this.releaseConcurrencySlot(actor.id);
       return;
     }
 
@@ -1508,14 +1568,15 @@ export class RunService {
     } catch (err: any) {
       await this.appendRunLogInternal(runId, 'error', `整站采集准备失败: ${err.message}`);
       await this.finishRun(runId, 'failed', err.message, 0, datasetId);
+      this.releaseConcurrencySlot(actor.id);
       return;
     }
 
     if (prepared.skipped) {
       await this.appendRunLogInternal(runId, 'info', '🕳️ 无到期 URL，本次采集跳过（增量空转）');
-      if (!crawlOnly) await runParse();
       await runCleanup();
       await this.finishRun(runId, 'succeeded', undefined, 0, datasetId);
+      this.releaseConcurrencySlot(actor.id);
       return;
     }
 
@@ -1526,13 +1587,12 @@ export class RunService {
       runConfig: { ...(actor.runConfig || {}), timeoutSec: siteTimeoutSec },
     };
 
-    // 组合回调：子进程退出后先导入 manifest（采集产物），再执行解析阶段，最后保留策略清理
+    // 组合回调：子进程退出后先导入 manifest（采集产物），最后保留策略清理（解析已移出采集流程）
     const originalOnBeforeFinish = prepared.onBeforeFinish;
     const onBeforeFinish = async (rId: string, status: string, error?: string) => {
       if (originalOnBeforeFinish) {
         await originalOnBeforeFinish(rId, status, error);
       }
-      if (!crawlOnly) await runParse();
       await runCleanup();
     };
 

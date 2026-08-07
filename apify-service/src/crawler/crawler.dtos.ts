@@ -20,6 +20,8 @@ export class CreateCrawlerDto {
   @IsOptional() @IsObject() retry?: { maxRetries?: number; statusCodes?: number[] };
   @IsOptional() @IsObject() snapshot?: { keepVersionsPerUrl?: number; maxAgeDays?: number; storeHeaders?: boolean };
   @IsOptional() @IsArray() parseRules?: unknown[];
+  @IsOptional() @IsArray() parseTasks?: unknown[];
+  @IsOptional() @IsArray() categoryRules?: unknown[];
   @IsOptional() @IsArray() @IsString({ each: true }) proxyUrls?: string[];
   @IsOptional() @IsString() status?: string;
 }
@@ -39,6 +41,8 @@ export class UpdateCrawlerDto {
   @IsOptional() @IsObject() retry?: { maxRetries?: number; statusCodes?: number[] };
   @IsOptional() @IsObject() snapshot?: { keepVersionsPerUrl?: number; maxAgeDays?: number; storeHeaders?: boolean };
   @IsOptional() @IsArray() parseRules?: unknown[];
+  @IsOptional() @IsArray() parseTasks?: unknown[];
+  @IsOptional() @IsArray() categoryRules?: unknown[];
   @IsOptional() @IsArray() @IsString({ each: true }) proxyUrls?: string[];
   @IsOptional() @IsString() status?: string;
 }

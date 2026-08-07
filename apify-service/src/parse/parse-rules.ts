@@ -81,6 +81,29 @@ export function matchRule(rules: ParseRule[], url: string): ParseRule | null {
   return fallback;
 }
 
+/** 校验 parseTasks 配置（多解析任务），返回错误列表（空 = 通过；规则内容校验从宽） */
+export function validateParseTasks(raw: unknown): string[] {
+  const errors: string[] = [];
+  if (!Array.isArray(raw)) return ['parseTasks 必须是数组'];
+  const seen = new Set<string>();
+  raw.forEach((t: any, idx: number) => {
+    if (!t || typeof t !== 'object') {
+      errors.push(`parseTasks[${idx}] 不是对象`);
+      return;
+    }
+    if (typeof t.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(t.id)) {
+      errors.push(`parseTasks[${idx}].id 非法（需字母/数字/_/-）`);
+    } else if (seen.has(t.id)) {
+      errors.push(`parseTasks[${idx}].id 重复: ${t.id}`);
+    } else {
+      seen.add(t.id);
+    }
+    if (typeof t.name !== 'string' || !t.name) errors.push(`parseTasks[${idx}].name 必填`);
+    if (!Array.isArray(t.rules)) errors.push(`parseTasks[${idx}].rules 必须是数组`);
+  });
+  return errors;
+}
+
 /** 校验 parseRules 配置，返回错误列表（空 = 通过） */
 export function validateParseRules(raw: unknown): string[] {
   const errors: string[] = [];

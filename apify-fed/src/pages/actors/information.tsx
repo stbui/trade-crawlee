@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router';
 
 import { DetailSkeleton, useAppThemeColors } from '@/components';
+import { fmtDateTime } from '@/utils/format';
 import { cn } from '@/components/lib/cn';
 import { CARD_PADDED } from '@/components/lib/styles';
 import PageLoader from '@/components/page-loader';
@@ -96,7 +97,7 @@ export default function ActorInformationPage() {
             <div key={v.id || i} className={cn('mb-5', CARD_PADDED)}>
               <div className="mb-1 text-base font-semibold text-body">v{v.version}</div>
               <div className="mb-2 text-sm text-muted">
-                {v.created_at ? new Date(v.created_at).toLocaleString('sv-SE').replace('T', ' ').slice(0, 16) : ''}
+                {v.created_at ? fmtDateTime(v.created_at) : ''}
                 {v.change_note ? ` · ${v.change_note}` : ''}
               </div>
               {inputFields.length > 0 && (

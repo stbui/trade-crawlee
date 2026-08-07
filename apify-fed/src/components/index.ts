@@ -27,7 +27,7 @@ export type { PageTab } from './Page';
 
 // ── 状态徽章 ──
 export { StatusBadgeIcon, STATUS_DISPLAY, getStatusConf } from './StatusBadge';
-export { StatusChip } from './StatusChip';
+export { StatusChip, toneFromStatus } from './StatusChip';
 export type { StatusTone } from './StatusChip';
 
 // ── 批量操作栏 ──

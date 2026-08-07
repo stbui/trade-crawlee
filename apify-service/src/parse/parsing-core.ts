@@ -93,7 +93,9 @@ function parseXPath(xpath: string): XPathExpr {
 
   // 按 / 分割步骤（保留 // 作为 descendant 标记）
   const parts: string[] = [];
-  let i = relative ? 2 : absolute ? 1 : 0;
+  // 绝对路径以 // 开头（如 //h1）→ 起始即 descendant 标记
+  let i = relative ? 2 : absolute ? (expr.startsWith('//') ? 2 : 1) : 0;
+  if (absolute && !relative && expr.startsWith('//')) parts.push('//');
   let current = '';
   while (i < expr.length) {
     if (expr[i] === '/' && i + 1 < expr.length && expr[i + 1] === '/') {
@@ -121,10 +123,9 @@ function parseXPath(xpath: string): XPathExpr {
       continue;
     }
 
-    const prevParts = parts.slice(0, parts.indexOf(part) + 1).filter((p) => p !== '//');
     const isDescendant = parts.indexOf(part) > 0 && parts[parts.indexOf(part) - 1] === '//';
-    const axis: 'child' | 'descendant' = steps.length > 0 && isDescendant ? 'descendant' : 'child';
-    void prevParts;
+    // '//' 标记不产生 step，故开头 // 时 isDescendant 已足够判断（steps.length 会误判）
+    const axis: 'child' | 'descendant' = isDescendant ? 'descendant' : 'child';
 
     // 解析标签名
     let tag = '*';
@@ -475,7 +476,9 @@ function buildSelectorPattern(selector: string): string {
   }
 
   const tagPattern = tag === '*' ? '[a-zA-Z0-9]+' : escapeRegex(tag);
-  let pattern = `<${tagPattern}[^>]*`;
+  // lookahead 必须位于 [^>]* 之前：谓词断言从标签名后即可查看全部属性，
+  // 放在 [^>]* 之后会因贪婪消费导致断言永远失败（属性已被吞掉）
+  let pattern = `<${tagPattern}`;
   for (const cls of classNames) pattern += `(?=[^>]*\\b${escapeRegex(cls)}\\b)`;
   if (id) pattern += `(?=[^>]*\\s+id\\s*=\\s*["']${escapeRegex(id)}["'])`;
   for (const attr of attrs) {
@@ -487,9 +490,9 @@ function buildSelectorPattern(selector: string): string {
   }
 
   if (tag === 'br' || tag === 'img' || tag === 'input') {
-    pattern += '>';
+    pattern += '[^>]*>';
   } else {
-    pattern += `>([^<]*)<\\/${tagPattern}>`;
+    pattern += `[^>]*>([^<]*)<\\/${tagPattern}>`;
   }
   return pattern;
 }
@@ -548,9 +551,10 @@ function buildItemBlockPattern(selector: string): string {
   let cm;
   while ((cm = classRegex.exec(cleanSelector)) !== null) classNames.push(cm[1]);
 
-  let pattern = `<${escapeRegex(tag)}[^>]*`;
+  let pattern = `<${escapeRegex(tag)}`;
   for (const cls of classNames) pattern += `(?=[^>]*\\b${escapeRegex(cls)}\\b)`;
-  pattern += `>((?:(?!<\\/${escapeRegex(tag)}>).|\\n)*)<\\/${escapeRegex(tag)}>`;
+  // [\s\S] 而非 .|\n：. 不匹配 \r（CRLF 换行快照会导致块提取整体失败）
+  pattern += `[^>]*>((?:(?!<\\/${escapeRegex(tag)}>)[\\s\\S])*)<\\/${escapeRegex(tag)}>`;
   return pattern;
 }
 
@@ -611,7 +615,52 @@ export function castField(
   }
 }
 
-/** 从 HTML 中提取单个字段值（含类型转换与默认值） */
+/**
+ * 定位首个匹配 CSS 选择器的 DOM 节点（支持 tag/class/id/属性，层叠式）
+ * DOM 定位天然处理嵌套标签，弥补正则块匹配截断在首个闭合标签的问题
+ */
+function findFirstCssNode(root: DomNode, selector: string): DomNode | null {
+  const clean = selector.trim();
+  const tagMatch = clean.match(/^([a-zA-Z0-9*]+)/);
+  const tag = tagMatch ? tagMatch[1] : '*';
+  const classes = new Set<string>();
+  const classRegex = /\.([a-zA-Z0-9_-]+)/g;
+  let cm;
+  while ((cm = classRegex.exec(clean)) !== null) classes.add(cm[1]);
+  const idMatch = clean.match(/#([a-zA-Z0-9_-]+)/);
+  const id = idMatch ? idMatch[1] : '';
+  const attrs: { name: string; value?: string }[] = [];
+  const attrRegex = /\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]*)["']?)?\]/g;
+  let am;
+  while ((am = attrRegex.exec(clean)) !== null) {
+    attrs.push({ name: am[1], value: am[2] || undefined });
+  }
+
+  const matches = (node: DomNode): boolean => {
+    if (tag !== '*' && node.tagName !== tag) return false;
+    if (id && node.attrs.id !== id) return false;
+    for (const cls of classes) {
+      if (!(` ${node.attrs.class || ''} `.includes(` ${cls} `))) return false;
+    }
+    for (const a of attrs) {
+      if (a.value !== undefined ? node.attrs[a.name] !== a.value : node.attrs[a.name] === undefined) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const stack = [...root.children];
+  while (stack.length) {
+    const node = stack.shift()!;
+    if (matches(node)) return node;
+    stack.unshift(...node.children);
+  }
+  return null;
+}
+
+/**
+ * 从 HTML 中提取单个字段值（含类型转换与默认值） */
 export function extractFieldValue(html: string, field: ParseFieldLike): unknown {
   let raw: string | null = null;
   const attribute = field.attribute || 'text';
@@ -634,13 +683,19 @@ export function extractFieldValue(html: string, field: ParseFieldLike): unknown 
         raw = null;
       }
     } else {
-      // CSS 取块：正则匹配整个标签块
+      // CSS 取块：DOM 定位（支持嵌套 div + CRLF），失败回退正则
       try {
-        const blockRegex = new RegExp(buildItemBlockPattern(field.selector), 'gi');
-        const m = blockRegex.exec(html);
-        raw = m ? m[1] || m[0] : null;
+        const dom = parseHtmlToDom(html);
+        const node = findFirstCssNode(dom, field.selector);
+        raw = node ? serializeNode(node) : null;
       } catch {
-        raw = null;
+        try {
+          const blockRegex = new RegExp(buildItemBlockPattern(field.selector), 'gi');
+          const m = blockRegex.exec(html);
+          raw = m ? m[1] || m[0] : null;
+        } catch {
+          raw = null;
+        }
       }
     }
   } else {

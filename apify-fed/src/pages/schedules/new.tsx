@@ -39,15 +39,15 @@ export default function ScheduleNewPage() {
 
       const actionItems: ScheduleAction[] = actions.map(a => ({
         type: a.type,
-        ...(a.type === 'RUN_ACTOR' ? { actorId: a.actorId } : { actorTaskId: a.actorTaskId }),
+        ...(a.type === 'RUN_ACTOR' ? { actorId: a.actorId } : a.type === 'RUN_CRAWLER' ? { crawlerId: a.crawlerId } : { actorTaskId: a.actorTaskId }),
         input: a.input ? JSON.parse(a.input) : {},
       }));
 
       const validActions = actionItems.filter(a =>
-        (a.type === 'RUN_ACTOR' && a.actorId) || (a.type === 'RUN_ACTOR_TASK' && a.actorTaskId),
+        (a.type === 'RUN_ACTOR' && a.actorId) || (a.type === 'RUN_ACTOR_TASK' && a.actorTaskId) || (a.type === 'RUN_CRAWLER' && a.crawlerId),
       );
       if (validActions.length === 0) {
-        message.error('请至少添加一个完整的执行动作（Actor 或 Task）');
+        message.error('请至少添加一个完整的执行动作（Actor / Task / 爬虫）');
         setSubmitting(false);
         return;
       }

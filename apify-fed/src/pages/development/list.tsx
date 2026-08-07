@@ -9,16 +9,16 @@
 
 import { PlusOutlined, SearchOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useList } from '@refinedev/core';
-import { App, Table, Typography, Button, Space, Flex, Input, Tag, Empty, Avatar, Select, Card, Tooltip } from 'antd';
+import { Table, Typography, Button, Space, Flex, Input, Tag, Empty, Avatar, Select, Card, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BulkActionBar, StatusBadgeIcon, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
+import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { fmtDateTime } from '@/utils/format';
 import type { Actor } from '@/types';
-import { apiFetch } from '@/lib/api-client';
 
 const { Text } = Typography;
 
@@ -31,17 +31,11 @@ const STATUS_FILTERS = [
   { value: 'pending', label: '等待中' },
 ];
 
-/** 时间格式化 */
-function fmtTime(t: string): string {
-  if (!t) return '—';
-  return dayjs(t).format('YYYY-MM-DD HH:mm');
-}
-
 // ─── 表格组件 ───
 
 export function DevelopmentTable() {
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { confirmDelete, confirmBatchDelete } = useDeleteConfirm();
 
   // ── Refine useList：获取执行器列表 ──
   const { query: __q, result: __r } = useList<Actor>({ resource: 'actors', pagination: { mode: 'off' } });
@@ -69,40 +63,23 @@ export function DevelopmentTable() {
 
   /** 单个删除 */
   const handleDeleteActor = useCallback((record: Actor) => {
-    modal.confirm({
-      title: '删除执行器',
-      content: `确定删除「${record.name}」吗？此操作不可撤销。`,
-      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
-      onOk: async () => {
-        try {
-          await apiFetch(`/v2/acts/${record.id}`, { method: 'DELETE' });
-          message.success('已删除');
-          refetch();
-        } catch { /* apiFetch 已提示错误 */ }
-      },
+    confirmDelete({
+      subject: '执行器',
+      name: record.name,
+      apiUrl: `/v2/acts/${record.id}`,
+      onDone: refetch,
     });
-  }, [message, modal, refetch]);
+  }, [confirmDelete, refetch]);
 
   /** 批量删除 */
-  const handleBatchDelete = useCallback(async () => {
-    modal.confirm({
-      title: '批量删除',
-      content: `确定删除选中的 ${selectedRowKeys.length} 个执行器吗？`,
-      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
-      onOk: async () => {
-        let success = 0;
-        for (const id of selectedRowKeys) {
-          try {
-            await apiFetch(`/v2/acts/${id}`, { method: 'DELETE' });
-            success++;
-          } catch { /* 忽略 */ }
-        }
-        message.success(`已删除 ${success} 个执行器`);
-        setSelectedRowKeys([]);
-        refetch();
-      },
+  const handleBatchDelete = useCallback(() => {
+    confirmBatchDelete({
+      subject: '执行器',
+      apiUrl: (id) => `/v2/acts/${id}`,
+      ids: selectedRowKeys as string[],
+      onDone: () => { setSelectedRowKeys([]); refetch(); },
     });
-  }, [selectedRowKeys, modal, message, refetch]);
+  }, [selectedRowKeys, confirmBatchDelete, refetch]);
 
   const bulkActions: BulkAction[] = useMemo(
     () => [{ label: '删除选中', onClick: handleBatchDelete, danger: true }],
@@ -139,12 +116,12 @@ export function DevelopmentTable() {
     {
       title: '创建时间', key: 'createdAt', width: 150,
       sorter: (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
-      render: (_, record) => <Text type="secondary">{fmtTime(record.createdAt)}</Text>,
+      render: (_, record) => <Text type="secondary">{fmtDateTime(record.createdAt)}</Text>,
     },
     {
       title: '修改时间', key: 'updatedAt', width: 150,
       sorter: (a, b) => new Date(a.modifiedAt || 0).getTime() - new Date(b.modifiedAt || 0).getTime(),
-      render: (_, record) => <Text type="secondary">{fmtTime(record.modifiedAt)}</Text>,
+      render: (_, record) => <Text type="secondary">{fmtDateTime(record.modifiedAt)}</Text>,
     },
     {
       title: '默认构建', key: 'version', width: 120,
@@ -164,7 +141,7 @@ export function DevelopmentTable() {
     {
       title: '上次运行', key: 'lastRunAt', width: 150,
       sorter: (a, b) => (a.lastRunAt || '').localeCompare(b.lastRunAt || ''),
-      render: (_, record) => <Text type="secondary">{fmtTime(record.lastRunAt)}</Text>,
+      render: (_, record) => <Text type="secondary">{fmtDateTime(record.lastRunAt)}</Text>,
     },
     {
       title: '运行状态', key: 'lastRunStatus', width: 110,

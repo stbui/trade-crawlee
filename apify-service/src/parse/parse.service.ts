@@ -1,18 +1,24 @@
 /**
  * 离线解析服务（模块 B）
  *
- * 职责：读取本地快照 → 按 parseRules 批量抽取结构化数据 → 幂等写 dataset
+ * 职责：读取本地快照 → 按解析任务（parseTasks）批量抽取结构化数据 → 幂等写各自 dataset
  * - 纯离线：不发起任何网络请求（重定向/编码全部来自快照元数据）
- * - 幂等：dataset 已有 (dataset_id, hash) 去重；快照 parse_status 追踪
+ * - 幂等：dataset 已有 (dataset_id, hash) 去重；快照 parse_state（每快照 × 每任务）追踪
  * - 全量重放：站点改版后修改规则 → full 模式重放历史快照，零重新抓取
  * - 列表规则产出的详情链接回注 frontier（采集-解析闭环）
+ * - 多任务：同一快照可被多个任务各自抽取（任务过滤 urlPattern/categoryPatterns 前置）；
+ *   task 'default' 与快照 parse_status 列镜像（旧 UI/API 兼容）
  */
 import { Injectable, Logger } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { DatabaseService } from '../database/database.service';
+import { apifyRunTable } from '../database/schema';
 import { SnapshotService } from '../snapshot/snapshot.service';
 import { FrontierService } from '../crawl/frontier.service';
 import { CrawlService } from '../crawl/crawl.service';
 import { DatasetService } from '../datasets/datasets.service';
 import { parseParseRules, matchRule, ParseRule } from './parse-rules';
+import { CategoryRule, categorizeUrl, parseCategoryRules } from '../crawl/category';
 import { extractFieldsFromHtml, extractAll } from './parsing-core';
 
 /** 解析阶段结果统计 */
@@ -26,6 +32,63 @@ export interface ParsePhaseResult {
   linksFound: number; // 列表规则发现链接数
 }
 
+/** 解析任务配置（来自 httpTemplate.parseTasks） */
+export interface ParseTaskConfig {
+  id: string;
+  name: string;
+  description?: string;
+  enabled?: boolean;
+  /** URL 正则过滤（可选） */
+  urlPattern?: string;
+  /** 菜单分类前缀过滤（可选，任一前缀命中即通过） */
+  categoryPatterns?: string[];
+  rules: ParseRule[];
+}
+
+/** 从 httpTemplate.parseTasks 解析任务列表（容错 + enabled 过滤 + requestedIds 收窄） */
+export function resolveParseTasks(
+  raw: unknown,
+  requestedIds?: string[],
+): { tasks: ParseTaskConfig[]; ignored: string[] } {
+  const tasks: ParseTaskConfig[] = [];
+  const source = Array.isArray(raw) ? raw : [];
+  const seen = new Set<string>();
+  for (const t of source) {
+    if (!t || typeof t !== 'object') continue;
+    const r = t as Record<string, any>;
+    if (typeof r.id !== 'string' || !r.id) continue;
+    if (r.enabled === false) continue;
+    if (seen.has(r.id)) continue; // 重复 id 取首个
+    seen.add(r.id);
+    const categoryPatterns = Array.isArray(r.categoryPatterns)
+      ? r.categoryPatterns.filter((x: unknown): x is string => typeof x === 'string' && !!x)
+      : undefined;
+    tasks.push({
+      id: r.id,
+      name: typeof r.name === 'string' && r.name ? r.name : r.id,
+      description: typeof r.description === 'string' ? r.description : undefined,
+      enabled: true,
+      urlPattern: typeof r.urlPattern === 'string' && r.urlPattern ? r.urlPattern : undefined,
+      categoryPatterns,
+      rules: parseParseRules(r.rules),
+    });
+  }
+  let selected = tasks;
+  const ignored: string[] = [];
+  if (requestedIds && requestedIds.length) {
+    const want = new Set(requestedIds);
+    selected = tasks.filter((t) => want.has(t.id));
+    for (const id of requestedIds) {
+      if (!selected.some((t) => t.id === id)) ignored.push(id);
+    }
+  }
+  return { tasks: selected, ignored };
+}
+
+const zeroStats = (): ParsePhaseResult => ({
+  total: 0, done: 0, skipped: 0, failed: 0, newItems: 0, duplicateItems: 0, linksFound: 0,
+});
+
 @Injectable()
 export class ParseService {
   private readonly logger = new Logger(ParseService.name);
@@ -35,12 +98,14 @@ export class ParseService {
     private readonly frontierService: FrontierService,
     private readonly crawlService: CrawlService,
     private readonly datasetService: DatasetService,
+    private readonly databaseService: DatabaseService,
   ) {}
 
   /**
-   * 批量解析阶段：
-   * - mode 'full' → 全量重放（历史快照全部重新解析，规则迭代场景）
-   * - mode 其他/缺省 → 增量（仅 parse_status=pending 的快照）
+   * 批量解析阶段（多任务编排）：
+   * - input.tasks 收窄任务列表；缺省跑全部 enabled 任务
+   * - 每个任务独立扫描、独立 dataset、独立统计；task 'default' 与快照 parse_status 列镜像
+   * - 展示 dataset（run.dataset_id 单次回写）：default 任务 → results-<crawlerId>，否则第一个任务
    */
   async runParsePhase(
     actor: any,
@@ -48,51 +113,126 @@ export class ParseService {
     input: any,
     datasetId: string,
   ): Promise<ParsePhaseResult> {
-    const config = parseParseRules((actor.httpTemplate || {}).parseRules);
+    const categoryRules = parseCategoryRules((actor.httpTemplate || {}).categoryRules);
     const siteConfig = (actor.httpTemplate || {}).site || {};
     const allowedDomains = Array.isArray(siteConfig.allowedDomains) && siteConfig.allowedDomains.length
       ? siteConfig.allowedDomains
       : [];
     const respectRobots = typeof siteConfig.respectRobots === 'boolean' ? siteConfig.respectRobots : true;
 
-    // 全量重放：input.full === true（parse 端点）或 input.mode === 'full'（采集编排模式）
-    const mode = input?.full === true || input?.mode === 'full' ? 'full' : 'incremental';
-    const stats: ParsePhaseResult = {
-      total: 0, done: 0, skipped: 0, failed: 0,
-      newItems: 0, duplicateItems: 0, linksFound: 0,
-    };
+    const requested = Array.isArray(input?.tasks)
+      ? input.tasks.filter((t: unknown): t is string => typeof t === 'string')
+      : typeof input?.tasks === 'string'
+        ? [input.tasks]
+        : undefined;
+    // 兼容兜底：parseTasks 缺失（老 actorJson / 旧调用方）→ 单组 parseRules 合成 default 任务
+    let rawTasks = (actor.httpTemplate || {}).parseTasks;
+    if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
+      const legacyRules = (actor.httpTemplate || {}).parseRules;
+      if (Array.isArray(legacyRules) && legacyRules.length) {
+        rawTasks = [{ id: 'default', name: '默认解析', rules: legacyRules }];
+      }
+    }
+    const { tasks, ignored } = resolveParseTasks(rawTasks, requested);
+    for (const id of ignored) {
+      this.logger.warn(`解析任务不存在或未启用，跳过: ${id} (site=${actor.id})`);
+    }
+    if (!tasks.length) {
+      this.logger.log(`无解析任务（或指定任务不存在）: site=${actor.id}, run=${runId}`);
+      return zeroStats();
+    }
 
-    // 解析目标：actor 级固定 dataset（资讯库，跨 run 幂等积累）。
-    // 同一快照重复解析 → 同 (dataset_id, hash) → 去重命中 → 0 新增（重放不产生堆积）
-    const targetName = `results-${actor.id}`;
-    let targetDatasetId =
-      (await this.datasetService.getDatasetByName(targetName))?.id ?? '';
-    if (!targetDatasetId) {
-      targetDatasetId = (
-        await this.datasetService.createDataset({ name: targetName, actorId: actor.id })
+    // 展示 dataset 解析（单次）：default 任务 → results-<crawlerId>（保持 run 详情页联动），
+    // 否则第一个任务 → results-<crawlerId>-<taskId>
+    const displayTask = tasks.find((t) => t.id === 'default') ?? tasks[0];
+    const displayName = displayTask.id === 'default'
+      ? `results-${actor.id}`
+      : `results-${actor.id}-${displayTask.id}`;
+    let displayDatasetId = (await this.datasetService.getDatasetByName(displayName))?.id ?? '';
+    if (!displayDatasetId) {
+      displayDatasetId = (
+        await this.datasetService.createDataset({ name: displayName, actorId: actor.id })
       ).id;
-      this.logger.log(`创建解析目标 dataset: ${targetName} (${targetDatasetId})`);
+      this.logger.log(`创建解析目标 dataset: ${displayName} (${displayDatasetId})`);
     }
-    if (targetDatasetId !== datasetId) {
-      this.logger.log(`解析写入 actor 固定 dataset: ${targetName}, 而非 run dataset`);
+    if (displayDatasetId !== datasetId) {
+      this.logger.log(`解析写入展示 dataset: ${displayName}, 而非 run dataset`);
+      // 同步 run.dataset_id：展示 dataset 即 run 详情页数据集，重建后必须回写，
+      // 否则 run 详情页读旧（可能已删除）dataset 显示空数据
+      try {
+        const drizzle = await this.databaseService.getDb();
+        await drizzle.update(apifyRunTable)
+          .set({ dataset_id: displayDatasetId })
+          .where(eq(apifyRunTable.id, runId))
+          .execute();
+      } catch (err: unknown) {
+        this.logger.warn(
+          `run.dataset_id 回写失败: run=${runId}, ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
 
-    if (mode === 'full' && !config.length) {
-      this.logger.log(`全量重放但无 parseRules: site=${actor.id}`);
+    const aggregate = zeroStats();
+    for (const task of tasks) {
+      const r = await this.runParseTask(
+        actor, runId, input, task, displayDatasetId,
+        categoryRules, allowedDomains, respectRobots,
+      );
+      aggregate.total += r.total;
+      aggregate.done += r.done;
+      aggregate.skipped += r.skipped;
+      aggregate.failed += r.failed;
+      aggregate.newItems += r.newItems;
+      aggregate.duplicateItems += r.duplicateItems;
+      aggregate.linksFound += r.linksFound;
+      this.logger.log(
+        `解析任务完成: site=${actor.id}, run=${runId}, task=${task.id}(${task.name}), ` +
+          `total=${r.total}, done=${r.done}, skipped=${r.skipped}, failed=${r.failed}, ` +
+          `newItems=${r.newItems}, duplicate=${r.duplicateItems}, linksFound=${r.linksFound}`,
+      );
     }
 
-    // 分批扫描（full 全部 / incremental 仅 pending）
-    // 统一用 id 游标分页：parseOne 边处理边把行改出 pending，
-    // offset 分页会因集合缩小而跳行；游标按 id 升序稳定翻页不重不漏
+    this.logger.log(
+      `解析阶段完成: site=${actor.id}, run=${runId}, tasks=${tasks.map((t) => t.id).join(',')}, ` +
+        `total=${aggregate.total}, done=${aggregate.done}, skipped=${aggregate.skipped}, ` +
+        `failed=${aggregate.failed}, newItems=${aggregate.newItems}, duplicate=${aggregate.duplicateItems}, ` +
+        `linksFound=${aggregate.linksFound}`,
+    );
+    return aggregate;
+  }
+
+  /** 单任务解析：目标 dataset（default → 展示 dataset；其他 → results-<id>-<taskId>）+ 任务态扫描 */
+  private async runParseTask(
+    actor: any,
+    runId: string,
+    input: any,
+    task: ParseTaskConfig,
+    displayDatasetId: string,
+    categoryRules: CategoryRule[] | null,
+    allowedDomains: string[],
+    respectRobots: boolean,
+  ): Promise<ParsePhaseResult> {
+    const stats = zeroStats();
+    // 全量重放：input.full === true（parse 端点）或 input.mode === 'full'（采集编排模式）
+    const full = input?.full === true || input?.mode === 'full';
+
+    // 任务 dataset：default 与展示 dataset 合一；其他任务各自独立 dataset（按 (dataset_id, hash) 幂等去重）
+    const taskDatasetId = task.id === 'default'
+      ? displayDatasetId
+      : await this.ensureTaskDataset(actor.id, task.id);
+
+    // 分批扫描（full 全部 / incremental 仅 pending+failed）——parseOne 边处理边写任务态，
+    // 游标按 id 升序稳定翻页不重不漏（任务态缺失行 = pending 惰性纳入）
     const batchSize = 100;
     let cursor = '';
     while (true) {
-      // 增量模式：pending + failed 都纳入 —— 解析失败不再终态，下次 run 自动重试（M7）
       const { rows } = await this.snapshotService.listSnapshots({
         siteId: actor.id,
-        parseStatus: mode === 'full' ? undefined : 'pending',
-        parseFailedIncluded: mode === 'incremental',
+        taskId: task.id,
+        parseStatus: full ? undefined : 'pending',
+        parseFailedIncluded: !full,
         cursor: cursor || undefined,
+        orderById: true, // 全程 id 升序，保证游标翻页不重不漏
         limit: batchSize,
       });
       if (!rows.length) break;
@@ -101,10 +241,12 @@ export class ParseService {
         stats.total++;
         const r = await this.parseOne(
           snapshot.id,
-          config,
+          task,
+          actor.id,
+          categoryRules,
           allowedDomains,
           respectRobots,
-          targetDatasetId,
+          taskDatasetId,
           runId,
         );
         stats[r.outcome]++;
@@ -116,20 +258,63 @@ export class ParseService {
       if (rows.length < batchSize) break;
       cursor = rows[rows.length - 1].id;
     }
-
-    this.logger.log(
-      `解析阶段完成: site=${actor.id}, run=${runId}, mode=${mode}, ` +
-        `total=${stats.total}, done=${stats.done}, skipped=${stats.skipped}, ` +
-        `failed=${stats.failed}, newItems=${stats.newItems}, duplicate=${stats.duplicateItems}, ` +
-        `linksFound=${stats.linksFound}`,
-    );
     return stats;
   }
 
-  /** 解析单条快照，返回结果类别与增量计数；失败隔离（异常不回抛，记入 parse_status） */
+  /** 解析任务 dataset 获取/创建（results-<crawlerId>-<taskId>） */
+  private async ensureTaskDataset(crawlerId: string, taskId: string): Promise<string> {
+    const targetName = `results-${crawlerId}-${taskId}`;
+    let targetDatasetId = (await this.datasetService.getDatasetByName(targetName))?.id ?? '';
+    if (!targetDatasetId) {
+      targetDatasetId = (
+        await this.datasetService.createDataset({ name: targetName, crawlerId })
+      ).id;
+      this.logger.log(`创建解析任务 dataset: ${targetName} (${targetDatasetId})`);
+    }
+    return targetDatasetId;
+  }
+
+  /** 任务级过滤：URL 正则 + 菜单分类前缀（全部提供时须同时满足） */
+  private taskAccepts(task: ParseTaskConfig, url: string, category: string): boolean {
+    if (task.urlPattern) {
+      try {
+        if (!new RegExp(task.urlPattern, 'i').test(url)) return false;
+      } catch {
+        return false;
+      }
+    }
+    if (task.categoryPatterns && task.categoryPatterns.length) {
+      if (!task.categoryPatterns.some((p) => category.startsWith(p))) return false;
+    }
+    return true;
+  }
+
+  /** 状态落库：任务态必写；default 任务镜像快照 parse_status 列（旧 UI/API 兼容） */
+  private async recordParseOutcome(
+    snapshotId: string,
+    task: ParseTaskConfig,
+    crawlerId: string,
+    status: string,
+    extra?: { datasetId?: string; datasetItemId?: string; error?: string },
+  ): Promise<void> {
+    await this.snapshotService.upsertParseTaskState(snapshotId, task.id, crawlerId, status, extra).catch(() => {});
+    if (task.id === 'default') {
+      await this.snapshotService
+        .updateParseStatus(snapshotId, status, {
+          parseError: extra?.error,
+          datasetId: extra?.datasetId,
+          datasetItemId: extra?.datasetItemId,
+        })
+        .catch(() => {});
+    }
+  }
+
+  /** 解析单条快照（某任务视角），返回结果类别与增量计数；失败隔离（异常不回抛，记入任务态） */
   private async parseOne(
     snapshotId: string,
-    rules: ParseRule[],
+    task: ParseTaskConfig,
+    crawlerId: string,
+    categoryRules: CategoryRule[] | null,
     allowedDomains: string[],
     respectRobots: boolean,
     datasetId: string,
@@ -142,17 +327,19 @@ export class ParseService {
       row = content.row;
       body = content.body;
     } catch {
-      await this.snapshotService
-        .updateParseStatus(snapshotId, 'failed', { parseError: '快照文件缺失' })
-        .catch(() => {});
+      await this.recordParseOutcome(snapshotId, task, crawlerId, 'failed', { error: '快照文件缺失' });
       return { outcome: 'failed', newItems: 0, duplicateItems: 0, linksFound: 0 };
     }
 
-    const rule = matchRule(rules, row.url);
+    // 任务过滤（规则匹配前）：URL 正则 + 分类前缀；规则/过滤变更需 full 重放才重新评估
+    if (!this.taskAccepts(task, row.url, row.category)) {
+      await this.recordParseOutcome(snapshotId, task, crawlerId, 'skipped', { error: '不匹配任务过滤' });
+      return { outcome: 'skipped', newItems: 0, duplicateItems: 0, linksFound: 0 };
+    }
+
+    const rule = matchRule(task.rules, row.url);
     if (!rule) {
-      await this.snapshotService
-        .updateParseStatus(snapshotId, 'skipped', { parseError: '无匹配规则' })
-        .catch(() => {});
+      await this.recordParseOutcome(snapshotId, task, crawlerId, 'skipped', { error: '无匹配规则' });
       return { outcome: 'skipped', newItems: 0, duplicateItems: 0, linksFound: 0 };
     }
 
@@ -193,9 +380,10 @@ export class ParseService {
         if (robotsFiltered.length) {
           await this.frontierService.enqueueUrls(row.siteId, robotsFiltered.map((u) => ({
             url: u, referrer: row.url, depth: 1,
+            category: categorizeUrl(u, categoryRules)?.category ?? '',
           })));
         }
-        await this.snapshotService.updateParseStatus(snapshotId, 'done');
+        await this.recordParseOutcome(snapshotId, task, crawlerId, 'done');
         return { outcome: 'done', newItems: 0, duplicateItems: 0, linksFound: robotsFiltered.length };
       }
 
@@ -210,6 +398,13 @@ export class ParseService {
       if (rule.type === 'spa-fallback') {
         item['_spa'] = true;
       }
+      // 菜单分类：URL 确定性推导（同 URL 同分类 → 幂等 hash 安全），
+      // 放 item 顶层供数据集直接消费；无匹配 = 不写入（保持数据干净）
+      const cat = categorizeUrl(row.url, categoryRules);
+      if (cat) {
+        item['category'] = cat.category;
+        item['categoryCodes'] = cat.categoryCodes;
+      }
       // _meta 只用稳定字段（url/snapshotId/sha256/fetchedAt），
       // 保证同一快照重复解析产出相同内容 → dataset 幂等去重命中
       item['_meta'] = {
@@ -222,20 +417,14 @@ export class ParseService {
 
       const hasValue = Object.keys(item).some((k) => item[k] !== null && k !== '_meta');
       if (!hasValue) {
-        await this.snapshotService
-          .updateParseStatus(snapshotId, 'skipped', { parseError: '未抽取到任何字段' })
-          .catch(() => {});
+        await this.recordParseOutcome(snapshotId, task, crawlerId, 'skipped', { error: '未抽取到任何字段' });
         return { outcome: 'skipped', newItems: 0, duplicateItems: 0, linksFound: 0 };
       }
 
-      // 幂等写 dataset（同内容 hash 自动去重，返回 null = 重复；返回对象含 id）
+      // 幂等写任务 dataset（同内容 hash 自动去重，返回 null = 重复；返回对象含 id）
       const result = await this.datasetService.appendDatasetItem(datasetId, item, runId);
       const itemId = result?.id ?? '';
-      await this.snapshotService
-        .updateParseStatus(snapshotId, 'done', { datasetId, datasetItemId: itemId })
-        .catch((err: unknown) => {
-          this.logger.error(`快照状态回写失败: snapshot=${snapshotId}, ${err instanceof Error ? err.message : String(err)}`);
-        });
+      await this.recordParseOutcome(snapshotId, task, crawlerId, 'done', { datasetId, datasetItemId: itemId });
       return {
         outcome: 'done',
         newItems: result ? 1 : 0,
@@ -244,9 +433,7 @@ export class ParseService {
       };
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      await this.snapshotService
-        .updateParseStatus(snapshotId, 'failed', { parseError: errMsg.slice(0, 500) })
-        .catch(() => {});
+      await this.recordParseOutcome(snapshotId, task, crawlerId, 'failed', { error: errMsg.slice(0, 500) });
       return { outcome: 'failed', newItems: 0, duplicateItems: 0, linksFound: 0 };
     }
   }

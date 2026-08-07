@@ -15,32 +15,10 @@ import type { TableProps } from 'antd';
 import { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { authHeaders } from '@/lib/api-client';
+import { getStatusConf } from '@/components';
+import { fmtBytes, fmtDateTime, fmtDuration } from '@/utils/format';
 
 const PAGE_SIZE = 20;
-
-const STATUS_CONF: Record<string, { color: string; label: string }> = {
-  succeeded: { color: 'green', label: '成功' },
-  failed: { color: 'red', label: '失败' },
-  building: { color: 'blue', label: '构建中' },
-  aborted: { color: 'orange', label: '已中止' },
-};
-
-/** ISO 时间 → 上海时间 YYYY-MM-DD HH:mm */
-function fmtTime(t: string | undefined | null): string {
-  if (!t) return '—';
-  const d = new Date(t);
-  return d.toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).replace('T', ' ').slice(0, 16);
-}
-
-/** ms → 人类可读耗时 */
-function fmtDuration(ms: number | undefined | null): string {
-  if (ms == null) return '—';
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}s`;
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}m${s > 0 ? `${s  }s` : ''}`;
-}
 
 interface BuildItem {
   id?: string
@@ -127,7 +105,7 @@ export default function ActorBuildsPage() {
   const getStatusInfo = (b: BuildItem) => {
     const isSuccess = b.type === 'build_success' || b.status === 'succeeded';
     const isFail = b.type === 'build_failed' || b.status === 'failed';
-    return isSuccess ? STATUS_CONF.succeeded : isFail ? STATUS_CONF.failed : STATUS_CONF.building;
+    return isSuccess ? getStatusConf('succeeded') : isFail ? getStatusConf('failed') : getStatusConf('building');
   };
 
   const columns: TableProps<BuildItem>['columns'] = [
@@ -146,7 +124,7 @@ export default function ActorBuildsPage() {
       width: 90,
       render: (_, record) => {
         const sc = getStatusInfo(record);
-        return <Tag color={sc.color}>{sc.label}</Tag>;
+        return <Tag color={sc.status}>{sc.label}</Tag>;
       },
     },
     {
@@ -164,7 +142,7 @@ export default function ActorBuildsPage() {
         new Date(a.startedAt || a.createdAt || 0).getTime() - new Date(b.startedAt || b.createdAt || 0).getTime(),
       render: (_, record) => (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {fmtTime(record.startedAt || record.createdAt)}
+          {fmtDateTime(record.startedAt || record.createdAt, { timeZone: 'Asia/Shanghai' })}
         </Typography.Text>
       ),
     },
@@ -174,7 +152,7 @@ export default function ActorBuildsPage() {
       width: 150,
       render: (_, record) => (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {fmtTime(record.finishedAt)}
+          {fmtDateTime(record.finishedAt, { timeZone: 'Asia/Shanghai' })}
         </Typography.Text>
       ),
     },
@@ -192,7 +170,7 @@ export default function ActorBuildsPage() {
       align: 'right',
       render: (_, record) => (
         <Typography.Text type="secondary">
-          {record.imageSize ? `${(record.imageSize / 1024 / 1024).toFixed(1)} MB` : '-'}
+          {record.imageSize ? fmtBytes(record.imageSize) : '-'}
         </Typography.Text>
       ),
     },
