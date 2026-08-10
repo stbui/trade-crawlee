@@ -7,6 +7,7 @@
  * - POST /v2/users/register → 注册
  */
 
+import { api } from "@/utils/resource";
 import type { AuthProvider } from '@refinedev/core';
 import { apiFetch, apiFetchSilent, getToken, setToken, authHeaders } from '../lib/api-client';
 
@@ -18,7 +19,7 @@ async function getAuthMe(): Promise<any | null> {
   const token = getToken();
   if (!token) return null;
   if (authMeCache && Date.now() < authMeCache.expiresAt) return authMeCache.data;
-  const data = await apiFetchSilent<any>('/v2/users/me');
+  const data = await apiFetchSilent<any>(api.me);
   authMeCache = { data, expiresAt: Date.now() + AUTH_CACHE_TTL };
   return data;
 }
@@ -27,7 +28,7 @@ export const authProvider: AuthProvider = {
   /** 登录 */
   login: async (params) => {
     try {
-      const data = await apiFetch<{ token: string; user: unknown }>('/v2/users/login', {
+      const data = await apiFetch<{ token: string; user: unknown }>(api.login, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ username: params.username, password: params.password }),
@@ -75,7 +76,7 @@ export const authProvider: AuthProvider = {
   /** 注册 */
   register: async (params) => {
     try {
-      await apiFetch('/v2/users/register', {
+      await apiFetch(api.register, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ username: params.username, email: params.email, password: params.password }),

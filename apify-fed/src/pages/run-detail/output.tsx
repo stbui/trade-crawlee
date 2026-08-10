@@ -1,3 +1,4 @@
+import { api } from "@/utils/resource";
 import { getToken } from '../../lib/api-client';
 'use client';
 
@@ -382,7 +383,7 @@ export function Output(props: OutputTabProps) {
 
         {datasetId && (
           <Link
-            href={`/v2/datasets/${datasetId}/items/download?format=html&view=${viewKey}&limit=1000&clean=true&token=${getToken()}`}
+            href={`${api.datasetItemsDownload(datasetId)}?format=html&view=${viewKey}&limit=1000&clean=true&token=${getToken()}`}
             target="_blank"
             rel="noopener noreferrer"
           >

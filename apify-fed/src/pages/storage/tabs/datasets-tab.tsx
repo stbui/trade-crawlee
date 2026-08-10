@@ -14,6 +14,7 @@ import type { BulkAction } from '@/components';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import type { Dataset } from '@/types';
 import { getToken } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 
 import { EXPORT_FORMATS } from '../constants';
 import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
@@ -37,7 +38,7 @@ export default function DatasetsTab() {
     confirmDelete({
       subject: '数据集',
       name: name || id,
-      apiUrl: `/v2/datasets/${id}`,
+      apiUrl: api.dataset(id),
       onDone: refresh,
     });
   }, [confirmDelete, refresh]);
@@ -48,7 +49,7 @@ export default function DatasetsTab() {
     if (!selectedRowKeys.length) return;
     confirmBatchDelete({
       subject: '数据集',
-      apiUrl: (id) => `/v2/datasets/${id}`,
+      apiUrl: api.dataset,
       ids: selectedRowKeys as string[],
       onDone: () => { setSelectedRowKeys([]); refresh(); },
     });
@@ -57,7 +58,7 @@ export default function DatasetsTab() {
   /* ── 导出 ── */
 
   const handleExport = useCallback((id: string, fmt: string) => {
-    window.open(`/v2/datasets/${id}/items/download?format=${fmt}&token=${getToken()}`, '_blank');
+    window.open(`${api.datasetDownload(id, fmt)}&token=${getToken()}`, '_blank');
   }, []);
 
   /* ── 列定义 ── */

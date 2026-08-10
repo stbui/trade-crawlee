@@ -4,6 +4,7 @@
  * Apify Actor 详情页容器（已迁移至 Refine 数据层）
  */
 
+import { api } from "@/utils/resource";
 import {
   ArrowLeftOutlined, CaretRightOutlined, CodeOutlined, SettingOutlined, DatabaseOutlined, DeploymentUnitOutlined,
   ApiOutlined, InfoCircleOutlined, FormOutlined, BarsOutlined,
@@ -128,7 +129,7 @@ function CreateActorView() {
     if (!newName.trim()) return;
     setCreating(true);
     try {
-      const j = await apiFetch<{ id: string }>('/v2/acts', {
+      const j = await apiFetch<{ id: string }>(api.acts, {
         method: 'POST',
         body: JSON.stringify({
           name: newName.trim(),

@@ -30,6 +30,13 @@ function makeServices() {
       createDataset: jest.fn().mockResolvedValue({ id: 'ds-created' }),
       appendDatasetItem: jest.fn().mockResolvedValue({ id: 'item' }),
     },
+    attachmentService: {
+      recordAttachments: jest.fn().mockResolvedValue(undefined),
+      downloadPending: jest.fn().mockResolvedValue({ downloaded: 0, failed: 0, skipped: 0 }),
+    },
+    tenderIndexService: {
+      upsert: jest.fn().mockResolvedValue(undefined),
+    },
   };
 }
 
@@ -40,6 +47,8 @@ function makeSvc(s: Services) {
     s.crawlService as any,
     s.datasetService as any,
     { getDb: jest.fn().mockResolvedValue({ update: jest.fn().mockReturnValue({ set: jest.fn().mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) }) }) }) } as any,
+    s.attachmentService as any,
+    s.tenderIndexService as any,
   );
 }
 

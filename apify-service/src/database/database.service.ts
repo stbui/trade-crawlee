@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { drizzle, LibSQLDatabase } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
 import { migrateSiteActorToCrawler, buildDefaultParseTask } from '../crawl/crawler-migration';
+import { backfillTenderTemplate } from '../crawl/tender-backfill';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as schema from './schema';
@@ -93,10 +94,19 @@ export class DatabaseService implements OnModuleDestroy {
     const isTurso = !!process.env.TURSO_DATABASE_URL;
 
     try {
-      // 本地模式设置 WAL 和同步模式
+      // 本地模式 SQLite 性能 PRAGMA
       if (!isTurso) {
         await this.client.execute('PRAGMA journal_mode = WAL');
-        await this.client.execute('PRAGMA synchronous = FULL');
+        // WAL 下 NORMAL 足够安全（崩溃仅丢最近提交，不损坏）；FULL 每事务 fsync 偏慢
+        await this.client.execute('PRAGMA synchronous = NORMAL');
+        // 并发写等待：避免 SQLITE_BUSY（多 run 并发导入 manifest 时频繁触发）
+        await this.client.execute('PRAGMA busy_timeout = 10000');
+        // 页缓存 16MB（默认 2MB），快照/URL 大表扫描受益
+        await this.client.execute('PRAGMA cache_size = -16384');
+        // 内存临时表（排序/分组）
+        await this.client.execute('PRAGMA temp_store = MEMORY');
+        // mmap 读（大表顺序扫描提速）
+        await this.client.execute('PRAGMA mmap_size = 268435456');
       }
 
       // Apify 核心表
@@ -154,6 +164,18 @@ export class DatabaseService implements OnModuleDestroy {
 
         // 整站采集：解析任务状态（每快照 × 每任务；无行 = pending）
         `CREATE TABLE IF NOT EXISTS apify_parse_state (id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL, task_id TEXT NOT NULL, crawler_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', dataset_id TEXT DEFAULT '', dataset_item_id TEXT DEFAULT '', error TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+
+        // 政务平台：场景模板（内置模板种子 + 未来自定义模板）
+        `CREATE TABLE IF NOT EXISTS gov_template (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', scenario TEXT NOT NULL, config TEXT NOT NULL DEFAULT '{}', builtin INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+
+        // 政务平台：附件索引（解析阶段识别 → 下载 worker 落盘）
+        `CREATE TABLE IF NOT EXISTS apify_attachment (id TEXT PRIMARY KEY, crawler_id TEXT NOT NULL DEFAULT '', snapshot_id TEXT NOT NULL DEFAULT '', dataset_item_id TEXT NOT NULL DEFAULT '', url TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', stored_path TEXT DEFAULT '', size INTEGER NOT NULL DEFAULT 0, mime_type TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', error TEXT DEFAULT '', downloaded_at TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+
+        // 政务平台：质检报告（解析 run 后自动生成）
+        `CREATE TABLE IF NOT EXISTS apify_quality_report (id TEXT PRIMARY KEY, crawler_id TEXT NOT NULL DEFAULT '', run_id TEXT NOT NULL DEFAULT '', scenario TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pass', metrics TEXT NOT NULL DEFAULT '{}', thresholds TEXT NOT NULL DEFAULT '{}', issues TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL)`,
+
+        // 招投标垂直：公告索引（项目关联/多维筛选/导出台账）
+        `CREATE TABLE IF NOT EXISTS apify_tender_item (id TEXT PRIMARY KEY, dataset_item_id TEXT NOT NULL, dataset_id TEXT NOT NULL DEFAULT '', crawler_id TEXT NOT NULL DEFAULT '', region TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', tender_no TEXT NOT NULL DEFAULT '', tender_type TEXT NOT NULL DEFAULT '', publisher TEXT NOT NULL DEFAULT '', publish_at TEXT DEFAULT '', budget_amount REAL NOT NULL DEFAULT 0, win_amount REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
       ];
       for (const sql of TABLE_SQLS) {
         await this.client.execute(sql);
@@ -165,10 +187,13 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE INDEX IF NOT EXISTS idx_apify_actor_status ON apify_actor (status)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_actor_category ON apify_actor (category)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_actor_updated ON apify_actor (updated_at)`,
-        // apify_run
+        // apify_run（运行列表高频：按 actor/crawler + 时间倒序）
         `CREATE INDEX IF NOT EXISTS idx_apify_run_actor ON apify_run (actor_id)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_run_status ON apify_run (status)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_run_created ON apify_run (created_at)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_run_actor_created ON apify_run (actor_id, created_at DESC)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_run_crawler_created ON apify_run (crawler_id, created_at DESC)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_run_task ON apify_run (task_id)`,
         // apify_dataset
         `CREATE INDEX IF NOT EXISTS idx_apify_ds_actor ON apify_dataset (actor_id)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_ds_cleaned ON apify_dataset (cleaned)`,
@@ -220,6 +245,18 @@ export class DatabaseService implements OnModuleDestroy {
         `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_parse_state_snapshot_task ON apify_parse_state (snapshot_id, task_id)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_parse_state_task ON apify_parse_state (task_id, status)`,
         `CREATE INDEX IF NOT EXISTS idx_apify_parse_state_crawler ON apify_parse_state (crawler_id, task_id, status)`,
+        // gov_template
+        `CREATE INDEX IF NOT EXISTS idx_gov_template_scenario ON gov_template (scenario)`,
+        // apify_attachment
+        `CREATE UNIQUE INDEX IF NOT EXISTS uq_apify_attachment_crawler_snapshot_url ON apify_attachment (crawler_id, snapshot_id, url)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_attachment_crawler_status ON apify_attachment (crawler_id, status)`,
+        // apify_quality_report
+        `CREATE INDEX IF NOT EXISTS idx_apify_quality_crawler_created ON apify_quality_report (crawler_id, created_at)`,
+        // apify_tender_item
+        `CREATE INDEX IF NOT EXISTS idx_apify_tender_no ON apify_tender_item (tender_no)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_tender_crawler ON apify_tender_item (crawler_id, created_at)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_tender_type ON apify_tender_item (tender_type)`,
+        `CREATE INDEX IF NOT EXISTS idx_apify_tender_publish ON apify_tender_item (publish_at)`,
       ];
       for (const sql of MIGRATION_SQLS) {
         try {
@@ -254,6 +291,15 @@ export class DatabaseService implements OnModuleDestroy {
         { table: 'apify_task', column: 'crawler_id', sql: `ALTER TABLE apify_task ADD COLUMN crawler_id TEXT DEFAULT ''` },
         // 多解析任务：无默认值 → 存量行 NULL，由下方回填迁移写入 default 任务
         { table: 'apify_crawler', column: 'parse_tasks', sql: `ALTER TABLE apify_crawler ADD COLUMN parse_tasks TEXT` },
+        // 政务平台：模板溯源 / 附件规则 / 质检阈值
+        { table: 'apify_crawler', column: 'template_id', sql: `ALTER TABLE apify_crawler ADD COLUMN template_id TEXT NOT NULL DEFAULT ''` },
+        { table: 'apify_crawler', column: 'attachment_rules', sql: `ALTER TABLE apify_crawler ADD COLUMN attachment_rules TEXT NOT NULL DEFAULT '[]'` },
+        { table: 'apify_crawler', column: 'quality_thresholds', sql: `ALTER TABLE apify_crawler ADD COLUMN quality_thresholds TEXT NOT NULL DEFAULT '{}'` },
+        // 招投标垂直：地区分组 + 附件大小上限
+        { table: 'apify_crawler', column: 'region', sql: `ALTER TABLE apify_crawler ADD COLUMN region TEXT NOT NULL DEFAULT ''` },
+        { table: 'apify_crawler', column: 'attachment_max_mb', sql: `ALTER TABLE apify_crawler ADD COLUMN attachment_max_mb INTEGER NOT NULL DEFAULT 200` },
+        // 附件内容去重
+        { table: 'apify_attachment', column: 'sha256', sql: `ALTER TABLE apify_attachment ADD COLUMN sha256 TEXT DEFAULT ''` },
       ];
       for (const m of ALTER_MIGRATIONS) {
         try {
@@ -399,6 +445,14 @@ export class DatabaseService implements OnModuleDestroy {
         }
       } catch (error) {
         this.logger.warn(`parse_state 历史状态回填跳过: ${(error as Error)?.message ?? String(error)}`);
+      }
+
+      // 数据迁移：招投标垂直回填（幂等：template_id/region 均为空才写入）
+      try {
+        const n = await backfillTenderTemplate(this.client);
+        if (n > 0) this.logger.log(`迁移: 招投标垂直回填 ${n} 个爬虫 (template_id=tender)`);
+      } catch (error) {
+        this.logger.warn(`招投标垂直回填跳过: ${(error as Error)?.message ?? String(error)}`);
       }
 
       this.logger.log('数据库初始化完成');

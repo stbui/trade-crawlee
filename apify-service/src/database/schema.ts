@@ -371,6 +371,13 @@ export const apifyCrawlerTable = sqliteTable(
     category_rules: text('category_rules').notNull().default('[]'),
     proxy_urls: text('proxy_urls').notNull().default('[]'),
     browser_config: text('browser_config').default('null'),
+    // 平台化：模板溯源 + 附件识别规则 + 质检阈值（gov-template 模块消费）
+    template_id: text('template_id').notNull().default(''),
+    attachment_rules: text('attachment_rules').notNull().default('[]'),
+    quality_thresholds: text('quality_thresholds').notNull().default('{}'),
+    // 招投标垂直：站点地区（省）分组 + 附件大小上限（MB）
+    region: text('region').notNull().default(''),
+    attachment_max_mb: integer('attachment_max_mb').notNull().default(200),
     status: text('status').notNull().default('active'),
     default_dataset_id: text('default_dataset_id').default(''),
     total_runs: integer('total_runs').notNull().default(0),
@@ -486,6 +493,104 @@ export const apifyParseStateTable = sqliteTable(
       table.status,
     ),
   ],
+);
+
+// ==================== 政务平台：附件索引 ====================
+// 解析阶段识别附件链接（attachmentRules 正则）→ pending；下载 worker 落盘
+// data/attachments/<crawlerId>/<yyyy>/<hash12>-<name>，stored_path 存相对附件根目录路径
+export const apifyAttachmentTable = sqliteTable(
+  'apify_attachment',
+  {
+    id: text('id').primaryKey(),
+    crawler_id: text('crawler_id').notNull().default(''),
+    snapshot_id: text('snapshot_id').notNull().default(''),
+    dataset_item_id: text('dataset_item_id').notNull().default(''),
+    url: text('url').notNull(),
+    name: text('name').notNull().default(''),
+    source_url: text('source_url').notNull().default(''),
+    stored_path: text('stored_path').default(''),
+    // 内容 SHA256（下载后计算，全局去重：同文件不重复存储）
+    sha256: text('sha256').default(''),
+    size: integer('size').notNull().default(0),
+    mime_type: text('mime_type').default(''),
+    status: text('status').notNull().default('pending'), // pending/downloading/done/failed
+    error: text('error').default(''),
+    downloaded_at: text('downloaded_at').default(''),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull().default(''),
+  },
+  (table) => [
+    uniqueIndex('uq_apify_attachment_crawler_snapshot_url').on(
+      table.crawler_id,
+      table.snapshot_id,
+      table.url,
+    ),
+    index('idx_apify_attachment_crawler_status').on(table.crawler_id, table.status),
+  ],
+);
+
+// ==================== 政务平台：质检报告 ====================
+// 解析 run 结束后自动生成：命中率/空值率/完整性环比 + 疑似改版提示，thresholds 为判定阈值快照
+export const apifyQualityReportTable = sqliteTable(
+  'apify_quality_report',
+  {
+    id: text('id').primaryKey(),
+    crawler_id: text('crawler_id').notNull().default(''),
+    run_id: text('run_id').notNull().default(''),
+    scenario: text('scenario').default(''),
+    status: text('status').notNull().default('pass'), // pass/warn/fail
+    metrics: text('metrics').notNull().default('{}'),
+    thresholds: text('thresholds').notNull().default('{}'),
+    issues: text('issues').notNull().default('[]'),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [index('idx_apify_quality_crawler_created').on(table.crawler_id, table.created_at)],
+);
+
+// ==================== 招投标垂直：公告索引 ====================
+// 解析落库时同步写入（招投标场景），支撑项目关联/多维筛选/导出台账。
+// 金额列从 item data JSON 提取（预算/中标），索引与筛选直接用列查询。
+export const apifyTenderItemTable = sqliteTable(
+  'apify_tender_item',
+  {
+    id: text('id').primaryKey(),
+    dataset_item_id: text('dataset_item_id').notNull(),
+    dataset_id: text('dataset_id').notNull().default(''),
+    crawler_id: text('crawler_id').notNull().default(''),
+    region: text('region').notNull().default(''),
+    title: text('title').notNull().default(''),
+    tender_no: text('tender_no').notNull().default(''),
+    tender_type: text('tender_type').notNull().default(''),
+    publisher: text('publisher').notNull().default(''),
+    publish_at: text('publish_at').default(''),
+    budget_amount: real('budget_amount').notNull().default(0),
+    win_amount: real('win_amount').notNull().default(0),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_apify_tender_no').on(table.tender_no),
+    index('idx_apify_tender_crawler').on(table.crawler_id, table.created_at),
+    index('idx_apify_tender_type').on(table.tender_type),
+    index('idx_apify_tender_publish').on(table.publish_at),
+  ],
+);
+
+// ==================== 政务平台：场景模板 ====================
+// 内置模板由 gov-template/templates.ts 种子写入（builtin=1），config 为 GovTemplateConfig JSON
+export const govTemplateTable = sqliteTable(
+  'gov_template',
+  {
+    id: text('id').primaryKey(), // 场景 id 复用（tender 等），自定义模板用 uid
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    scenario: text('scenario').notNull(),
+    config: text('config').notNull().default('{}'),
+    builtin: integer('builtin').notNull().default(1),
+    enabled: integer('enabled').notNull().default(1),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [index('idx_gov_template_scenario').on(table.scenario)],
 );
 
 // ==================== 审计日志 ====================

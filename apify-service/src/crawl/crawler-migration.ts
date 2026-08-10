@@ -108,6 +108,9 @@ export function crawlerToSiteHttpTemplate(c: {
   parseRules: unknown[]; proxyUrls: string[]; browserConfig: unknown;
   categoryRules?: unknown[];
   parseTasks?: unknown[];
+  attachmentRules?: unknown[];
+  templateId?: string;
+  region?: string;
 }): Record<string, unknown> {
   return {
     mode: 'site',
@@ -129,6 +132,9 @@ export function crawlerToSiteHttpTemplate(c: {
     parseRules: c.parseRules,
     parseTasks: Array.isArray(c.parseTasks) ? c.parseTasks : [],
     categoryRules: c.categoryRules ?? [],
+    attachmentRules: Array.isArray(c.attachmentRules) ? c.attachmentRules : [],
+    templateId: c.templateId ?? '',
+    region: c.region ?? '',
     // runActorProcess 的代理注入读取这两个字段（crawlee ProxyConfiguration）
     proxyList: c.proxyUrls,
     proxyUrl: '',

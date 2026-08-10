@@ -48,6 +48,14 @@ const CrawlerConfigPage = lazy(() => import('@/pages/crawlers/config'));
 const CrawlerSnapshotsPage = lazy(() => import('@/pages/crawlers/snapshots'));
 const CrawlerFrontierPage = lazy(() => import('@/pages/crawlers/frontier'));
 const CrawlerRunsPage = lazy(() => import('@/pages/crawlers/runs'));
+const CrawlerParseTasksPage = lazy(() => import('@/pages/crawlers/parse-tasks'));
+const CrawlerStoragePage = lazy(() => import('@/pages/crawlers/storage'));
+const CrawlerAttachmentsPage = lazy(() => import('@/pages/crawlers/attachments'));
+const CrawlerQualityPage = lazy(() => import('@/pages/crawlers/quality'));
+const GovTemplatesPage = lazy(() => import('@/pages/gov'));
+const GovWizardPage = lazy(() => import('@/pages/gov/wizard'));
+const GovSitesOverviewPage = lazy(() => import('@/pages/gov/sites'));
+const TenderLedgerPage = lazy(() => import('@/pages/industry/tender'));
 const ActorEndpointsPage = lazy(() => import('@/pages/actors/endpoints'));
 const ActorSettingsPage = lazy(() => import('@/pages/actors/settings'));
 const RunsPage = lazy(() => import('@/pages/runs'));
@@ -87,6 +95,14 @@ const router = {
     // Apify Store
     { path: 'store', Component: StorePage },
 
+    // 政务平台（模板建站 / 站点总览）
+    { path: 'gov', Component: GovTemplatesPage },
+    { path: 'gov/wizard', Component: GovWizardPage },
+    { path: 'gov/sites', Component: GovSitesOverviewPage },
+
+    // 行业垂直（招投标台账）
+    { path: 'industry/tender', Component: TenderLedgerPage },
+
     // 爬虫模块（整站采集独立实体）
     { path: 'crawlers', Component: CrawlersListPage },
     { path: 'crawlers/new', Component: NewCrawlerPage },
@@ -99,6 +115,10 @@ const router = {
         { path: 'snapshots', Component: CrawlerSnapshotsPage },
         { path: 'frontier', Component: CrawlerFrontierPage },
         { path: 'runs', Component: CrawlerRunsPage },
+        { path: 'parse-tasks', Component: CrawlerParseTasksPage },
+        { path: 'attachments', Component: CrawlerAttachmentsPage },
+        { path: 'quality', Component: CrawlerQualityPage },
+        { path: 'storage', Component: CrawlerStoragePage },
       ],
     },
 

@@ -9,6 +9,7 @@
  * - 通知: GET/PUT /v2/notification-preferences
  */
 
+import { api } from "@/utils/resource";
 import {
   UserOutlined, SafetyOutlined, ApiOutlined, TeamOutlined, BellOutlined, GiftOutlined,
   PlusOutlined, CopyOutlined, DeleteOutlined, KeyOutlined, SettingOutlined,
@@ -121,7 +122,7 @@ function SecurityTab() {
     if (!newTokenName.trim()) { message.warning('请输入令牌名称'); return; }
     setCreating(true);
     try {
-      const j = await apiFetch<{ token?: string }>('/v2/api-tokens', {
+      const j = await apiFetch<{ token?: string }>(api.apiTokens, {
         method: 'POST',
         body: JSON.stringify({ name: newTokenName.trim() }),
       });
@@ -142,7 +143,7 @@ function SecurityTab() {
       okText: '删除', okType: 'danger',
       onOk: async () => {
         try {
-          await apiFetch(`/v2/api-tokens/${id}`, { method: 'DELETE' });
+          await apiFetch(api.apiToken(id), { method: 'DELETE' });
           message.success('已删除'); refreshTokens();
         } catch { /* apiFetch 已提示错误 */ }
       },

@@ -24,11 +24,14 @@ import { ApifyV2Error } from './apify-v2.error';
 import { setPaginationHeaders } from './v2.util';
 import { CrawlerService } from '../crawler/crawler.service';
 import { CreateCrawlerDto, UpdateCrawlerDto } from '../crawler/crawler.dtos';
+import { validateParseTasks } from '../parse/parse-rules';
 import { RunService } from '../run/run.service';
 import { FrontierService } from '../crawl/frontier.service';
 import { SnapshotService } from '../snapshot/snapshot.service';
 import { CrawlService } from '../crawl/crawl.service';
+import { AttachmentService } from '../attachment/attachment.service';
 import { mapToActorRun } from './v2.util';
+import { randomUUID } from 'node:crypto';
 
 const toV2Crawler = (c: any) => ({
   id: c.id,
@@ -50,6 +53,8 @@ const toV2Crawler = (c: any) => ({
   categoryRules: c.categoryRules,
   proxyUrls: c.proxyUrls,
   browserConfig: c.browserConfig,
+  templateId: c.templateId ?? '',
+  region: c.region ?? '',
   status: c.status,
   defaultDatasetId: c.defaultDatasetId,
   totalRuns: c.totalRuns,
@@ -68,6 +73,7 @@ export class CrawlersV2Controller {
     private readonly frontierService: FrontierService,
     private readonly snapshotService: SnapshotService,
     private readonly crawlService: CrawlService,
+    private readonly attachmentService: AttachmentService,
   ) {}
 
   /** GET /v2/crawlers?search=&offset=&limit= — 爬虫列表 */
@@ -279,5 +285,141 @@ export class CrawlersV2Controller {
     }
     const runId = await this.runService.executeCrawlerRun(id, input, 'API');
     return { data: { id: runId } };
+  }
+
+  // ==================== 解析任务管理（一个采集 → 多个解析） ====================
+
+  private getParseTasks(crawler: any): any[] {
+    return Array.isArray(crawler.parseTasks) ? crawler.parseTasks : [];
+  }
+
+  /** GET /v2/crawlers/{id}/parse-tasks — 解析任务列表 */
+  @Get(':id/parse-tasks')
+  async listParseTasks(@Param('id') id: string) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+    return { data: { items: this.getParseTasks(crawler), total: this.getParseTasks(crawler).length } };
+  }
+
+  /** POST /v2/crawlers/{id}/parse-tasks — 新增解析任务 */
+  @Post(':id/parse-tasks')
+  async createParseTask(@Param('id') id: string, @Body() body: any) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+
+    const task = { ...(body ?? {}) };
+    task.id = task.id || `task_${randomUUID().slice(0, 8)}`;
+    if (!Array.isArray(task.rules)) task.rules = [];
+    const errors = validateParseTasks([task]);
+    if (errors.length) throw ApifyV2Error.invalidInput(errors.join('; '));
+
+    const tasks = [...this.getParseTasks(crawler), task];
+    await this.crawlerService.updateCrawler(id, { parseTasks: tasks }, 'API');
+    return { data: { item: task } };
+  }
+
+  /** PUT /v2/crawlers/{id}/parse-tasks/{taskId} — 更新单个解析任务 */
+  @Put(':id/parse-tasks/:taskId')
+  async updateParseTask(
+    @Param('id') id: string,
+    @Param('taskId') taskId: string,
+    @Body() body: any,
+  ) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+
+    const tasks = this.getParseTasks(crawler);
+    const idx = tasks.findIndex((t) => t?.id === taskId);
+    if (idx === -1) throw ApifyV2Error.notFound('ParseTaskNotFound', `任务 ${taskId} 不存在`);
+
+    const updated = { ...tasks[idx], ...(body ?? {}), id: taskId };
+    const errors = validateParseTasks([updated]);
+    if (errors.length) throw ApifyV2Error.invalidInput(errors.join('; '));
+
+    tasks[idx] = updated;
+    await this.crawlerService.updateCrawler(id, { parseTasks: tasks }, 'API');
+    return { data: { item: updated } };
+  }
+
+  /** DELETE /v2/crawlers/{id}/parse-tasks/{taskId} — 删除解析任务 */
+  @Delete(':id/parse-tasks/:taskId')
+  async deleteParseTask(@Param('id') id: string, @Param('taskId') taskId: string) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+
+    const tasks = this.getParseTasks(crawler).filter((t) => t?.id !== taskId);
+    await this.crawlerService.updateCrawler(id, { parseTasks: tasks }, 'API');
+    return { data: { id: taskId } };
+  }
+
+  /** POST /v2/crawlers/{id}/parse-tasks/{taskId}/run — 单独触发该解析任务 */
+  @Post(':id/parse-tasks/:taskId/run')
+  async runParseTask(@Param('id') id: string, @Param('taskId') taskId: string, @Body() body: any) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+
+    const tasks = this.getParseTasks(crawler);
+    if (!tasks.some((t) => t?.id === taskId)) {
+      throw ApifyV2Error.notFound('ParseTaskNotFound', `任务 ${taskId} 不存在`);
+    }
+
+    // 仅解析模式：mode=parse + tasks 收窄到指定任务
+    const runId = await this.runService.executeCrawlerRun(
+      id,
+      { mode: 'parse', full: !!(body?.full ?? false), tasks: [taskId] },
+      'API',
+    );
+    return { data: { id: runId } };
+  }
+
+  /** GET /v2/crawlers/{id}/attachments?status=&search=&offset=&limit — 附件列表 */
+  @Get(':id/attachments')
+  async listAttachments(
+    @Res() res: Response,
+    @Param('id') id: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('offset') offset?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+    const offsetNum = Number(offset) || 0;
+    const limitNum = limit !== undefined && limit !== '' ? Number(limit) : undefined;
+    const { items, total } = await this.attachmentService.list(id, {
+      status: status || undefined,
+      search: search || undefined,
+      offset: offsetNum,
+      limit: limitNum,
+    });
+    setPaginationHeaders(res, { total, offset: offsetNum, limit: limitNum ?? null, count: items.length });
+    return res.json({ data: { items, total, offset: offsetNum, limit: limitNum ?? null, count: items.length } });
+  }
+
+  /** POST /v2/crawlers/{id}/attachments/download — 手动触发附件下载（幂等，进行中自动跳过） */
+  @Post(':id/attachments/download')
+  async downloadAttachments(@Param('id') id: string) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+    const stats = await this.attachmentService.downloadPending(id);
+    return { data: stats };
+  }
+
+  /** GET /v2/crawlers/{id}/attachments/{attachmentId}/file — 附件文件直链下载（?token= 兼容） */
+  @Get(':id/attachments/:attachmentId/file')
+  async downloadAttachmentFile(
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+    @Res() res: Response,
+  ) {
+    const crawler = await this.crawlerService.getCrawlerById(id);
+    if (!crawler) throw ApifyV2Error.notFound('CrawlerNotFound', `Crawler ${id} not found`);
+    const att = await this.attachmentService.getById(id, attachmentId);
+    if (!att) throw ApifyV2Error.notFound('AttachmentNotFound', `附件 ${attachmentId} 不存在`);
+    if (att.status !== 'done' || !att.storedPath) {
+      throw ApifyV2Error.notFound('AttachmentNotReady', `附件尚未下载完成（状态: ${att.status}）`);
+    }
+    const abs = await this.attachmentService.resolveStoredPath(id, att.storedPath);
+    return res.download(abs, att.name);
   }
 }

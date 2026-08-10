@@ -1,18 +1,26 @@
 'use client';
 
 /**
- * 爬虫配置页（整站采集独立实体）
+ * 爬虫配置页（整站采集独立实体）— 仅采集侧配置
  *
  * 数据源：crawler 对象；保存走 PUT /v2/crawlers/:id（原 SiteConfigPanel 迁移）。
+ * 解析任务（parseTasks）与菜单分类规则（categoryRules）在「解析任务」tab 配置。
  */
 
 import { App, Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
-import { PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
+import { ClearOutlined, PlusOutlined, MinusCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useBlocker, useParams } from 'react-router';
 import { apiFetch } from '@/lib/api-client';
-import type { Crawler, ParseTask } from '@/types';
-import ParseTasksEditor from './ParseTasksEditor';
+import { api } from "@/utils/resource";
+import { fmtBytes } from '@/utils/format';
+import type { Crawler } from '@/types';
+
+interface SiteStorageStats {
+  snapshots: { count: number; sizeBytes: number };
+  attachments: { count: number; doneBytes: number; pending: number; failed: number };
+  policy: { keepVersionsPerUrl: number; maxAgeDays: number; storeHeaders: boolean };
+}
 
 const { Text } = Typography;
 
@@ -30,7 +38,7 @@ export default function CrawlerConfigPage() {
       if (!crawlerId) return;
       setLoading(true);
       try {
-        const data = await apiFetch<Crawler>(`/v2/crawlers/${crawlerId}`);
+        const data = await apiFetch<Crawler>(api.crawler(crawlerId));
         if (alive) setCrawler(data);
       } catch {
         if (alive) setLoadFailed(true);
@@ -81,21 +89,6 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
-  // 解析任务（多规则集）：新配置存 parseTasks；存量 crawler 只有 parseRules 时合成 default 任务
-  const [parseTasks, setParseTasks] = useState<ParseTask[]>(() =>
-    crawler.parseTasks?.length
-      ? crawler.parseTasks
-      : crawler.parseRules?.length
-        ? [{ id: 'default', name: '默认解析', enabled: true, rules: crawler.parseRules }]
-        : [],
-  );
-  const [parseTaskErrors, setParseTaskErrors] = useState<string[]>([]);
-
-  // categoryRules：JSON 文本编辑（菜单分类规则，URL 栏目码 → 分类名）
-  const [categoryRulesText, setCategoryRulesText] = useState(() =>
-    crawler.categoryRules?.length ? JSON.stringify(crawler.categoryRules, null, 2) : '',
-  );
-
   const initial = {
     startUrls: crawler.startUrls?.length ? crawler.startUrls : [''],
     allowedDomains: crawler.allowedDomains?.length ? crawler.allowedDomains : [''],
@@ -108,6 +101,8 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
     retryMaxRetries: crawler.retry?.maxRetries ?? 3,
     keepVersions: crawler.snapshot?.keepVersionsPerUrl ?? 3,
     maxAgeDays: crawler.snapshot?.maxAgeDays ?? 180,
+    browserEnabled: !!crawler.browserConfig?.urlPatterns?.length,
+    browserUrlPatterns: crawler.browserConfig?.urlPatterns?.length ? crawler.browserConfig.urlPatterns : [''],
   };
 
   const handleSave = useCallback(async () => {
@@ -120,30 +115,6 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
       message.error('至少填写一个起始 URL');
       return;
     }
-    if (parseTaskErrors.length) {
-      message.error('解析任务规则 JSON 有误，请修正后再保存');
-      return;
-    }
-
-    // categoryRules JSON 解析（可选：留空 = 无分类规则，所有页面归未分类）
-    let categoryRules: unknown[] = [];
-    if (categoryRulesText.trim()) {
-      try {
-        const parsed = JSON.parse(categoryRulesText);
-        if (!Array.isArray(parsed)) {
-          message.error('categoryRules 必须是 JSON 数组');
-          return;
-        }
-        categoryRules = parsed;
-      } catch {
-        message.error('categoryRules JSON 格式错误');
-        return;
-      }
-    }
-
-    // parseRules 兼容镜像：default 任务的规则（后端合并规则同样处理）
-    const defaultTask = parseTasks.find((t) => t.id === 'default');
-    const parseRules: unknown[] = defaultTask?.rules ?? [];
 
     const body: Record<string, unknown> = {
       name: crawler.name,
@@ -157,14 +128,15 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
       timeoutSec: v.timeoutSec,
       retry: { maxRetries: v.retryMaxRetries, statusCodes: [429, 500, 502, 503] },
       snapshot: { keepVersionsPerUrl: v.keepVersions, maxAgeDays: v.maxAgeDays, storeHeaders: true },
-      // 显式写入（空数组 = 清空任务，不能省略字段否则后端保留旧值）
-      parseTasks,
-      parseRules,
-      categoryRules,
+      // 浏览器渲染：开关 + 正则列表（关闭/空列表 → null，与后端 parseSiteConfig 语义一致）
+      browserConfig:
+        v.browserEnabled && clean(v.browserUrlPatterns).length
+          ? { urlPatterns: clean(v.browserUrlPatterns) }
+          : null,
     };
     setSaving(true);
     try {
-      await apiFetch(`/v2/crawlers/${crawler.id}`, {
+      await apiFetch(api.crawler(crawler.id), {
         method: 'PUT',
         body: JSON.stringify(body),
       });
@@ -174,7 +146,7 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
     } catch { /* apiFetch 已统一提示 */ } finally {
       setSaving(false);
     }
-  }, [crawler.id, crawler.name, form, message, onSaved, parseTasks, parseTaskErrors]);
+  }, [crawler.id, crawler.name, form, message, onSaved]);
 
   return (
     <div className="overflow-auto p-6">
@@ -185,7 +157,8 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
           style={{ marginBottom: 16 }}
         >
           <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-            从起始 URL 出发遍历目标站点，保存完整 HTML 快照。采集与解析分离：本配置只控制抓取。
+            从起始 URL 出发遍历目标站点，保存完整 HTML 快照。采集与解析分离：本页只配置抓取，
+            解析任务与菜单分类规则在「解析」tab 配置。
           </Text>
           <Row gutter={16}>
             <Col span={24}>
@@ -275,6 +248,51 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
           </Row>
         </Card>
 
+        <Card size="small" title="浏览器渲染（SPA）" style={{ marginBottom: 16 }}>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            命中正则的 URL 用 Playwright 渲染后保存 DOM 快照并提取链接（绕过 JS 挑战 / 动态加载），
+            其余 URL 保持静态抓取。渲染失败自动降级静态快照。
+          </Text>
+          <Row gutter={16}>
+            <Col span={24}>
+              <Form.Item name="browserEnabled" label="启用浏览器渲染" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.List name="browserUrlPatterns">
+                {(fields, { add, remove }) => (
+                  <>
+                    <Form.Item label="URL 正则列表" tooltip="每行一个正则，命中即走浏览器渲染，如 ^/content_" style={{ marginBottom: 8 }}>
+                      {fields.map((f, idx) => (
+                        <Space key={f.key} align="baseline" style={{ display: 'flex', marginBottom: 8 }}>
+                          <Form.Item
+                            name={f.name}
+                            noStyle
+                            rules={[{
+                              validator: (_, v) => {
+                                if (!v) return Promise.resolve();
+                                try { new RegExp(v); return Promise.resolve(); } catch { return Promise.reject(new Error('非法正则')); }
+                              },
+                            }]}
+                          >
+                            <Input placeholder="^/content_" style={{ width: 560 }} />
+                          </Form.Item>
+                          {idx === 0 ? (
+                            <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()} />
+                          ) : (
+                            <Button type="text" danger icon={<MinusCircleOutlined />} onClick={() => remove(f.name)} />
+                          )}
+                        </Space>
+                      ))}
+                    </Form.Item>
+                  </>
+                )}
+              </Form.List>
+            </Col>
+          </Row>
+        </Card>
+
         <Card size="small" title="快照保留策略" style={{ marginBottom: 16 }}>
           <Row gutter={16}>
             <Col span={12}>
@@ -290,48 +308,89 @@ function CrawlerConfigForm({ crawler, onSaved }: { crawler: Crawler; onSaved?: (
           </Row>
         </Card>
 
-        <Card size="small" title="解析任务 (parseTasks)" style={{ marginBottom: 16 }}>
-          <ParseTasksEditor
-            tasks={parseTasks}
-            onChange={(tasks, errors) => {
-              setParseTasks(tasks);
-              setParseTaskErrors(errors);
-              setDirty(true);
-            }}
-          />
-        </Card>
-
-        <Card size="small" title="菜单分类规则 (categoryRules)" style={{ marginBottom: 16 }}>
-          <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-            从 URL 中精确推导页面所属菜单分类（建站系统栏目码内嵌在路径中）。每条规则含
-            <Tag>urlPattern</Tag>（正则，限定 URL 范围）与 <Tag>codeMap</Tag>（栏目码 → 分类名，
-            码呈父子前缀：6 位大类 → 9 位二级 → 12 位三级）。快照页按此构建分类树，解析数据自动带
-            category 字段；留空则全部归「未分类」。
-          </Text>
-          <Input.TextArea
-            rows={10}
-            value={categoryRulesText}
-            onChange={(e) => { setCategoryRulesText(e.target.value); setDirty(true); }}
-            placeholder={JSON.stringify([
-              {
-                name: '交易信息',
-                urlPattern: 'jyxx',
-                codeMap: {
-                  '003001': '工程建设',
-                  '003001001': '招标公告',
-                  '003001006': '招标计划',
-                  '003001006001': '房屋市政',
-                },
-              },
-            ], null, 2)}
-            style={{ fontFamily: 'monospace', fontSize: 12 }}
-          />
-        </Card>
+        <StorageLifecycleCard crawlerId={crawler.id} />
 
         <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
           保存站点配置
         </Button>
       </Form>
     </div>
+  );
+}
+
+/** 存储与生命周期卡片：容量视图（快照/附件占用）+ 手动触发保留策略清理 */
+function StorageLifecycleCard({ crawlerId }: { crawlerId: string }) {
+  const { message } = App.useApp();
+  const [stats, setStats] = useState<SiteStorageStats | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const [lastCleanup, setLastCleanup] = useState<{ deletedRows: number; deletedFiles: number; freedBytes: number } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch<SiteStorageStats>(api.govSiteStorageStats(crawlerId));
+      setStats(data);
+    } catch { /* 非平台站点（无数据）时静默 */ }
+  }, [crawlerId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleCleanup = useCallback(async () => {
+    setCleaning(true);
+    try {
+      const data = await apiFetch<{ deletedRows: number; deletedFiles: number; freedBytes: number }>(
+        api.govSiteCleanup(crawlerId),
+        { method: 'POST' },
+      );
+      setLastCleanup(data);
+      message.success(`清理完成：删除快照 ${data.deletedRows} 条（${data.deletedFiles} 文件），释放 ${fmtBytes(data.freedBytes)}`);
+      void load();
+    } catch { /* apiFetch 已统一提示 */ } finally {
+      setCleaning(false);
+    }
+  }, [crawlerId, load, message]);
+
+  return (
+    <Card
+      size="small"
+      title="存储与生命周期"
+      style={{ marginBottom: 16 }}
+      extra={
+        <Button size="small" icon={<ClearOutlined />} loading={cleaning} onClick={handleCleanup}>
+          立即清理
+        </Button>
+      }
+    >
+      {stats ? (
+        <Row gutter={16}>
+          <Col span={8}>
+            <div className="text-xs text-gray-400">页面快照</div>
+            <div>{stats.snapshots.count} 个 · {fmtBytes(stats.snapshots.sizeBytes)}</div>
+          </Col>
+          <Col span={8}>
+            <div className="text-xs text-gray-400">附件归档</div>
+            <div>
+              {stats.attachments.count} 个 · {fmtBytes(stats.attachments.doneBytes)}
+              {stats.attachments.pending > 0 && <Tag className="ml-1" color="processing">待 {stats.attachments.pending}</Tag>}
+              {stats.attachments.failed > 0 && <Tag className="ml-1" color="error">败 {stats.attachments.failed}</Tag>}
+            </div>
+          </Col>
+          <Col span={8}>
+            <div className="text-xs text-gray-400">保留策略</div>
+            <div>每 URL 保留 {stats.policy.keepVersionsPerUrl} 版 · 最长 {stats.policy.maxAgeDays} 天</div>
+          </Col>
+        </Row>
+      ) : (
+        <Text type="secondary" style={{ fontSize: 12 }}>加载中…</Text>
+      )}
+      {lastCleanup && (
+        <div className="mt-2">
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            上次清理：删除 {lastCleanup.deletedRows} 条快照（{lastCleanup.deletedFiles} 文件），释放 {fmtBytes(lastCleanup.freedBytes)}
+          </Text>
+        </div>
+      )}
+    </Card>
   );
 }

@@ -1,6 +1,8 @@
+import { api } from "@/utils/resource";
 import dayjs from 'dayjs';
 import { useState, useEffect, useRef } from 'react';
 
+import { get } from '../../../utils/fetch';
 import { getToken } from '@/lib/api-client';
 
 /** 结构化日志条目 */
@@ -48,7 +50,7 @@ export function useSSELog(runId: string | undefined, activeTab: string) {
 
     // EventSource 无法携带 Authorization header → 用 ?token= query（后端守卫支持）
     const token = getToken();
-    const es = new EventSource(`/v2/actor-runs/${runId}/log/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+    const es = new EventSource(`${api.runLogStream(runId)}${token ? `?token=${encodeURIComponent(token)}` : ''}`);
     let receivedEvent = false;
 
     es.onmessage = (e) => {
@@ -68,13 +70,10 @@ export function useSSELog(runId: string | undefined, activeTab: string) {
 
     es.onerror = () => {
       if (!receivedEvent) {
-        // SSE 连接失败或未收到事件：通过 REST API 兜底（带 Bearer）
-        fetch(`/v2/actor-runs/${runId}/log`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        })
-          .then(r => r.json())
+        // SSE 连接失败或未收到事件：通过 REST API 兜底（Bearer 认证由 apiFetch 自动注入）
+        get<string | { items?: any[] }>(api.runLog(runId))
           .then(j => {
-            const data = j?.data ?? null;
+            const data = j ?? null;
             if (!data) return;
             // v2 返回纯文本（换行分隔）；兼容旧 {items} 形态
             const logs: any[] = typeof data === 'string'

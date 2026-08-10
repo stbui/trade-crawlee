@@ -7,6 +7,7 @@
  *   [用户区: avatar + 用户名 + 下拉]
  *   ── 概览: 仪表盘 / 应用商店
  *   ── 执行器: 执行器 / 运行记录 / 保存的任务 / 定时任务
+ *   ── 行业: 招投标 / 站点总览 / 模板建站
  *   ── 资源: 存储 / 代理 / 集成
  *   ── 开发: 开发中心(可展开 → 我的执行器/洞察/消息)
  *   ── 管理: 账单
@@ -55,6 +56,14 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
       { type: 'item', to: '/apify/actors/runs', label: '运行记录', icon: <StrokeIcon d={ICONS.runs} /> },
       { type: 'item', to: '/apify/actors/tasks', label: '保存的任务', icon: <StrokeIcon d={ICONS.tasks} /> },
       { type: 'item', to: '/apify/schedules', label: '定时任务', icon: <StrokeIcon d={ICONS.schedules} /> },
+    ],
+  },
+  {
+    title: '行业',
+    items: [
+      { type: 'item', to: '/apify/industry/tender', label: '招投标', icon: <StrokeIcon d={ICONS.filter} />, end: true },
+      { type: 'item', to: '/apify/gov/sites', label: '站点总览', icon: <StrokeIcon d={ICONS.dashboard} />, end: true },
+      { type: 'item', to: '/apify/gov', label: '模板建站', icon: <StrokeIcon d={ICONS.lightbulb} />, end: true },
     ],
   },
   {

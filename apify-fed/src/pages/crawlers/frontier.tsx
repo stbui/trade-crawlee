@@ -12,6 +12,7 @@ import { ReloadOutlined, RedoOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { apiFetchSilent } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import { fmtDateTime } from '@/utils/format';
 
 const { Text } = Typography;
@@ -53,8 +54,8 @@ export default function CrawlerFrontierPage() {
     setLoading(true);
     try {
       const [u, s] = await Promise.all([
-        apiFetchSilent<{ items: UrlItem[]; total: number }>(`/v2/crawlers/${crawlerId}/urls?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`),
-        apiFetchSilent<Record<string, any>>(`/v2/crawlers/${crawlerId}/stats`),
+        apiFetchSilent<{ items: UrlItem[]; total: number }>(`${api.crawlerUrls(crawlerId)}?offset=${page * 50}&limit=50${st ? `&status=${st}` : ''}`),
+        apiFetchSilent<Record<string, any>>(api.crawlerStats(crawlerId)),
       ]);
       if (u) {
         setUrls(u.items || []);
@@ -79,7 +80,7 @@ export default function CrawlerFrontierPage() {
     if (!crawlerId || requeueLoading) return;
     setRequeueLoading(true);
     try {
-      const data = await apiFetchSilent<{ requeued: number }>(`/v2/crawlers/${crawlerId}/urls/requeue`, { method: 'POST' });
+      const data = await apiFetchSilent<{ requeued: number }>(api.crawlerRequeue(crawlerId), { method: 'POST' });
       if (data) {
         message.success(`已重试 ${data.requeued} 个失败 URL`);
         load(0, status);

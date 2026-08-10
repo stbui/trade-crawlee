@@ -21,6 +21,7 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard, TableSkeleton } from '@/components';
 import { apiFetch } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import { fmtBytes } from '@/utils/format';
 
 const { Text, Title } = Typography;
@@ -56,12 +57,12 @@ export default function KvStoreDetailPage() {
     if (!id) return;
     setLoading(true);
     setError(null);
-    apiFetch<any>(`/v2/key-value-stores/${id}/keys`)
+    apiFetch<any>(api.kvKeys(id))
       .then(async j => {
         const keys: { key: string; contentType: string }[] = j?.items || [];
         const entries = await Promise.all(
           keys.map(async (k) => {
-            const value = await apiFetch<any>(`/v2/key-value-stores/${id}/records/${encodeURIComponent(k.key)}`).catch(() => null);
+            const value = await apiFetch<any>(api.kvRecord(id, k.key)).catch(() => null);
             return {
               key: k.key,
               value: typeof value === 'string' || value === null ? value : JSON.stringify(value),
@@ -93,7 +94,7 @@ export default function KvStoreDetailPage() {
   const handleNewKey = useCallback(async () => {
     try {
       const values = await newKeyForm.validateFields();
-      await apiFetch(`/v2/key-value-stores/${id}/records/${encodeURIComponent(values.key)}`, {
+      await apiFetch(api.kvRecord(id!, values.key), {
         method: 'PUT',
         headers: {
           'Content-Type': values.contentType?.startsWith('text') ? 'text/plain' : 'application/json',
@@ -117,7 +118,7 @@ export default function KvStoreDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/v2/key-value-stores/${id}/records/${encodeURIComponent(key)}`, {
+          await apiFetch(api.kvRecord(id!, key), {
             method: 'DELETE',
           });
           message.success('已删除');
@@ -144,7 +145,7 @@ export default function KvStoreDetailPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await apiFetch(`/v2/key-value-stores/${id}`, { method: 'DELETE' });
+          await apiFetch(api.kvStore(id), { method: 'DELETE' });
           message.success('已删除');
           navigate('/apify/storage');
         } catch { /* apiFetch 已提示错误 */ }

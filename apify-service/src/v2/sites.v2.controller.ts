@@ -15,6 +15,8 @@ import {
   Body,
   Res,
   UseGuards,
+  DefaultValuePipe,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -146,6 +148,16 @@ export class SitesV2Controller {
   async getStats(@Param('actorId') actorId: string) {
     const stats = await this.crawlService.getSiteStats(actorId);
     return { data: stats };
+  }
+
+  /** GET /v2/sites/{actorId}/trend?days=14 — 每日采集趋势 */
+  @Get(':actorId/trend')
+  async getTrend(
+    @Param('actorId') actorId: string,
+    @Query('days', new DefaultValuePipe(14), ParseIntPipe) days?: number,
+  ) {
+    const trend = await this.crawlService.getSiteTrend(actorId, Math.min(days ?? 14, 90));
+    return { items: trend };
   }
 
   /** GET /v2/sites/{actorId}/warc?since=&until= — WARC 1.1 导出（流式下载） */

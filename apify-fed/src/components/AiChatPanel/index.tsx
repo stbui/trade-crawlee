@@ -1,10 +1,12 @@
 'use client';
 
+import { api } from "@/utils/resource";
 import { SendOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Button, Input, Typography, Spin, Empty } from 'antd';
 import { useState, useRef, useEffect } from 'react';
 
 import { cn } from '../lib/cn';
+import { post } from '../../utils/fetch';
 import type { AiGenerateRequest } from '@/types/ai';
 
 interface ChatMessage {
@@ -58,23 +60,14 @@ export default function AiChatPanel({ open, onToggle: _onToggle, currentCode, in
   const doGenerate = async (payload: AiGenerateRequest) => {
     setLoading(true);
     try {
-      const r = await fetch('/v2/ai/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        const aiMsg: ChatMessage = {
-          role: 'ai',
-          content: j.data.explanation || j.data.raw || '已生成代码',
-          code: j.data.code,
-          inputSchema: j.data.inputSchema,
-        };
-        setMessages(m => [...m, aiMsg]);
-      } else {
-        setMessages(m => [...m, { role: 'ai', content: `出错了: ${j.msg || '生成失败'}` }]);
-      }
+      const j = await post<{ explanation?: string; raw?: string; code?: string; inputSchema?: Record<string, unknown> }>(api.aiGenerate, payload);
+      const aiMsg: ChatMessage = {
+        role: 'ai',
+        content: j.explanation || j.raw || '已生成代码',
+        code: j.code,
+        inputSchema: j.inputSchema,
+      };
+      setMessages(m => [...m, aiMsg]);
     } catch (e: any) {
       setMessages(m => [...m, { role: 'ai', content: `请求失败: ${e.message}` }]);
     } finally {

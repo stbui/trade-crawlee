@@ -5,6 +5,7 @@
  * 完整 Markdown 渲染 + TOC + 多 Tab 切换（说明/变更日志/输入/输出）
  */
 
+import { api } from "@/utils/resource";
 import { useOne } from '@refinedev/core';
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router';
@@ -37,7 +38,7 @@ export default function ActorInformationPage() {
   useEffect(() => {
     if (tab !== 'changelog' || !actorId || versions.length > 0) return;
     setVersionsLoading(true);
-    apiFetchSilent<{ items?: any[] }>(`/v2/acts/${actorId}/versions`)
+    apiFetchSilent<{ items?: any[] }>(api.actVersions(actorId))
       .then(j => { if (j) setVersions(j?.items || []); })
       .finally(() => setVersionsLoading(false));
   }, [tab, actorId]);

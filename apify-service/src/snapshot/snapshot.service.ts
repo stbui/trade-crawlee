@@ -381,7 +381,11 @@ export class SnapshotService {
       conditions.push(gt(apifySnapshotTable.id, filter.cursor));
 
     const baseQuery = drizzle
-      .select({ ...getTableColumns(apifySnapshotTable), stateStatus: apifyParseStateTable.status, stateError: apifyParseStateTable.error })
+      .select(
+        filter.taskId
+          ? { ...getTableColumns(apifySnapshotTable), stateStatus: apifyParseStateTable.status, stateError: apifyParseStateTable.error }
+          : { ...getTableColumns(apifySnapshotTable) },
+      )
       .from(apifySnapshotTable)
       .$dynamic();
     if (filter.taskId) {

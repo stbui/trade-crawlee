@@ -7,13 +7,14 @@
  * 在 Actor 源码页「运行」子标签中渲染完整的 Run 详情。
  */
 
+import { api } from "@/utils/resource";
 import { PlayCircleOutlined } from '@ant-design/icons';
 import { App, Empty, Button } from 'antd';
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import RunDetailView from '@/pages/run-detail';
-import { authHeaders } from '@/lib/api-client';
+import { post } from '../../utils/fetch';
 import { TableSkeleton } from '@/components';
 import { useList, useInvalidate } from '@refinedev/core';
 import type { Run } from '@/types';
@@ -41,16 +42,11 @@ export default function RunInline({ actorId, onRun }: Props) {
   const handleStartRun = async () => {
     setStarting(true);
     try {
-      const resp = await fetch(`/v2/acts/${actorId}/runs`, {
-        method: 'POST', headers: authHeaders(), body: JSON.stringify({ input: {} }),
-      });
-      const j = await resp.json();
-      if (j && j.data !== undefined) {
-        message.success('已启动运行');
-        invalidate({ resource: 'runs', invalidates: ['list'] });
-        onRun?.();
-      } else { message.error(j.msg || '启动失败'); setStarting(false); }
-    } catch { message.error('请求失败'); setStarting(false); }
+      await post(api.actRuns(actorId), { input: {} });
+      message.success('已启动运行');
+      invalidate({ resource: 'runs', invalidates: ['list'] });
+      onRun?.();
+    } catch { setStarting(false); }
   };
 
   if (loading) return <TableSkeleton rows={5} />;

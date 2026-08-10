@@ -1,3 +1,4 @@
+import { api } from "@/utils/resource";
 import { getToken } from '../../lib/api-client';
 'use client';
 
@@ -94,7 +95,7 @@ export function Storage({ datasetId, datasetTotal, run }: StorageTabProps) {
   const buildExportUrl = (fmt: string, view?: string) => {
     const params = new URLSearchParams({ format: fmt });
     if (view) params.set('view', view);
-    return `/v2/datasets/${datasetId}/items/download?${params.toString()}&token=${getToken()}`;
+    return `${api.datasetItemsDownload(datasetId)}?${params.toString()}&token=${getToken()}`;
   };
   const htmlExportUrl = buildExportUrl('html', exportView);
 

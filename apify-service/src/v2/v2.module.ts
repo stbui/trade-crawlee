@@ -28,6 +28,8 @@ import { ActorTasksV2Controller, SchedulesV2Controller } from './tasks-schedules
 import { ConsoleV2Controller } from './console.v2.controller';
 import { SitesV2Controller, SnapshotsV2Controller } from './sites.v2.controller';
 import { CrawlersV2Controller } from './crawlers.v2.controller';
+import { GovV2Controller } from './gov.v2.controller';
+import { TendersV2Controller } from './tenders.v2.controller';
 
 import { TaskModule } from '../task/task.module';
 import { ScheduleModule } from '../schedule/schedule.module';
@@ -42,6 +44,10 @@ import { WorkspaceModule } from '../workspace/workspace.module';
 import { CrawlModule } from '../crawl/crawl.module';
 import { SnapshotModule } from '../snapshot/snapshot.module';
 import { ParseModule } from '../parse/parse.module';
+import { GovTemplateModule } from '../gov-template/gov-template.module';
+import { AttachmentModule } from '../attachment/attachment.module';
+import { QualityModule } from '../quality/quality.module';
+import { TenderModule } from '../tender/tender.module';
 
 @Module({
   imports: [
@@ -65,6 +71,10 @@ import { ParseModule } from '../parse/parse.module';
     CrawlModule,
     SnapshotModule,
     ParseModule,
+    GovTemplateModule,
+    AttachmentModule,
+    QualityModule,
+    TenderModule,
   ],
   controllers: [
     DatasetsV2Controller,
@@ -80,6 +90,8 @@ import { ParseModule } from '../parse/parse.module';
     SitesV2Controller,
     SnapshotsV2Controller,
     CrawlersV2Controller,
+    GovV2Controller,
+    TendersV2Controller,
   ],
 })
 export class V2Module {

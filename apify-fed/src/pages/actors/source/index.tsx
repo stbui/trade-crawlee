@@ -4,6 +4,7 @@
  * Actor Source 页 — Crawlee 代码编辑器
  */
 
+import { api } from "@/utils/resource";
 import { useOne, useList, useInvalidate } from '@refinedev/core';
 import { App, Button, Empty } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
@@ -12,7 +13,7 @@ import { useParams, useNavigate, useBlocker } from 'react-router';
 
 import PageLoader from '@/components/page-loader';
 import AiChatPanel from '@/components/AiChatPanel';
-import { authHeaders } from '@/lib/api-client';
+import { get, post, put } from '../../../utils/fetch';
 import type { Actor } from '@/types';
 
 import CodeEditor from './Editor';
@@ -77,16 +78,14 @@ return { success: true, title };
   useEffect(() => {
     if (!actorId) return;
     let cancelled = false;
-    fetch(`/v2/acts/${actorId}/source-files?action=file&path=src%2Fmain.js`, { headers: authHeaders() })
-      .then(r => r.json())
+    get<{ content?: string }>(api.actSourceFiles(actorId), { query: { action: 'file', path: 'src/main.js' } })
       .then(j => {
         if (cancelled) return;
         // 文件不存在时后端返回空字符串，回退到默认模板，避免空白编辑器
-        const content = j && j.data !== undefined ? (j.data?.content || '') : '';
+        const content = j?.content || '';
         const initial = content || DEFAULT_CODE;
         setCode(initial);
         setSavedCode(initial);
-        if (!(j && j.data !== undefined)) message.error(j?.error?.message || '读取源代码失败');
       })
       .catch(() => {
         if (cancelled) return;
@@ -102,22 +101,14 @@ return { success: true, title };
     if (!actorId) return false;
     setSaving(true);
     try {
-      const r = await fetch(`/v2/acts/${actorId}/source-files?path=src%2Fmain.js`, {
-        method: 'PUT', headers: authHeaders(),
-        body: JSON.stringify({ content: code }),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        // flushSync: 保存成功后再跳转（运行页）时，dirty 必须已失效，否则 useBlocker 会误拦
-        flushSync(() => setSavedCode(code));
-        if (!opts?.silent) message.success('已保存');
-        refreshActor();
-        return true;
-      }
-      if (!opts?.silent) message.error(j.msg || '保存失败');
-      return false;
+      await put(api.actSourceFiles(actorId), { content: code }, { query: { path: 'src/main.js' } });
+      // flushSync: 保存成功后再跳转（运行页）时，dirty 必须已失效，否则 useBlocker 会误拦
+      flushSync(() => setSavedCode(code));
+      if (!opts?.silent) message.success('已保存');
+      refreshActor();
+      return true;
     } catch {
-      if (!opts?.silent) message.error('保存失败');
+      // apiFetch 已弹出错误提示
       return false;
     } finally {
       setSaving(false);
@@ -132,15 +123,12 @@ return { success: true, title };
     if (dirty && !(await saveFile({ silent: true }))) return;
     setBuildStatus('building');
     try {
-      const r = await fetch(`/v2/acts/${actorId}/builds`, { method: 'POST', headers: authHeaders() });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        setBuildStatus('success');
-        refreshActor(); refreshBuilds();
-        if (j.data.success) message.success(`构建成功 (v${j.data.version})`);
-        else message.warning(`构建未通过: ${j.data.error || '语法错误'}`);
-      } else { setBuildStatus('error'); message.error(j.msg || '构建失败'); }
-    } catch { setBuildStatus('error'); message.error('请求失败'); }
+      const j = await post<{ success: boolean; version?: string; error?: string }>(api.actBuilds(actorId));
+      setBuildStatus('success');
+      refreshActor(); refreshBuilds();
+      if (j.success) message.success(`构建成功 (v${j.version})`);
+      else message.warning(`构建未通过: ${j.error || '语法错误'}`);
+    } catch { setBuildStatus('error'); }
   };
 
   // 应用 AI 生成的代码到编辑器（不自动保存，由用户点击保存写入文件）；
@@ -150,14 +138,8 @@ return { success: true, title };
     if (schema && Object.keys(schema).length > 0) {
       try {
         await Promise.all([
-          fetch(`/v2/acts/${actorId}`, {
-            method: 'PUT', headers: authHeaders(),
-            body: JSON.stringify({ inputSchema: schema }),
-          }),
-          fetch(`/v2/acts/${actorId}/source-files?path=.actor%2Finput_schema.json`, {
-            method: 'PUT', headers: authHeaders(),
-            body: JSON.stringify({ content: JSON.stringify(schema, null, 2) }),
-          }),
+          put(api.act(actorId!), { inputSchema: schema }),
+          put(api.actSourceFiles(actorId!), { content: JSON.stringify(schema, null, 2) }, { query: { path: '.actor/input_schema.json' } }),
         ]);
         message.success('代码已应用，输入 Schema 已同步');
         refreshActor();
@@ -173,13 +155,12 @@ return { success: true, title };
   const handleShowLastRun = async () => {
     if (!actorId) return;
     try {
-      const r = await fetch(`/v2/acts/${actorId}/runs?offset=0&limit=1`, { headers: authHeaders() });
-      const j = await r.json();
-      const run = j?.data?.items?.[0];
+      const j = await get<{ items?: { id: string }[] }>(api.actRuns(actorId), { query: { offset: '0', limit: '1' } });
+      const run = j?.items?.[0];
       if (run?.id) navigate(`/apify/actors/${actorId}/runs/${run.id}`);
       else message.info('暂无运行记录');
     } catch {
-      message.error('获取运行记录失败');
+      // apiFetch 已弹出错误提示
     }
   };
 
@@ -188,14 +169,11 @@ return { success: true, title };
     if (!actorId) return;
     if (dirty && !(await saveFile({ silent: true }))) return;
     try {
-      const r = await fetch(`/v2/acts/${actorId}/runs`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({}) });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        message.success('已启动运行');
-        invalidate({ resource: 'runs', invalidates: ['list'] });
-        navigate(`/apify/actors/${actorId}/run#log`);
-      } else message.error(j.msg || '启动失败');
-    } catch { message.error('请求失败'); }
+      await post(api.actRuns(actorId), {});
+      message.success('已启动运行');
+      invalidate({ resource: 'runs', invalidates: ['list'] });
+      navigate(`/apify/actors/${actorId}/run#log`);
+    } catch { /* apiFetch 已弹出错误提示 */ }
   };
 
   // 未保存修改时拦截离开（切换 tab / 跳转其他页面）

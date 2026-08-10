@@ -8,6 +8,7 @@
  *   → 运行时自动解析 Schema → antd 表单渲染 → 提交运行携带 input 参数
  */
 
+import { api } from "@/utils/resource";
 import { PlusOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, EyeOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useOne } from '@refinedev/core';
 import {
@@ -20,7 +21,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 
 import PageLoader from '@/components/page-loader';
-import { authHeaders } from '@/lib/api-client';
+import { post, put } from '../../utils/fetch';
 import type { Actor } from '@/types';
 
 const { Text } = Typography;
@@ -322,14 +323,9 @@ export default function ActorInputPage() {
     setSaving(true);
     try {
       const schema = fieldsToSchema(fields);
-      const r = await fetch(`/v2/acts/${actorId}`, {
-        method: 'PUT', headers: authHeaders(),
-        body: JSON.stringify({ inputSchema: schema }),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) message.success(`Input Schema 已保存（${fields.length} 个字段）`);
-      else message.error(j.msg || '保存失败');
-    } catch { message.error('请求失败'); }
+      await put(api.act(actorId), { inputSchema: schema });
+      message.success(`Input Schema 已保存（${fields.length} 个字段）`);
+    } catch { /* apiFetch 已弹出错误提示 */ }
     setSaving(false);
   };
 
@@ -339,13 +335,8 @@ export default function ActorInputPage() {
     setSavingOutput(true);
     try {
       JSON.parse(outputSchemaText); // validate
-      const r = await fetch(`/v2/acts/${actorId}`, {
-        method: 'PUT', headers: authHeaders(),
-        body: JSON.stringify({ outputSchema: outputSchemaText }),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) message.success('Output Schema 已保存');
-      else message.error(j.msg || '保存失败');
+      await put(api.act(actorId), { outputSchema: outputSchemaText });
+      message.success('Output Schema 已保存');
     } catch {
       message.error('JSON 格式错误，请检查后重试');
     }
@@ -366,14 +357,9 @@ export default function ActorInputPage() {
   const handleStart = async () => {
     setRunning(true);
     try {
-      const r = await fetch(`/v2/acts/${actorId}/runs`, {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ input: formValues }),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) navigate(`/apify/actors/runs/${j.data?.runId || j.data?.id}#log`);
-      else { setRunning(false); message.error(j.msg || '启动失败'); }
-    } catch { setRunning(false); message.error('请求失败'); }
+      const j = await post<{ runId?: string; id?: string }>(api.actRuns(actorId!), { input: formValues });
+      navigate(`/apify/actors/runs/${j?.runId || j?.id}#log`);
+    } catch { setRunning(false); }
   };
 
   /* ── 表单渲染 ── */

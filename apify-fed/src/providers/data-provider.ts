@@ -31,7 +31,7 @@ import type {
   Pagination,
 } from '@refinedev/core';
 
-import { BASE, apiFetch } from '../lib/api-client';
+import { BASE, apiFetch, apiFetchList } from '../lib/api-client';
 import { normalizeRunStatuses } from '../lib/run-status';
 
 /** 将 Refine Pagination 转换为 v2 offset/limit */
@@ -92,13 +92,10 @@ export const dataProvider: DataProvider = {
 
     const qs = queryParams.toString();
     const url = qs ? `${BASE}/${mappedResource}?${qs}` : `${BASE}/${mappedResource}`;
-    const data = (await apiFetch<unknown>(url)) as any;
+    // v2 dataset items 等端点返回裸数组，真实总数在 x-apify-pagination-total 响应头
+    const { items, total } = await apiFetchList<TData>(url);
     // 官方 v2 运行状态为大写枚举，统一归一化为前端小写（页面按小写比较）
-    normalizeRunStatuses(data, resource);
-
-    // v2 dataset items 返回裸数组；分页资源返回 { items, total }
-    const items: TData[] = Array.isArray(data) ? data : (data?.items ?? []);
-    const total = Array.isArray(data) ? data.length : (data?.total ?? 0);
+    normalizeRunStatuses(items, resource);
 
     return {
       data: items,

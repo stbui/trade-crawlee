@@ -65,7 +65,12 @@ export interface Crawler {
   parseTasks: ParseTask[];
   categoryRules: unknown[];
   proxyUrls: string[];
-  browserConfig: unknown;
+  /** 浏览器渲染配置（命中 urlPatterns 正则的 URL 走 Playwright 渲染快照） */
+  browserConfig: { urlPatterns: string[] } | null;
+  /** 政务模板溯源（tender 等场景 id），垂直领域分组依据 */
+  templateId?: string;
+  /** 地区（招投标垂直按地区回填，如 永州市） */
+  region?: string;
   status: string;
   defaultDatasetId: string;
   totalRuns: number;

@@ -9,6 +9,7 @@ import { DatabaseService } from '../database/database.service';
 import { eq, and, desc, count, sql, inArray } from 'drizzle-orm';
 import {
   apifyCrawlerTable, apifySnapshotTable, apifySiteUrlTable, apifyRunTable, apifyParseStateTable,
+  apifyAttachmentTable,
 } from '../database/schema';
 import { uid, now, safeJson } from '../common/utils';
 import { SnapshotService } from '../snapshot/snapshot.service';
@@ -38,6 +39,11 @@ export interface CrawlerResult {
   categoryRules: unknown[];
   proxyUrls: string[];
   browserConfig: unknown;
+  templateId: string;
+  attachmentRules: unknown[];
+  qualityThresholds: Record<string, unknown>;
+  region: string;
+  attachmentMaxMb: number;
   status: string;
   defaultDatasetId: string;
   totalRuns: number;
@@ -137,6 +143,11 @@ export class CrawlerService {
       categoryRules: Array.isArray(safeJson(row.category_rules, [])) ? safeJson(row.category_rules, []) : [],
       proxyUrls: safeArray(safeJson(row.proxy_urls, [])),
       browserConfig: safeJson(row.browser_config, null),
+      templateId: row.template_id ?? '',
+      attachmentRules: Array.isArray(safeJson(row.attachment_rules, [])) ? safeJson(row.attachment_rules, []) : [],
+      qualityThresholds: safeJson(row.quality_thresholds, {}),
+      region: row.region ?? '',
+      attachmentMaxMb: Number(row.attachment_max_mb) || 200,
       status: row.status ?? 'active',
       defaultDatasetId: row.default_dataset_id ?? '',
       totalRuns,
@@ -248,6 +259,11 @@ export class CrawlerService {
       category_rules: data.categoryRules ? JSON.stringify(data.categoryRules) : '[]',
       proxy_urls: JSON.stringify(data.proxyUrls ?? []),
       browser_config: data.browserConfig ? JSON.stringify(data.browserConfig) : 'null',
+      template_id: data.templateId ?? '',
+      attachment_rules: JSON.stringify(data.attachmentRules ?? []),
+      quality_thresholds: JSON.stringify(data.qualityThresholds ?? {}),
+      region: data.region ?? '',
+      attachment_max_mb: data.attachmentMaxMb ?? 200,
       status: data.status ?? 'active',
       created_by: data.createdBy ?? userId ?? 'system',
       created_at: ts,
@@ -321,6 +337,11 @@ export class CrawlerService {
     if (data.categoryRules !== undefined) values.category_rules = JSON.stringify(data.categoryRules);
     if (data.proxyUrls !== undefined) values.proxy_urls = JSON.stringify(data.proxyUrls);
     if (data.browserConfig !== undefined) values.browser_config = data.browserConfig ? JSON.stringify(data.browserConfig) : 'null';
+    if (data.templateId !== undefined) values.template_id = data.templateId ?? '';
+    if (data.attachmentRules !== undefined) values.attachment_rules = JSON.stringify(data.attachmentRules);
+    if (data.qualityThresholds !== undefined) values.quality_thresholds = JSON.stringify(data.qualityThresholds);
+    if (data.region !== undefined) values.region = data.region ?? '';
+    if (data.attachmentMaxMb !== undefined) values.attachment_max_mb = data.attachmentMaxMb;
     if (data.status !== undefined) values.status = data.status;
     void this.auditService.record({
       actor: userId || 'system',
@@ -346,6 +367,7 @@ export class CrawlerService {
     await drizzle.delete(apifySnapshotTable).where(eq(apifySnapshotTable.site_id, id)).execute();
     await drizzle.delete(apifySiteUrlTable).where(eq(apifySiteUrlTable.site_id, id)).execute();
     await drizzle.delete(apifyParseStateTable).where(eq(apifyParseStateTable.crawler_id, id)).execute();
+    await drizzle.delete(apifyAttachmentTable).where(eq(apifyAttachmentTable.crawler_id, id)).execute();
     await drizzle.delete(apifyCrawlerTable).where(eq(apifyCrawlerTable.id, id)).execute();
     void this.auditService.record({
       actor: userId || 'system',
@@ -366,6 +388,13 @@ export class CrawlerService {
           await fs.promises.rmdir(path.dirname(path.dirname(abs))).catch(() => {});
         } catch { /* 单文件清理失败忽略 */ }
       }
+    })();
+    // 清理附件文件目录（data/attachments/<id>/，失败不影响删除）
+    void (async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      const attDir = process.env.APIFY_ATTACHMENT_DIR || path.resolve(process.cwd(), 'data', 'attachments');
+      await fs.promises.rm(path.join(attDir, id), { recursive: true, force: true }).catch(() => {});
     })();
     return true;
   }

@@ -3,7 +3,7 @@
 /**
  * CrawlerDetailPage — 爬虫详情容器
  *
- * Tabs：配置 / 快照 / URL 队列 / 运行记录；运行按钮语义化四模式。
+ * Tabs：整站配置 / 快照 / 解析 / 运行记录 / 存储；运行按钮语义化四模式。
  */
 
 import { App, Button, Dropdown, Empty, Flex, Space, Tabs, Tag, Typography } from 'antd';
@@ -13,15 +13,19 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import PageLoader from '@/components/page-loader';
 import { apiFetch } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import type { Crawler } from '@/types';
 
 const { Text, Title } = Typography;
 
 const TABS = [
-  { path: 'config', label: '配置' },
+  { path: 'config', label: '整站配置' },
   { path: 'snapshots', label: '快照' },
-  { path: 'frontier', label: 'URL 队列' },
+  { path: 'parse-tasks', label: '解析' },
+  { path: 'attachments', label: '附件' },
+  { path: 'quality', label: '质检' },
   { path: 'runs', label: '运行记录' },
+  { path: 'storage', label: '存储' },
 ];
 
 /** 运行模式（与后端 input.mode 对齐） */
@@ -44,7 +48,7 @@ export default function CrawlerDetailPage() {
   const load = useCallback(async () => {
     if (!crawlerId) return;
     try {
-      const data = await apiFetch<Crawler>(`/v2/crawlers/${crawlerId}`);
+      const data = await apiFetch<Crawler>(api.crawler(crawlerId));
       setCrawler(data);
       setLoadFailed(false);
     } catch (err) {
@@ -81,7 +85,7 @@ export default function CrawlerDetailPage() {
     if (!(await confirmFull())) return;
     setRunning(true);
     try {
-      const data = await apiFetch<{ id: string }>(`/v2/crawlers/${crawlerId}/runs`, {
+      const data = await apiFetch<{ id: string }>(api.crawlerRuns(crawlerId), {
         method: 'POST',
         body: JSON.stringify({ input: { mode } }),
       });

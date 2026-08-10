@@ -6,6 +6,7 @@
  * 表格列：Number | Status | Tag | Started | Finished | Duration | Image size | CU | Origin
  */
 
+import { api } from "@/utils/resource";
 import { SearchOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useList } from '@refinedev/core';
 import {
@@ -14,7 +15,7 @@ import {
 import type { TableProps } from 'antd';
 import { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { authHeaders } from '@/lib/api-client';
+import { del, post } from '../../utils/fetch';
 import { getStatusConf } from '@/components';
 import { fmtBytes, fmtDateTime, fmtDuration } from '@/utils/format';
 
@@ -57,20 +58,10 @@ export default function ActorBuildsPage() {
       cancelText: '取消',
       onOk: async () => {
         try {
-          const r = await fetch(`/v2/acts/${actorId}/versions/${version}`, {
-            method: 'DELETE',
-            headers: authHeaders(),
-          });
-          const j = await r.json();
-          if (j && j.data !== undefined) {
-            message.success('删除成功');
-            refresh();
-          } else {
-            message.error(j.msg || '删除失败');
-          }
-        } catch {
-          message.error('删除请求失败');
-        }
+          await del(api.actVersion(actorId, version));
+          message.success('删除成功');
+          refresh();
+        } catch { /* apiFetch 已弹出错误提示 */ }
       },
     });
   }, [actorId, message, modal, refresh]);
@@ -91,13 +82,8 @@ export default function ActorBuildsPage() {
   const handleBuild = async () => {
     setBuilding(true);
     try {
-      const r = await fetch(`/v2/acts/${actorId}/builds`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ buildDocker: false }),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) refresh();
+      await post(api.actBuilds(actorId!), { buildDocker: false });
+      refresh();
     } catch { /* ignore */ }
     setBuilding(false);
   };

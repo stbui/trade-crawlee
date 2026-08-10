@@ -5,6 +5,7 @@
  * 演示数据：基于已注册 Actor 自动生成的问题列表
  */
 
+import { api } from "@/utils/resource";
 import { Table, Tag, Typography, Alert, Empty } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState, useEffect } from 'react';
@@ -42,7 +43,7 @@ export default function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
 
   useEffect(() => {
-    apiFetch<{ items: { id: string; name: string }[] }>('/v2/acts?limit=10')
+    apiFetch<{ items: { id: string; name: string }[] }>(`${api.acts}?limit=10`)
       .then(j => {
         setIssues((j?.items || []).slice(0, 5).map((a, i) => ({
           id: `${a.id}-${i}`,

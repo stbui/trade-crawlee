@@ -13,6 +13,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Page } from '@/components';
 import { apiFetch } from '../../lib/api-client';
+import { api } from "@/utils/resource";
 
 import 'react-js-cron/dist/styles.css';
 import type { Schedule, ScheduleAction } from '@/types';
@@ -39,7 +40,7 @@ export default function ScheduleEditPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    apiFetch<Schedule>(`/v2/schedules/${scheduleId}`)
+    apiFetch<Schedule>(api.schedule(scheduleId))
       .then(s => {
         if (!s) { setNotFound(true); return; }
         form.setFieldsValue({
@@ -77,7 +78,7 @@ export default function ScheduleEditPage() {
       );
       if (validActions.length === 0) { message.error('请至少添加一个完整的执行动作'); setSubmitting(false); return; }
 
-      await apiFetch(`/v2/schedules/${scheduleId}`, {
+      await apiFetch(api.schedule(scheduleId), {
         method: 'PUT',
         body: JSON.stringify({
           name: values.name, description: values.description || '',

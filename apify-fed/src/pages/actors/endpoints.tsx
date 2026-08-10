@@ -6,6 +6,7 @@
  * 展示所有可用 API 端点，支持点击展开 → 编辑请求参数 → 发送 → 查看响应。
  */
 
+import { api } from "@/utils/resource";
 import { PlayCircleOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
 import { useOne } from '@refinedev/core';
 import { App, Button, Tag, Typography } from 'antd';
@@ -32,16 +33,16 @@ interface EndpointDef {
 
 function getEndpoints(actorId: string): EndpointDef[] {
   return [
-    { method: 'GET', path: `/v2/acts/${actorId}`, description: '获取 Actor 详情' },
-    { method: 'PUT', path: `/v2/acts/${actorId}`, description: '更新 Actor', hasBody: true,
+    { method: 'GET', path: api.act(actorId), description: '获取 Actor 详情' },
+    { method: 'PUT', path: api.act(actorId), description: '更新 Actor', hasBody: true,
       defaultBody: JSON.stringify({ sourceCode: '// 修改代码...\nreturn { success: true };' }, null, 2) },
-    { method: 'POST', path: `/v2/acts/${actorId}/runs`, description: '运行 Actor', hasBody: true,
+    { method: 'POST', path: api.actRuns(actorId), description: '运行 Actor', hasBody: true,
       defaultBody: JSON.stringify({ input: {} }, null, 2) },
-    { method: 'GET', path: `/v2/acts/${actorId}/runs`, description: '获取运行记录列表' },
-    { method: 'GET', path: `/v2/acts/${actorId}/builds`, description: '获取构建版本列表' },
-    { method: 'GET', path: `/v2/acts/${actorId}/versions`, description: '获取版本历史' },
-    { method: 'GET', path: `/v2/acts/${actorId}/issues`, description: '获取 Issue 列表' },
-    { method: 'GET', path: `/v2/acts/${actorId}/schedules`, description: '获取调度配置' },
+    { method: 'GET', path: api.actRuns(actorId), description: '获取运行记录列表' },
+    { method: 'GET', path: api.actBuilds(actorId), description: '获取构建版本列表' },
+    { method: 'GET', path: api.actVersions(actorId), description: '获取版本历史' },
+    { method: 'GET', path: api.actIssues(actorId), description: '获取 Issue 列表' },
+    { method: 'GET', path: api.actSchedules(actorId), description: '获取调度配置' },
   ];
 }
 

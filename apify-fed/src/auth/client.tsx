@@ -1,5 +1,6 @@
 'use client';
 
+import { api } from "@/utils/resource";
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { apiFetch, apiFetchSilent, getToken, setToken, authHeaders } from '../lib/api-client';
 
@@ -32,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return;
       }
-      const data = await apiFetchSilent<{ id: string; username: string; email: string; role: string }>('/v2/users/me');
+      const data = await apiFetchSilent<{ id: string; username: string; email: string; role: string }>(api.me);
       if (data) {
         setUser({ id: data.id, username: data.username, email: data.email ?? '', role: data.role });
       } else {
@@ -49,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { fetchMe(); }, [fetchMe]);
 
   const login = useCallback(async (username: string, password: string) => {
-    const data = await apiFetch<{ token: string; user: UserInfo }>('/v2/users/login', {
+    const data = await apiFetch<{ token: string; user: UserInfo }>(api.login, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(async (username: string, email: string, password: string) => {
-    const data = await apiFetch<{ token: string; user: UserInfo }>('/v2/users/register', {
+    const data = await apiFetch<{ token: string; user: UserInfo }>(api.register, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, email, password }),

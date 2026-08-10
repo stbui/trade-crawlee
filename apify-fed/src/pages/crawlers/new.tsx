@@ -9,6 +9,7 @@ import { ArrowLeftOutlined, PlusOutlined, MinusCircleOutlined, SaveOutlined } fr
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { apiFetch } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 
 const { Text, Title } = Typography;
 
@@ -29,7 +30,7 @@ export default function NewCrawlerPage() {
     }
     setSaving(true);
     try {
-      const data = await apiFetch<{ id: string }>('/v2/crawlers', {
+      const data = await apiFetch<{ id: string }>(api.crawlers, {
         method: 'POST',
         body: JSON.stringify({
           name: (v.name || '').trim(),

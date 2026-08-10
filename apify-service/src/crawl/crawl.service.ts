@@ -13,9 +13,9 @@
  *            storedPath, headers, links, failed: false }
  *   失败行: { url, failed: true, error }
  */
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { eq, and, count, sql } from 'drizzle-orm';
+import { eq, and, count, sql, inArray } from 'drizzle-orm';
 import { mkdir, writeFile, readFile, unlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -27,12 +27,13 @@ import {
   apifyParseStateTable,
   apifyCrawlerTable,
 } from '../database/schema';
-import { now, uid } from '../common/utils';
+import { now, uid, safeJson } from '../common/utils';
 import { safeFetch } from '../common/safe-fetch';
 import { WorkspaceService } from '../workspace/workspace.service';
 import { SnapshotService } from '../snapshot/snapshot.service';
 import { WebhookService } from '../webhook/webhook.service';
 import { FrontierService } from './frontier.service';
+import { detectBrowserExecutable } from './browser-executable';
 import {
   SiteConfig,
   parseSiteConfig,
@@ -40,6 +41,7 @@ import {
   inferAllowedDomains,
 } from './site-config';
 import { CategoryRule, categorizeUrl, parseCategoryRules } from './category';
+import { pickStableUA } from './ua-pool';
 import {
   parseRobotsTxt,
   isAllowedByRobots,
@@ -78,8 +80,53 @@ interface ManifestEntry {
 }
 
 @Injectable()
-export class CrawlService {
+export class CrawlService implements OnModuleInit {
   private readonly logger = new Logger(CrawlService.name);
+
+  /** 每日低峰自动清理标记（防同日重复执行） */
+  private dailyCleanupRan = false;
+
+  async onModuleInit(): Promise<void> {
+    // 每日低峰（03:30 后首次整点检查）自动执行快照保留策略清理
+    const timer = setInterval(() => {
+      void this.maybeRunDailyCleanup();
+    }, 3600_000);
+    timer.unref();
+    void this.maybeRunDailyCleanup();
+  }
+
+  /** 每日低峰自动清理：遍历全部爬虫按保留策略清理冗余快照（幂等，同日只跑一次） */
+  private async maybeRunDailyCleanup(): Promise<void> {
+    const nowH = new Date().getHours();
+    if (this.dailyCleanupRan || (nowH !== 3 && nowH !== 4)) return;
+    this.dailyCleanupRan = true;
+    try {
+      const drizzle = await this.db.getDb();
+      const crawlers = await drizzle.select({ id: apifyCrawlerTable.id }).from(apifyCrawlerTable).execute();
+      let deletedRows = 0;
+      let deletedFiles = 0;
+      for (const c of crawlers) {
+        try {
+          const [row] = await drizzle
+            .select({ snapshot_policy: apifyCrawlerTable.snapshot_policy })
+            .from(apifyCrawlerTable)
+            .where(eq(apifyCrawlerTable.id, c.id))
+            .limit(1)
+            .execute();
+          if (!row) continue;
+          const snapshot = safeJson(row.snapshot_policy, { keepVersionsPerUrl: 3, maxAgeDays: 90, storeHeaders: true });
+          const r = await this.snapshotService.cleanupByPolicy(c.id, snapshot);
+          deletedRows += r.deletedRows;
+          deletedFiles += r.deletedFiles;
+        } catch { /* 单站清理失败不影响其他 */ }
+      }
+      if (deletedRows > 0) {
+        this.logger.log(`每日低峰自动清理完成: 删除快照 ${deletedRows} 条（${deletedFiles} 文件）`);
+      }
+    } catch (err: unknown) {
+      this.logger.warn(`每日低峰自动清理失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   /** robots.txt 内存缓存：domain → { rule, fetchedAt }（TTL 1 小时） */
   private readonly robotsCache = new Map<string, { rule: ReturnType<typeof parseRobotsTxt> | null; fetchedAt: number }>();
@@ -122,6 +169,11 @@ export class CrawlService {
       }
     }
     this.robotsCache.set(domain, { rule, fetchedAt: Date.now() });
+    // 缓存上限（100 域名），防长期运行内存无限增长
+    if (this.robotsCache.size > 100) {
+      const oldest = this.robotsCache.keys().next().value;
+      if (oldest) this.robotsCache.delete(oldest);
+    }
     return rule;
   }
 
@@ -213,13 +265,14 @@ export class CrawlService {
       config.maxPagesPerRun = safeInput.maxPagesPerRun;
     }
 
+    // 域名白名单为空 → 先继承起始 URL 域名，再校验（白名单非必填，继承后必然非空）
+    if (!config.allowedDomains.length) {
+      config.allowedDomains = inferAllowedDomains(config.startUrls);
+    }
+
     const errors = validateSiteConfig(config);
     if (errors.length) {
       throw new Error(`站点配置校验失败: ${errors.join('; ')}`);
-    }
-    // 域名白名单为空 → 继承起始 URL 域名
-    if (!config.allowedDomains.length) {
-      config.allowedDomains = inferAllowedDomains(config.startUrls);
     }
 
     const siteId = actor.id;
@@ -254,12 +307,14 @@ export class CrawlService {
     if (config.sitemapUrl) {
       try {
         const sitemapUrls = await this.parseSitemap(config.sitemapUrl);
-        const filtered = (await this.filterByRobots(sitemapUrls, config))
+        // 先域名白名单过滤（避免为无关域名发 robots 请求），再 robots 过滤
+        const domainFiltered = sitemapUrls
           .filter((u) => this.frontierService.isAllowed(u, config.allowedDomains));
-        if (filtered.length) {
+        const finalUrls = await this.filterByRobots(domainFiltered, config);
+        if (finalUrls.length) {
           const added = await this.frontierService.enqueueUrls(
             siteId,
-            filtered.map((u) => ({
+            finalUrls.map((u) => ({
               url: u,
               depth: 0,
               referrer: config.sitemapUrl!,
@@ -267,7 +322,7 @@ export class CrawlService {
             })),
           );
           if (added > 0) {
-            this.logger.log(`sitemap 种子补入队: site=${siteId}, parsed=${sitemapUrls.length}, allowed=${filtered.length}, added=${added}`);
+            this.logger.log(`sitemap 种子补入队: site=${siteId}, parsed=${sitemapUrls.length}, allowed=${domainFiltered.length}, added=${added}`);
           }
         }
       } catch (err) {
@@ -296,7 +351,7 @@ export class CrawlService {
     );
 
     // 生成子进程脚本（不动用户源码）
-    const mainJs = this.buildSiteCrawlerMainJs(config);
+    const mainJs = this.buildSiteCrawlerMainJs(config, siteId);
     await this.workspaceService.ensureWorkspace(siteId);
     await writeFile(
       join((await this.workspaceService.getWorkspacePath(siteId)), 'src', 'site-crawlee-main.js'),
@@ -314,6 +369,9 @@ export class CrawlService {
         ACTOR_SITE_BATCH: batchPath,
         ACTOR_SNAPSHOT_DIR: snapshotRoot,
         ACTOR_MANIFEST: join(snapshotRoot, `manifest-${runId}.jsonl`),
+        // 浏览器渲染模式：探测宿主 chromium 路径注入子进程（空串 = 子进程走 playwright 默认，
+        // 探测不到时渲染 URL 降级静态快照，不中断 run）
+        ACTOR_BROWSER_EXECUTABLE: config.browser ? detectBrowserExecutable() || '' : '',
       },
       onBeforeFinish: async (rId, status, error) => {
         await this.importManifest(siteId, config, rId, status, error, categoryRules);
@@ -353,6 +411,12 @@ export class CrawlService {
     let newSnapshots = 0;
     let failedCount = 0;
     let newUrls = 0;
+
+    // 整批导入用 BEGIN IMMEDIATE 事务包裹：N 条 manifest = 4N 次 DB 往返
+    // 合并为单事务提交（WAL 下大幅减少 fsync），失败整体回滚、逐行错误仍隔离
+    const client = await this.db.getRawClient();
+    await client.execute('BEGIN IMMEDIATE');
+    try {
 
     for (const line of lines) {
       let entry: ManifestEntry;
@@ -431,24 +495,28 @@ export class CrawlService {
           refreshIntervalDays: config.refreshIntervalDays,
         });
 
-        // 3. 新链接入队（白名单过滤 + robots 尊重 + 规范化）
-        const domainFiltered = (entry.links || [])
-          .filter((l) => this.frontierService.isAllowed(l, config.allowedDomains));
-        const robotsFiltered = await this.filterByRobots(domainFiltered, config);
-        const links = robotsFiltered
-          .map((l) => this.frontierService.normalizeUrl(l))
-          .filter((n): n is NonNullable<typeof n> => !!n)
-          .map((n) => n.urlNormalized);
-        if (links.length) {
-          newUrls += await this.frontierService.enqueueUrls(
-            siteId,
-            [...new Set(links)].map((l) => ({
-              url: l,
-              depth: (row?.depth ?? 0) + 1,
-              referrer: url,
-              category: categorizeUrl(l, categoryRules)?.category ?? '',
-            })),
-          );
+        // 3. 新链接入队（白名单过滤 + robots 尊重 + 规范化 + 深度上限）
+        const nextDepth = (row?.depth ?? 0) + 1;
+        const depthLimited = config.maxDepth > 0 && nextDepth > config.maxDepth;
+        if (!depthLimited) {
+          const domainFiltered = (entry.links || [])
+            .filter((l) => this.frontierService.isAllowed(l, config.allowedDomains));
+          const robotsFiltered = await this.filterByRobots(domainFiltered, config);
+          const links = robotsFiltered
+            .map((l) => this.frontierService.normalizeUrl(l))
+            .filter((n): n is NonNullable<typeof n> => !!n)
+            .map((n) => n.urlNormalized);
+          if (links.length) {
+            newUrls += await this.frontierService.enqueueUrls(
+              siteId,
+              [...new Set(links)].map((l) => ({
+                url: l,
+                depth: nextDepth,
+                referrer: url,
+                category: categorizeUrl(l, categoryRules)?.category ?? '',
+              })),
+            );
+          }
         }
         imported++;
       } catch (err: any) {
@@ -508,7 +576,15 @@ export class CrawlService {
       }
     }
 
-    // 清理临时文件
+    // 事务提交 / 回滚
+    await client.execute('COMMIT');
+    } catch (txErr: any) {
+      // 整批失败：回滚（逐行错误已在循环内隔离，此处仅兜底）
+      await client.execute('ROLLBACK').catch(() => {});
+      this.logger.error(`Manifest 批量导入事务回滚: ${txErr?.message ?? txErr}`);
+    }
+
+    // 清理临时文件（事务外）
     for (const p of [manifestPath, batchPath]) {
       await unlink(p).catch(() => {});
     }
@@ -522,13 +598,18 @@ export class CrawlService {
   // ==================== 子进程脚本生成 ====================
 
   /** 生成整站采集子进程脚本（CheerioCrawler，只拉取存快照，不提取数据） */
-  private buildSiteCrawlerMainJs(config: SiteConfig): string {
+  private buildSiteCrawlerMainJs(config: SiteConfig, siteId?: string): string {
     const scriptConfig = {
       maxConcurrency: config.maxConcurrency,
       perHostDelayMs: config.perHostDelayMs,
       maxPagesPerRun: config.maxPagesPerRun,
       maxRetries: config.retry.maxRetries,
       proxyUrls: config.proxyUrls,
+      allowPrivateIp: config.allowPrivateIp,
+      maxBodyBytes: config.maxBodyBytes,
+      browser: config.browser,
+      // 站点稳定 UA（同站固定，跨站分散；爬虫子进程统一消费 CONFIG.userAgent）
+      userAgent: siteId ? pickStableUA(siteId) : 'trade-crawlee/1.0',
     };
     return `/**
  * 由系统生成的整站采集脚本（mode: site）— 模块 A 爬虫
@@ -540,6 +621,7 @@ export class CrawlService {
 import { Actor, log } from 'apify';
 import { HttpCrawler, ProxyConfiguration } from 'crawlee';
 import * as cheerio from 'cheerio';
+import { chromium } from 'playwright-core';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
@@ -565,11 +647,116 @@ const BATCH_FILE = process.env.ACTOR_SITE_BATCH || '';
 const SNAPSHOT_ROOT = process.env.ACTOR_SNAPSHOT_DIR || '';
 const MANIFEST_FILE = process.env.ACTOR_MANIFEST || join(SNAPSHOT_ROOT, 'manifest.jsonl');
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const USER_AGENT = CONFIG.userAgent || 'trade-crawlee/1.0';
 
 function sha256hex(buf) {
   return createHash('sha256').update(buf).digest('hex');
+}
+
+// ==================== 浏览器渲染分支（Playwright） ====================
+// 命中 browser.urlPatterns 的 URL 走浏览器渲染：绕过 JS 挑战（412 壳）与动态加载，
+// 快照存渲染后 DOM 并从中提取链接。渲染失败降级静态管线，不中断 run。
+
+const RENDER_TIMEOUT_MS = 30000;
+const RENDER_CONCURRENCY = Math.min(CONFIG.maxConcurrency, 2);
+const BROWSER_EXECUTABLE = process.env.ACTOR_BROWSER_EXECUTABLE || '';
+const RENDER_PATTERNS = (CONFIG.browser && Array.isArray(CONFIG.browser.urlPatterns) ? CONFIG.browser.urlPatterns : [])
+  .map(function (p) { try { return new RegExp(p); } catch (e) { return null; } })
+  .filter(Boolean);
+function shouldRender(url) { return RENDER_PATTERNS.some(function (re) { return re.test(url); }); }
+
+// 浏览器单例（惰性 launch，失败可重试）
+let browserPromise = null;
+async function getBrowser() {
+  if (!browserPromise) {
+    browserPromise = chromium
+      .launch({
+        headless: true,
+        executablePath: BROWSER_EXECUTABLE || undefined,
+        args: process.platform === 'linux' ? ['--disable-dev-shm-usage', '--no-sandbox'] : [],
+      })
+      .catch(function (err) { browserPromise = null; throw err; });
+  }
+  return browserPromise;
+}
+
+// 渲染并发信号量（每页 ~100-150MB，默认最多 2 页并发）
+const renderSlots = [];
+async function acquireRenderSlot() {
+  while (renderSlots.length >= RENDER_CONCURRENCY) await new Promise((r) => setTimeout(r, 200));
+  renderSlots.push(1);
+}
+function releaseRenderSlot() { renderSlots.pop(); }
+
+/**
+ * Playwright 渲染页面。
+ * 坑：domcontentloaded 会被 412 挑战 JS 阻塞 30s 超时 → waitUntil:'commit' 立即返回，
+ * 再用 waitForFunction 轮询等待真实内容出现（标题非空 + a[href] >= 10）。
+ */
+async function renderPage(url) {
+  const browser = await getBrowser();
+  const page = await browser.newPage({ userAgent: USER_AGENT });
+  try {
+    const resp = await page.goto(url, { waitUntil: 'commit', timeout: RENDER_TIMEOUT_MS });
+    const statusCode = resp ? resp.status() : 0;
+    await page.waitForFunction(
+      function () {
+        return document.title.trim().length > 0 && document.querySelectorAll('a[href]').length >= 10;
+      },
+      { timeout: RENDER_TIMEOUT_MS, polling: 500 },
+    );
+    const html = await page.content();
+    return { html: html, finalUrl: page.url(), statusCode: statusCode };
+  } finally {
+    await page.close().catch(function () {});
+  }
+}
+
+/** 链接提取（静态/渲染两分支共享；baseUrl 用重定向后的最终 URL） */
+function extractLinks(html, baseUrl) {
+  const links = [];
+  try {
+    const $ = cheerio.load(html);
+    $('a[href]').each(function (_i, el) {
+      const href = $(el).attr('href');
+      if (!href) return;
+      try {
+        const u = new URL(href, baseUrl);
+        if (['http:', 'https:'].includes(u.protocol)) links.push(u.href);
+      } catch (e) { /* 忽略非法链接 */ }
+    });
+  } catch (e) { /* HTML 解析失败不影响快照落盘 */ }
+  return links;
+}
+
+/** 渲染快照落盘 + manifest（渲染后 DOM 一律 utf-8） */
+function storeRenderedSnapshot(request, rendered) {
+  const body = Buffer.from(rendered.html, 'utf-8');
+  const links = extractLinks(rendered.html, rendered.finalUrl || request.url);
+  const sha = sha256hex(body);
+  const gz = gzipSync(body, { level: 6 });
+  const ts = new Date().toISOString();
+  const rel = ts.slice(0, 4) + '/' + ts.slice(5, 7) + '/' + sha.slice(0, 2) + '/' + sha + '.html.gz';
+  const abs = join(SNAPSHOT_ROOT, rel);
+  fs.mkdirSync(join(SNAPSHOT_ROOT, ts.slice(0, 4), ts.slice(5, 7), sha.slice(0, 2)), { recursive: true });
+  const tmp = abs + '.tmp';
+  fs.writeFileSync(tmp, gz);
+  fs.renameSync(tmp, abs);
+  writeManifest({
+    url: request.url,
+    finalUrl: rendered.finalUrl || request.url,
+    statusCode: rendered.statusCode || 0,
+    mimeType: 'text/html',
+    charset: 'utf-8',
+    sha256: sha,
+    size: body.length,
+    gzSize: gz.length,
+    storedPath: rel,
+    headers: {},
+    links: links,
+    rendered: true,
+    failed: false,
+  });
 }
 
 /** 私网地址检测（SSRF 防护；hostname 字面判断，DNS rebinding 场景由宿主导入白名单兜底） */
@@ -637,39 +824,60 @@ await Actor.main(async () => {
     maxRequestsPerCrawl: CONFIG.maxPagesPerRun,
     maxConcurrency: CONFIG.maxConcurrency,
     maxRequestRetries: CONFIG.maxRetries,
-    requestHandlerTimeoutSecs: 60,
+    // 渲染模式页面最长 commit+轮询 30s + content() 序列化大 DOM，60s 偏紧
+    requestHandlerTimeoutSecs: CONFIG.browser ? 120 : 60,
     ...(CONFIG.proxyUrls.length > 0
       ? { proxyConfiguration: new ProxyConfiguration({ proxyUrls: CONFIG.proxyUrls }) }
       : {}),
     async requestHandler({ request, response, body, contentType }) {
       await enforcePerHostDelay(request.url);
       // 私网拦截（SSRF 防护，site.allowPrivateIp=true 可关闭）
-      if (!CONFIG.allowPrivateIp && isPrivateHost(request.url)) {
+      // 同时检查原始 URL 与重定向后的最终 URL（response.url），防止 302 → 内网
+      const finalUrl = response?.url || request.url;
+      if (!CONFIG.allowPrivateIp && (isPrivateHost(request.url) || isPrivateHost(finalUrl))) {
         writeManifest({ url: request.url, failed: true, error: '私网地址拦截（SSRF）' });
         return;
       }
+
+      // 浏览器渲染分支：命中 urlPatterns 的 URL 用 Playwright 渲染后取 DOM 快照
+      // （绕过 JS 挑战/动态加载），失败降级静态管线（不中断、不丢数据）
+      if (shouldRender(request.url)) {
+        await acquireRenderSlot();
+        try {
+          const rendered = await renderPage(request.url);
+          // 渲染后重定向也要查私网（浏览器内跳转可能绕过 SSRF）
+          if (!CONFIG.allowPrivateIp && isPrivateHost(rendered.finalUrl)) {
+            writeManifest({ url: request.url, failed: true, error: '渲染后重定向到私网地址（SSRF）' });
+            return;
+          }
+          storeRenderedSnapshot(request, rendered);
+          return;
+        } catch (err) {
+          // @apify/log 的 API 是 log.warning()（无 log.warn）
+          log.warning('渲染失败,降级静态快照: ' + request.url + ' — ' + (err && err.message ? err.message : err));
+        } finally {
+          releaseRenderSlot();
+        }
+      }
+
       try {
+        // 响应体大小上限（防 OOM/磁盘撑爆；超限跳过该页快照，记录失败）
+        const maxBody = CONFIG.maxBodyBytes || 20 * 1024 * 1024;
+        if (body && Buffer.isBuffer(body) && body.length > maxBody) {
+          writeManifest({ url: request.url, failed: true, error: \`响应体超限: \${body.length} > \${maxBody} 字节\` });
+          return;
+        }
         // body 为 Buffer：crawlee 已按响应 charset 解码（GBK 等已转 utf-8），
         // contentType.encoding 即 body 的实际编码——快照元数据的 charset 以此为准，
         // 离线解析层按该编码解码，保证 GBK/GB2312 站点不乱码。
         const headers = sanitizeHeaders(response.headers || {});
         const charset = (contentType && contentType.encoding) || 'utf8';
 
-        // 链接发现（仅遍历用途，不提取数据）— 按实际 charset 解码，避免 GBK 页乱码链接
-        const links = [];
+        // 链接发现（仅遍历用途，不提取数据）— 按实际 charset 解码，避免 GBK 页乱码链接；
+        // 用重定向后的最终 URL 作为相对链接解析基准（M2）
+        let links = [];
         try {
-          const html = await decodeBody(body, charset);
-          const $ = cheerio.load(html);
-          // 用重定向后的最终 URL 作为相对链接解析基准（M2）
-          const baseUrl = response.url || request.url;
-          $('a[href]').each((_, el) => {
-            const href = $(el).attr('href');
-            if (!href) return;
-            try {
-              const u = new URL(href, baseUrl);
-              if (['http:', 'https:'].includes(u.protocol)) links.push(u.href);
-            } catch { /* 忽略非法链接 */ }
-          });
+          links = extractLinks(await decodeBody(body, charset), response.url || request.url);
         } catch { /* HTML 解析失败不影响快照落盘 */ }
 
         // 快照落盘：<yyyy>/<mm>/<sha[0:2]>/<sha>.html.gz（原子写：tmp + rename）
@@ -712,6 +920,10 @@ await Actor.main(async () => {
 
   await crawler.run();
   log.info('整站采集批次完成');
+  // 渲染模式收尾：显式关闭浏览器（子进程退出也会自然关闭，此处兜底防泄漏）
+  if (browserPromise) {
+    await (await browserPromise).close().catch(function () {});
+  }
 });
 `;
   }
@@ -762,26 +974,31 @@ await Actor.main(async () => {
       const parsed = JSON.parse(crawlerRow[0]?.parseTasks ?? '[]');
       if (Array.isArray(parsed)) taskIds = parsed.map((t: any) => t?.id).filter(Boolean);
     } catch { /* 非法 JSON 按无任务 */ }
+    // 各任务先置零（0 快照任务输出全 0），再单条 SQL 聚合——
+    // 快照主表 left join 任务态（UNIQUE(snapshot_id, task_id) 保证不膨胀），GROUP BY 加 task_id 维度
     const taskStateCounts: Record<string, Record<string, number>> = {};
     for (const taskId of taskIds) {
+      taskStateCounts[taskId] = { pending: 0, done: 0, failed: 0, skipped: 0 };
+    }
+    if (taskIds.length) {
       const effStatus = sql<string>`COALESCE(${apifyParseStateTable.status}, 'pending')`;
       const rows = await drizzle
-        .select({ status: effStatus, c: count() })
+        .select({ taskId: apifyParseStateTable.task_id, status: effStatus, c: count() })
         .from(apifySnapshotTable)
         .leftJoin(
           apifyParseStateTable,
           and(
             eq(apifyParseStateTable.snapshot_id, apifySnapshotTable.id),
-            eq(apifyParseStateTable.task_id, taskId),
+            inArray(apifyParseStateTable.task_id, taskIds),
           ),
         )
         .where(eq(apifySnapshotTable.site_id, siteId))
-        .groupBy(effStatus)
+        .groupBy(apifyParseStateTable.task_id, effStatus)
         .execute();
-      taskStateCounts[taskId] = { pending: 0, done: 0, failed: 0, skipped: 0 };
       for (const row of rows) {
+        const counts = taskStateCounts[String(row.taskId)];
         const st = String(row.status);
-        if (st in taskStateCounts[taskId]) taskStateCounts[taskId][st] = Number(row.c);
+        if (counts && st in counts) counts[st] = Number(row.c);
       }
     }
     // 分类分布：分类路径串 → 快照数；空分类单独计入 unclassified
@@ -805,6 +1022,28 @@ await Actor.main(async () => {
       },
       diskBytes,
     };
+  }
+
+  /** 站点每日采集趋势（最近 days 天快照数，按 fetched_at 日期聚合） */
+  async getSiteTrend(siteId: string, days = 14): Promise<{ date: string; count: number }[]> {
+    const drizzle = await this.db.getDb();
+    const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+    const dateExpr = sql<string>`substr(${apifySnapshotTable.fetched_at}, 1, 10)`;
+    const rows = await drizzle
+      .select({ date: dateExpr, c: count() })
+      .from(apifySnapshotTable)
+      .where(and(eq(apifySnapshotTable.site_id, siteId), sql`${apifySnapshotTable.fetched_at} >= ${cutoff}`))
+      .groupBy(dateExpr)
+      .orderBy(dateExpr)
+      .execute();
+
+    const map = new Map(rows.map((r) => [String(r.date), Number(r.c)]));
+    const result: { date: string; count: number }[] = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+      result.push({ date: d, count: map.get(d) ?? 0 });
+    }
+    return result;
   }
 
   /**

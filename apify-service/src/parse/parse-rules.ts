@@ -21,6 +21,8 @@ export interface ParseRule {
   urlPattern: string;
   /** 规则类型 */
   type: ParseRuleType;
+  /** list 类型：链接阶段（category 分类链接 / detail 正文链接，默认 detail） */
+  stage?: 'category' | 'detail';
   /** list 类型：详情链接选择器（a 元素，取 href） */
   itemLinkSelector?: string;
   /** fields 类型：字段抽取配置 */
@@ -55,6 +57,7 @@ export function parseParseRules(raw: unknown): ParseRule[] {
     rules.push({
       urlPattern: typeof rule.urlPattern === 'string' ? rule.urlPattern : '',
       type: rule.type as ParseRuleType,
+      stage: rule.type === 'list' && (rule.stage === 'category' || rule.stage === 'detail') ? rule.stage : undefined,
       itemLinkSelector: typeof rule.itemLinkSelector === 'string' ? rule.itemLinkSelector : '',
       fields: rule.type === 'fields' ? fields : undefined,
       spaFields: rule.type === 'spa-fallback' && Array.isArray(rule.spaFields) ? rule.spaFields : undefined,

@@ -4,12 +4,13 @@
  * Actor 版本管理 — 版本列表 + 回滚 + 差异对比
  */
 
+import { api } from "@/utils/resource";
 import { App, Button, Modal, Tooltip } from 'antd';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { ContentContainer, EmptyState } from '@/components';
 import { cn } from '@/components/lib/cn';
-import { authHeaders } from '@/lib/api-client';
+import { get, post } from '../../utils/fetch';
 
 interface Version {
   id: string;
@@ -65,9 +66,8 @@ export default function VersionsPage() {
   useEffect(() => {
     if (!actorId) return;
     setLoading(true);
-    fetch(`/v2/acts/${actorId}/versions`, { headers: authHeaders() })
-      .then(r => r.json())
-      .then(j => { if (j && j.data !== undefined) setVersions(j.data?.items || []); })
+    get<{ items?: Version[] }>(api.actVersions(actorId))
+      .then(j => { setVersions(j?.items || []); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [actorId]);
@@ -83,21 +83,12 @@ export default function VersionsPage() {
         if (!actorId) return;
         setRollingBack(true);
         try {
-          const r = await fetch(`/v2/acts/${actorId}/versions`, {
-            method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ version: ver }),
-          });
-          const j = await r.json();
-          if (j && j.data !== undefined) {
-            message.success(`已回滚到版本 ${  ver}`);
-            // Refresh versions list
-            const r2 = await fetch(`/v2/acts/${actorId}/versions`, { headers: authHeaders() });
-            const j2 = await r2.json();
-            if (j2 && j2.data !== undefined) setVersions(j2.data?.items || []);
-          } else {
-            message.error(j?.error?.message || '回滚失败');
-          }
-        } catch { message.error('请求失败'); }
+          await post(api.actVersions(actorId), { version: ver });
+          message.success(`已回滚到版本 ${  ver}`);
+          // Refresh versions list
+          const j2 = await get<{ items?: Version[] }>(api.actVersions(actorId));
+          setVersions(j2?.items || []);
+        } catch { /* apiFetch 已弹出错误提示 */ }
         setRollingBack(false);
       },
     });

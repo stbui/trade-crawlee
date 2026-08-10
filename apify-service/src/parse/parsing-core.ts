@@ -203,6 +203,12 @@ function parseXPath(xpath: string): XPathExpr {
 /**
  * 从 HTML 字符串解析为 DOM 树（轻量实现，仅支持 XPath 所需基本结构）
  */
+/** 追加文本：node.text 保持聚合（XPath text() 兼容），children 按原序记录（序列化保序） */
+function appendText(node: DomNode, text: string) {
+  node.text += text;
+  node.children.push({ tagName: '#text', attrs: {}, text, children: [] });
+}
+
 function parseHtmlToDom(html: string): DomNode {
   const root: DomNode = { tagName: '#root', attrs: {}, text: '', children: [] };
   const stack: DomNode[] = [root];
@@ -217,13 +223,13 @@ function parseHtmlToDom(html: string): DomNode {
     const tagStart = html.indexOf('<', i);
     if (tagStart === -1) {
       const text = html.slice(i).trim();
-      if (text && stack.length > 0) stack[stack.length - 1].text += text;
+      if (text && stack.length > 0) appendText(stack[stack.length - 1], text);
       break;
     }
 
     if (tagStart > i) {
       const text = html.slice(i, tagStart).trim();
-      if (text && stack.length > 0) stack[stack.length - 1].text += text + ' ';
+      if (text && stack.length > 0) appendText(stack[stack.length - 1], text + ' ');
     }
 
     if (html.startsWith('<!--', tagStart)) {
@@ -360,6 +366,8 @@ function extractXpathValue(nodes: DomNode[], step: XPathStep): string[] {
 
 /** 序列化节点为 HTML（列表项内 CSS 提取用） */
 function serializeNode(node: DomNode): string {
+  // #text 节点：纯文本子节点（parseHtmlToDom 按原序插入，保证混合内容顺序）
+  if (node.tagName === '#text') return node.text;
   const attrs = Object.entries(node.attrs)
     .map(([k, v]) => (v ? ` ${k}="${v.replace(/"/g, '&quot;')}"` : ` ${k}`))
     .join('');
@@ -492,7 +500,8 @@ function buildSelectorPattern(selector: string): string {
   if (tag === 'br' || tag === 'img' || tag === 'input') {
     pattern += '[^>]*>';
   } else {
-    pattern += `[^>]*>([^<]*)<\\/${tagPattern}>`;
+    // 内容可能含子标签（如 <h1><font>…</font>标题</h1>），[^<]* 会在第一个 < 处截断
+    pattern += `[^>]*>((?:(?!<\\/${tagPattern}>)[\\s\\S])*)<\\/${tagPattern}>`;
   }
   return pattern;
 }
@@ -528,7 +537,8 @@ export function extractHtmlElements(
       }
     } else {
       while ((match = regex.exec(html)) !== null) {
-        const text = match[1] || match[2] || '';
+        // text 语义：内容可能含子标签（<font>…</font>），取纯文本
+        const text = (match[1] || match[2] || '').replace(/<[^>]+>/g, '');
         results.push(text.trim());
       }
     }

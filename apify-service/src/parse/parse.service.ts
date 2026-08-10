@@ -20,6 +20,11 @@ import { DatasetService } from '../datasets/datasets.service';
 import { parseParseRules, matchRule, ParseRule } from './parse-rules';
 import { CategoryRule, categorizeUrl, parseCategoryRules } from '../crawl/category';
 import { extractFieldsFromHtml, extractAll } from './parsing-core';
+import { AttachmentService } from '../attachment/attachment.service';
+import { scanHtmlForAttachments } from '../attachment/attachment-scan';
+import { TenderIndexService } from '../tender/tender-index.service';
+import { detectAnnounceType, announceTypeLabel } from '../tender/announce-type';
+import { extractProjectNo } from '../tender/tender-index.service';
 
 /** 解析阶段结果统计 */
 export interface ParsePhaseResult {
@@ -98,6 +103,8 @@ export class ParseService {
     private readonly frontierService: FrontierService,
     private readonly crawlService: CrawlService,
     private readonly datasetService: DatasetService,
+    private readonly attachmentService: AttachmentService,
+    private readonly tenderIndexService: TenderIndexService,
     private readonly databaseService: DatabaseService,
   ) {}
 
@@ -119,6 +126,15 @@ export class ParseService {
       ? siteConfig.allowedDomains
       : [];
     const respectRobots = typeof siteConfig.respectRobots === 'boolean' ? siteConfig.respectRobots : true;
+    // 附件识别规则（模板预置 / 配置页维护），空 = 不采附件
+    const attachmentRules = Array.isArray((actor.httpTemplate || {}).attachmentRules)
+      ? ((actor.httpTemplate as any).attachmentRules as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [];
+    // 招投标垂直：tender 场景启用公告类型识别/项目编号兜底/索引写入
+    const tenderContext = {
+      enabled: (actor.httpTemplate || {}).templateId === 'tender',
+      region: typeof (actor.httpTemplate || {}).region === 'string' ? (actor.httpTemplate as any).region : '',
+    };
 
     const requested = Array.isArray(input?.tasks)
       ? input.tasks.filter((t: unknown): t is string => typeof t === 'string')
@@ -176,7 +192,7 @@ export class ParseService {
     for (const task of tasks) {
       const r = await this.runParseTask(
         actor, runId, input, task, displayDatasetId,
-        categoryRules, allowedDomains, respectRobots,
+        categoryRules, allowedDomains, respectRobots, attachmentRules, tenderContext,
       );
       aggregate.total += r.total;
       aggregate.done += r.done;
@@ -198,6 +214,17 @@ export class ParseService {
         `failed=${aggregate.failed}, newItems=${aggregate.newItems}, duplicate=${aggregate.duplicateItems}, ` +
         `linksFound=${aggregate.linksFound}`,
     );
+
+    // 附件下载：解析完成后异步触发（不阻塞解析报告；下载 worker 内部幂等防并发）
+    if (attachmentRules.length) {
+      void this.attachmentService
+        .downloadPending(actor.id)
+        .catch((err: unknown) =>
+          this.logger.warn(
+            `附件下载触发失败: site=${actor.id}, ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+    }
     return aggregate;
   }
 
@@ -211,6 +238,8 @@ export class ParseService {
     categoryRules: CategoryRule[] | null,
     allowedDomains: string[],
     respectRobots: boolean,
+    attachmentRules: string[],
+    tenderContext: { enabled: boolean; region: string },
   ): Promise<ParsePhaseResult> {
     const stats = zeroStats();
     // 全量重放：input.full === true（parse 端点）或 input.mode === 'full'（采集编排模式）
@@ -246,6 +275,8 @@ export class ParseService {
           categoryRules,
           allowedDomains,
           respectRobots,
+          attachmentRules,
+          tenderContext,
           taskDatasetId,
           runId,
         );
@@ -317,6 +348,8 @@ export class ParseService {
     categoryRules: CategoryRule[] | null,
     allowedDomains: string[],
     respectRobots: boolean,
+    attachmentRules: string[],
+    tenderContext: { enabled: boolean; region: string },
     datasetId: string,
     runId: string,
   ): Promise<{ outcome: 'done' | 'skipped' | 'failed'; newItems: number; duplicateItems: number; linksFound: number }> {
@@ -394,6 +427,24 @@ export class ParseService {
         const raw = extractFieldsFromHtml(html, [field])[field.name];
         item[field.name] = raw;
       }
+      // 附件识别：详情页 HTML 中匹配附件规则的链接 → 写附件索引（标准字段 attachments 回填 item）
+      const found = attachmentRules.length ? scanHtmlForAttachments(html, row.url, attachmentRules) : [];
+      if (found.length) item['attachments'] = found;
+
+      // 招投标垂直：公告类型自动识别（未抽到时兜底）+ 项目编号提取兜底
+      if (tenderContext.enabled) {
+        const titleText = String(item['title'] ?? '').trim();
+        const contentText = String(item['content'] ?? '');
+        const currentType = String(item['tenderType'] ?? '').trim();
+        if (!currentType) {
+          const label = announceTypeLabel(detectAnnounceType(titleText, contentText));
+          if (label) item['tenderType'] = label;
+        }
+        if (!String(item['tenderNo'] ?? '').trim()) {
+          const no = extractProjectNo(titleText, contentText);
+          if (no) item['tenderNo'] = no;
+        }
+      }
       // 兜底字段：SPA 无正文时至少保留元数据
       if (rule.type === 'spa-fallback') {
         item['_spa'] = true;
@@ -424,6 +475,33 @@ export class ParseService {
       // 幂等写任务 dataset（同内容 hash 自动去重，返回 null = 重复；返回对象含 id）
       const result = await this.datasetService.appendDatasetItem(datasetId, item, runId);
       const itemId = result?.id ?? '';
+      // 附件索引落库（失败不影响解析结果，忽略）。
+      // 幂等去重（duplicate）时 itemId 为空仍要记录：附件以 (crawler, snapshot, url) 为锚，
+      // 与 item 生命周期解耦，重放/增量可自动补齐；datasetItemId 尽力回填。
+      if (found.length) {
+        await this.attachmentService
+          .recordAttachments({
+            crawlerId,
+            snapshotId,
+            datasetItemId: itemId,
+            sourceUrl: row.url,
+            found,
+          })
+          .catch(() => {});
+      }
+      // 招投标垂直：索引写入（同 dataset_item_id 幂等替换；duplicate 时 itemId 为空跳过，
+      // 索引已由首次写入保留）
+      if (tenderContext.enabled && itemId) {
+        await this.tenderIndexService
+          .upsert({
+            datasetItemId: itemId,
+            datasetId,
+            crawlerId,
+            region: tenderContext.region,
+            item,
+          })
+          .catch(() => {});
+      }
       await this.recordParseOutcome(snapshotId, task, crawlerId, 'done', { datasetId, datasetItemId: itemId });
       return {
         outcome: 'done',

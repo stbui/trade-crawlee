@@ -12,7 +12,8 @@ import { useParams, useNavigate } from 'react-router';
 import { useInvalidate } from '@refinedev/core';
 import { Page, TableSkeleton } from '@/components';
 import type { Dataset, DatasetItem } from '@/types';
-import { apiFetch, apiFetchSilent , getToken } from '@/lib/api-client';
+import { apiFetch, apiFetchList, apiFetchSilent , getToken } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import { fmtBytes, fmtDateTime } from '@/utils/format';
 
@@ -44,7 +45,10 @@ export default function DatasetDetailPage() {
   const invalidate = useInvalidate();
 
   const [meta, setMeta] = useState<Dataset | null>(null);
+  /** 列推断样本（前 100 条，不承载分页数据） */
   const [items, setItems] = useState<DatasetItem[]>([]);
+  /** 当前页数据（分页请求） */
+  const [pagedItems, setPagedItems] = useState<DatasetItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,33 +58,56 @@ export default function DatasetDetailPage() {
   const [format, setFormat] = useState<'table' | 'json'>('table');
   const [showDetails, setShowDetails] = useState(false);
 
+  /** 按页拉取条目（避免全量 500 条大 JSON 传输，移动端局域网提速） */
+  const fetchPage = useCallback(async (offset: number, limit: number): Promise<{ items: DatasetItem[]; total: number }> => {
+    if (!id) return { items: [], total: 0 };
+    // items 端点返回裸数组，真实总数在 x-apify-pagination-total 响应头
+    return apiFetchList<DatasetItem>(`${api.datasetItems(id)}?offset=${offset}&limit=${limit}`);
+  }, [id]);
+
   /* ---- 加载数据 ---- */
-  const loadData = useCallback(() => {
+  const loadData = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     setError(null);
-    Promise.all([
-      apiFetch<Dataset>(`/v2/datasets/${id}`),
-      apiFetch<{ items?: DatasetItem[]; total?: number }>(`/v2/datasets/${id}/items?offset=0&limit=500`),
-    ]).then(([metaRes, itemsRes]) => {
+    try {
+      // 元信息 + 前 100 条（仅用于列字段推断）
+      const [metaRes, probeRes] = await Promise.all([
+        apiFetch<Dataset>(api.dataset(id)),
+        fetchPage(0, 100),
+      ]);
       setMeta(metaRes);
-      // v2 items 端点为裸数组（官方协议）；兼容 { items, total } 包装
-      setItems(Array.isArray(itemsRes) ? itemsRes : (itemsRes?.items || []));
-      setTotal(Array.isArray(itemsRes) ? itemsRes.length : (itemsRes?.total || 0));
+      setItems(probeRes.items);
+      setTotal(probeRes.total);
+      // 拉取当前页数据
+      const first = await fetchPage(0, PAGE_SIZE);
+      setPagedItems(first.items);
+      setTotal(first.total);
       setLoading(false);
-    }).catch((e) => {
-      setError(e.message || '网络请求失败，请稍后重试');
+    } catch (e) {
+      setError((e as Error).message || '网络请求失败，请稍后重试');
       setLoading(false);
-    });
-  }, [id]);
+    }
+  }, [id, fetchPage]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { void loadData(); }, [loadData]);
+
+  /** 翻页时拉取对应页 */
+  useEffect(() => {
+    if (!id || loading) return;
+    const offset = (page - 1) * pageSize;
+    fetchPage(offset, pageSize).then((d) => {
+      setPagedItems(d.items);
+      setTotal(d.total);
+    }).catch(() => { /* apiFetch 已提示 */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pageSize]);
 
   /* ---- 关联 Actor Schema ---- */
   const [actorSchema, setActorSchema] = useState<Record<string, unknown> | undefined>(undefined);
   useEffect(() => {
     if (!meta?.actorId) return;
-    apiFetchSilent<{ datasetSchema?: Record<string, unknown> }>(`/v2/acts/${meta.actorId}`)
+    apiFetchSilent<{ datasetSchema?: Record<string, unknown> }>(api.act(meta.actorId))
       .then(j => {
         if (j?.datasetSchema) {
           setActorSchema(j.datasetSchema);
@@ -123,7 +150,8 @@ export default function DatasetDetailPage() {
     [allFields],
   );
   /** 当前页数据（客户端分页） */
-  const paged = useMemo(() => items.slice((page - 1) * pageSize, page * pageSize), [items, page, pageSize]);
+  // 分页数据由 fetchPage 提供（分页请求），不再本地切片全量 items
+  const paged = pagedItems;
 
   const [showHidden, setShowHidden] = useState(false);
   const visibleFields = view === 'all' ? (showHidden ? allFields : coreFields) : coreFields;
@@ -157,7 +185,7 @@ export default function DatasetDetailPage() {
 
   const handleExport = useCallback((fmt: string) => {
     if (!id) return;
-    window.open(`/v2/datasets/${id}/items/download?format=${fmt}&token=${getToken()}`, '_blank');
+    window.open(`${api.datasetDownload(id, fmt)}&token=${getToken()}`, '_blank');
   }, [id]);
 
   const handleDelete = useCallback(() => {
@@ -166,7 +194,7 @@ export default function DatasetDetailPage() {
       subject: '数据集',
       name: id,
       content: '删除后数据将永久丢失，此操作不可撤销。',
-      apiUrl: `/v2/datasets/${id}`,
+      apiUrl: api.dataset(id),
       onDone: () => {
         invalidate({ resource: 'datasets', invalidates: ['list'] });
         navigate('/apify/storage');
@@ -184,7 +212,7 @@ export default function DatasetDetailPage() {
     try {
       const values = await cleanForm.validateFields();
       setCleaning(true);
-      const j = await apiFetch<{ cleaned?: number }>(`/v2/datasets/${id}`, {
+      const j = await apiFetch<{ cleaned?: number }>(api.dataset(id), {
         method: 'POST',
         body: JSON.stringify({ action: 'clean', fields: values.fields as string[] }),
       });
@@ -277,7 +305,7 @@ export default function DatasetDetailPage() {
     >
       {/* ===== Subtitle ===== */}
       <Space>
-        <Typography.Link href={`/v2/datasets/${id}`} target="_blank" className="font-mono">#{id}</Typography.Link>
+        <Typography.Link href={api.dataset(id!)} target="_blank" className="font-mono">#{id}</Typography.Link>
         <Text type="secondary">
           所有者 <Text strong className="text-body">{meta?.username || '当前用户'}</Text>
         </Text>
@@ -317,7 +345,7 @@ export default function DatasetDetailPage() {
           ]}
         />
         <div className="flex-auto"></div>
-        <Button type="link" href={`/v2/datasets/${id}/items/download?format=html&token=${getToken()}`} target="_blank">
+        <Button type="link" href={`${api.datasetDownload(id!, 'html')}&token=${getToken()}`} target="_blank">
           在新标签页中预览
         </Button>
         <Segmented

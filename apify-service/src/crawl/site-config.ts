@@ -45,6 +45,8 @@ export interface SiteConfig {
   maxConcurrency: number;
   /** 单次 run 抓取页面上限 */
   maxPagesPerRun: number;
+  /** 链接发现最大深度（0 = 仅起始页；留空/0 表示不限制） */
+  maxDepth: number;
   /** 单响应体大小上限（字节，超限跳过快照，防 OOM） */
   maxBodyBytes: number;
   /** 是否允许抓取私网/内网地址（安全默认 false，SSRF 防护） */
@@ -71,6 +73,7 @@ export function createDefaultSiteConfig(): SiteConfig {
     perHostDelayMs: 800,
     maxConcurrency: 5,
     maxPagesPerRun: 20000,
+    maxDepth: 0,
     maxBodyBytes: 20 * 1024 * 1024,
     allowPrivateIp: false,
     refreshIntervalDays: 7,
@@ -99,6 +102,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     perHostDelayMs: typeof site.perHostDelayMs === 'number' ? site.perHostDelayMs : def.perHostDelayMs,
     maxConcurrency: typeof site.maxConcurrency === 'number' ? site.maxConcurrency : def.maxConcurrency,
     maxPagesPerRun: typeof site.maxPagesPerRun === 'number' ? site.maxPagesPerRun : def.maxPagesPerRun,
+    maxDepth: typeof site.maxDepth === 'number' ? site.maxDepth : def.maxDepth,
     maxBodyBytes: typeof site.maxBodyBytes === 'number' ? site.maxBodyBytes : def.maxBodyBytes,
     allowPrivateIp: typeof site.allowPrivateIp === 'boolean' ? site.allowPrivateIp : def.allowPrivateIp,
     refreshIntervalDays: typeof site.refreshIntervalDays === 'number' ? site.refreshIntervalDays : def.refreshIntervalDays,
@@ -140,14 +144,20 @@ export function validateSiteConfig(config: SiteConfig): string[] {
       }
     }
   }
-  if (!config.allowedDomains.length) {
-    errors.push('域名白名单为空（默认继承起始 URL 域名）');
-  }
+  // 域名白名单非必填：调用方会在校验前从 startUrls 继承（inferAllowedDomains）
   if (config.perHostDelayMs < 0) errors.push('每 host 请求间隔不能为负数');
   if (config.maxConcurrency < 1 || config.maxConcurrency > 50)
     errors.push('并发数需在 1-50 之间');
   if (config.maxPagesPerRun < 1) errors.push('单次 run 页面上限需 ≥ 1');
   if (config.refreshIntervalDays < 1) errors.push('增量重抓周期需 ≥ 1 天');
+  // 浏览器渲染正则校验（非法正则不落库，前端/API 双保险）
+  for (const p of config.browser?.urlPatterns ?? []) {
+    try {
+      new RegExp(p);
+    } catch {
+      errors.push(`浏览器渲染正则非法: ${p}`);
+    }
+  }
   return errors;
 }
 

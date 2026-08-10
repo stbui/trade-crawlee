@@ -9,10 +9,12 @@ import { DatabaseModule } from '../database/database.module';
 import { SnapshotModule } from '../snapshot/snapshot.module';
 import { CrawlModule } from '../crawl/crawl.module';
 import { DatasetsModule } from '../datasets/datasets.module';
+import { AttachmentModule } from '../attachment/attachment.module';
+import { TenderModule } from '../tender/tender.module';
 import { ParseService } from './parse.service';
 
 @Module({
-  imports: [DatabaseModule, SnapshotModule, CrawlModule, DatasetsModule],
+  imports: [DatabaseModule, SnapshotModule, CrawlModule, DatasetsModule, AttachmentModule, TenderModule],
   providers: [ParseService],
   exports: [ParseService],
 })

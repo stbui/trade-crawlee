@@ -20,6 +20,7 @@ import { useParams, useNavigate } from 'react-router';
 
 import { Page, StatCard, TableSkeleton } from '@/components';
 import { apiFetch } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import { fmtDateTime } from '@/utils/format';
 
@@ -55,12 +56,12 @@ export default function RequestQueueDetailPage() {
     setLoading(true);
     setError(null);
     const offset = (page - 1) * pageSize;
-    apiFetch<{ items?: QueueRequest[]; total?: number }>(`/v2/request-queues/${id}/requests?offset=${offset}&limit=${pageSize}`)
+    apiFetch<{ items?: QueueRequest[]; total?: number }>(`${api.queueRequests(id)}?offset=${offset}&limit=${pageSize}`)
       .then(d => {
         setItems(d?.items || []);
         setTotal(d?.total || 0);
         // v2 requests 端点无 pending/handled/failed 统计，从队列详情补充
-        apiFetch<any>(`/v2/request-queues/${id}`).then((q) => {
+        apiFetch<any>(api.queue(id)).then((q) => {
           setStats({ total: d?.total || 0, pending: q?.pendingRequestCount || 0, handled: q?.handledRequestCount || 0, failed: 0 });
         }).catch(() => {});
         setStats({ total: d?.total || 0, pending: 0, handled: 0, failed: 0 });
@@ -100,7 +101,7 @@ export default function RequestQueueDetailPage() {
       subject: '请求队列',
       name: id,
       content: '删除后所有数据将永久丢失，此操作不可撤销。',
-      apiUrl: `/v2/request-queues/${id}`,
+      apiUrl: api.queue(id),
       onDone: () => navigate('/apify/storage/queues'),
     });
   }, [id, confirmDelete, navigate]);

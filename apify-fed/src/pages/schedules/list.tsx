@@ -25,6 +25,7 @@ import { TableSkeleton } from '@/components';
 import { fmtTime, explainCron, actionSummary } from './utils';
 import type { Schedule, ScheduleAction } from '@/types';
 import { apiFetch } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 
 const { Text } = Typography;
 
@@ -97,13 +98,13 @@ export function SchedulesTable({ actorId }: SchedulesTableProps = {}) {
     for (const action of schedule.actions) {
       try {
         if (action.type === 'RUN_ACTOR' && action.actorId) {
-          await apiFetch(`/v2/acts/${action.actorId}/runs`, {
+          await apiFetch(api.actRuns(action.actorId), {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
           successCount++;
         } else if (action.type === 'RUN_CRAWLER' && action.crawlerId) {
-          await apiFetch(`/v2/crawlers/${action.crawlerId}/runs`, {
+          await apiFetch(api.crawlerRuns(action.crawlerId), {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });

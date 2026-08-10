@@ -126,39 +126,56 @@ export class FrontierService {
   ): Promise<number> {
     const drizzle = await this.db.getDb();
     const ts = now();
-    let added = 0;
+    if (entries.length === 0) return 0;
+
+    // 批量 INSERT（单语句多 VALUES + ON CONFLICT DO NOTHING），
+    // 替代逐条插入：N 条 URL = 1 次 DB 往返
+    const values: typeof apifySiteUrlTable.$inferInsert[] = [];
     for (const entry of entries) {
       const norm = this.normalizeUrl(entry.url);
       if (!norm) continue;
-      try {
-        const result = await drizzle
-          .insert(apifySiteUrlTable)
-          .values({
-            id: uid(),
-            site_id: siteId,
-            url: norm.url,
-            url_normalized: norm.urlNormalized,
-            status: 'queued',
-            depth: entry.depth ?? 0,
-            referrer: entry.referrer ?? '',
-            category: entry.category ?? '',
-            max_retries: 3,
-            discovered_at: ts,
-            created_at: ts,
-            updated_at: ts,
-          })
-          .onConflictDoNothing({
-            target: [apifySiteUrlTable.site_id, apifySiteUrlTable.url_normalized],
-          })
-          .execute();
-        if (result.rowsAffected > 0) added++;
-      } catch (err) {
-        this.logger.warn(
-          `入队失败: site=${siteId}, url=${norm.url} — ${(err as Error).message}`,
-        );
-      }
+      values.push({
+        id: uid(),
+        site_id: siteId,
+        url: norm.url,
+        url_normalized: norm.urlNormalized,
+        status: 'queued',
+        depth: entry.depth ?? 0,
+        referrer: entry.referrer ?? '',
+        category: entry.category ?? '',
+        max_retries: 3,
+        discovered_at: ts,
+        created_at: ts,
+        updated_at: ts,
+      });
     }
-    return added;
+    if (values.length === 0) return 0;
+
+    try {
+      const result = await drizzle
+        .insert(apifySiteUrlTable)
+        .values(values)
+        .onConflictDoNothing({
+          target: [apifySiteUrlTable.site_id, apifySiteUrlTable.url_normalized],
+        })
+        .execute();
+      return result.rowsAffected ?? 0;
+    } catch (err) {
+      this.logger.warn(
+        `批量入队失败: site=${siteId}, count=${values.length} — ${(err as Error).message}`,
+      );
+      // 回退逐条（冲突/参数异常场景），保证功能可用
+      let added = 0;
+      for (const v of values) {
+        try {
+          const r = await drizzle.insert(apifySiteUrlTable).values(v).onConflictDoNothing({
+            target: [apifySiteUrlTable.site_id, apifySiteUrlTable.url_normalized],
+          }).execute();
+          if (r.rowsAffected > 0) added++;
+        } catch { /* 单条失败跳过 */ }
+      }
+      return added;
+    }
   }
 
   // ==================== 取号 ====================

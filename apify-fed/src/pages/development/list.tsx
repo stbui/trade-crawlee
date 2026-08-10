@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router';
 import { BulkActionBar, StatusBadgeIcon, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { api } from '@/utils/resource';
 import { fmtDateTime } from '@/utils/format';
 import type { Actor } from '@/types';
 
@@ -66,7 +67,7 @@ export function DevelopmentTable() {
     confirmDelete({
       subject: '执行器',
       name: record.name,
-      apiUrl: `/v2/acts/${record.id}`,
+      apiUrl: api.act(record.id),
       onDone: refetch,
     });
   }, [confirmDelete, refetch]);
@@ -75,7 +76,7 @@ export function DevelopmentTable() {
   const handleBatchDelete = useCallback(() => {
     confirmBatchDelete({
       subject: '执行器',
-      apiUrl: (id) => `/v2/acts/${id}`,
+      apiUrl: api.act,
       ids: selectedRowKeys as string[],
       onDone: () => { setSelectedRowKeys([]); refetch(); },
     });

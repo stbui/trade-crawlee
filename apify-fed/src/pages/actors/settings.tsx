@@ -10,6 +10,7 @@
  *   - 构建配置（Node 版本）
  */
 
+import { api } from "@/utils/resource";
 import { SaveOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useOne, useUpdate } from '@refinedev/core';
 import {
@@ -18,7 +19,7 @@ import {
 } from 'antd';
 import { useState, useEffect } from 'react';
 import { FORM_MAX_W } from '@/components/lib/styles';
-import { authHeaders } from '@/lib/api-client';
+import { put } from '../../utils/fetch';
 import { useParams } from 'react-router';
 
 import { ACTOR_STATUS_LABELS as STATUS_LABELS, ContentContainer , DetailSkeleton } from '@/components';
@@ -149,20 +150,11 @@ export default function ActorSettingsPage() {
         status: actorStatus,
         runConfig: { timeoutSec, maxRetries, maxConcurrency, memoryLimitMb: memoryMb },
       };
-      const r = await fetch(`/v2/acts/${actorId}`, {
-        method: 'PUT',
-        headers: authHeaders(),
-        body: JSON.stringify(body),
-      });
-      const j = await r.json();
-      if (j && j.data !== undefined) {
-        message.success('设置保存成功');
-        refresh();
-      } else {
-        message.error(j.msg || '保存失败');
-      }
+      await put(api.act(actorId!), body);
+      message.success('设置保存成功');
+      refresh();
     } catch {
-      message.error('请求失败');
+      // apiFetch 已弹出错误提示
     } finally {
       setSaving(false);
     }

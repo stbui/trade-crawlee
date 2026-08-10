@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router';
 import { BulkActionBar, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { api } from '@/utils/resource';
 
 import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
 import { fmtDateTime } from '@/utils/format';
@@ -50,7 +51,7 @@ export default function RequestQueuesTab() {
     confirmDelete({
       subject: '请求队列',
       name: name || id,
-      apiUrl: `/v2/request-queues/${id}`,
+      apiUrl: api.queue(id),
       onDone: refresh,
     });
   }, [confirmDelete, refresh]);
@@ -61,7 +62,7 @@ export default function RequestQueuesTab() {
     if (!selectedRowKeys.length) return;
     confirmBatchDelete({
       subject: '请求队列',
-      apiUrl: (id) => `/v2/request-queues/${id}`,
+      apiUrl: api.queue,
       ids: selectedRowKeys as string[],
       onDone: () => { setSelectedRowKeys([]); refresh(); },
     });

@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router';
 import { BulkActionBar, TableSkeleton } from '@/components';
 import type { BulkAction } from '@/components';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
+import { api } from '@/utils/resource';
 
 import { PAGINATION, StoreDescription, fmtBytes, useStoreFilter } from './shared';
 import { fmtDateTime } from '@/utils/format';
@@ -47,7 +48,7 @@ export default function KvStoresTab() {
     confirmDelete({
       subject: 'KV Store',
       name: name || id,
-      apiUrl: `/v2/key-value-stores/${id}`,
+      apiUrl: api.kvStore(id),
       onDone: refresh,
     });
   }, [confirmDelete, refresh]);
@@ -58,7 +59,7 @@ export default function KvStoresTab() {
     if (!selectedRowKeys.length) return;
     confirmBatchDelete({
       subject: 'KV Store',
-      apiUrl: (id) => `/v2/key-value-stores/${id}`,
+      apiUrl: api.kvStore,
       ids: selectedRowKeys as string[],
       onDone: () => { setSelectedRowKeys([]); refresh(); },
     });

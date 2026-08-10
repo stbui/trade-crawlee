@@ -39,6 +39,8 @@ import { parseCategoryRules } from '../crawl/category';
 import { crawlerToSiteHttpTemplate } from '../crawl/crawler-migration';
 import { CrawlerService } from '../crawler/crawler.service';
 import { ParseService } from '../parse/parse.service';
+import { QualityService } from '../quality/quality.service';
+import { RunScheduler, priorityOfTrigger } from './run-scheduler';
 
 // ==================== 类型定义 ====================
 
@@ -118,9 +120,8 @@ export class RunService {
   private readonly logger = new Logger(RunService.name);
 
   /** 并发控制器：按 actorId 限制最大同时运行数 */
-  private readonly concurrencyMap = new Map<string, number>();
-  private readonly MAX_CONCURRENCY = 3;
-  private readonly CONCURRENCY_POLL_MS = 500;
+  /** 运行调度器（QueuePort 内存实现：并发槽位 + 优先级 FIFO 排队，预留 Redis 替换） */
+  private readonly scheduler = new RunScheduler(3);
 
   /** 子进程注册表：runId → 子进程（abort/超时 kill 用） */
   private readonly childProcesses = new Map<
@@ -143,24 +144,17 @@ export class RunService {
     private readonly frontierService: FrontierService,
     private readonly parseService: ParseService,
     private readonly crawlerService: CrawlerService,
+    private readonly qualityService: QualityService,
   ) {}
 
-  /** 获取并发执行槽位，超限时等待 */
-  private async acquireConcurrencySlot(actorId: string): Promise<void> {
-    while ((this.concurrencyMap.get(actorId) || 0) >= this.MAX_CONCURRENCY) {
-      await new Promise((r) => setTimeout(r, this.CONCURRENCY_POLL_MS));
-    }
-    this.concurrencyMap.set(
-      actorId,
-      (this.concurrencyMap.get(actorId) || 0) + 1,
-    );
+  /** 获取并发执行槽位（委托调度器：空位直接占用，满则按优先级 FIFO 排队） */
+  private async acquireConcurrencySlot(actorId: string, priority = 0): Promise<void> {
+    await this.scheduler.acquire(actorId, priority);
   }
 
-  /** 释放并发执行槽位 */
+  /** 释放并发执行槽位（有等待者则直接移交） */
   private releaseConcurrencySlot(actorId: string): void {
-    const c = this.concurrencyMap.get(actorId) || 1;
-    if (c <= 1) this.concurrencyMap.delete(actorId);
-    else this.concurrencyMap.set(actorId, c - 1);
+    this.scheduler.release(actorId);
   }
 
   // ==================== CRUD ====================
@@ -640,7 +634,7 @@ export class RunService {
       `执行 Actor: actorId=${actorId}, triggerType=${triggerType}`,
     );
 
-    await this.acquireConcurrencySlot(actorId);
+    await this.acquireConcurrencySlot(actorId, priorityOfTrigger(triggerType));
 
     // 获取 Actor 信息（需兼容 ActorService 的返回类型）
     const drizzle = await this.db.getDb();
@@ -844,7 +838,7 @@ export class RunService {
   ): Promise<string> {
     this.logger.log(`执行爬虫: crawlerId=${crawlerId}, triggerType=${triggerType}`);
 
-    await this.acquireConcurrencySlot(crawlerId);
+    await this.acquireConcurrencySlot(crawlerId, priorityOfTrigger(triggerType));
 
     // 主体包 try/catch：任何创建阶段的异常都释放并发槽位（防泄漏）
     try {
@@ -1527,6 +1521,24 @@ export class RunService {
             `跳过 ${result.skipped}, 失败 ${result.failed}, ` +
             `新增条目 ${result.newItems}（去重 ${result.duplicateItems}）, 发现链接 ${result.linksFound}`,
         );
+        // 数据质检：解析完成后自动生成报告（失败不影响 run 流程）
+        try {
+          const report = await this.qualityService.generateReport(actor.id, runId, datasetId, {
+            done: result.done,
+            failed: result.failed,
+            newItems: result.newItems,
+          });
+          await this.appendRunLogInternal(
+            runId,
+            'info',
+            `📊 质检完成: ${report.status.toUpperCase()}（命中率 ${report.metrics.hitRate === null ? '-' : Math.round(report.metrics.hitRate * 100) + '%'}, ` +
+              `问题 ${report.issues.length} 项）`,
+          );
+        } catch (err: unknown) {
+          this.logger.warn(
+            `质检失败: crawler=${actor.id}, run=${runId}, ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);
         this.logger.error(`解析阶段失败: ${errMsg}`);

@@ -31,6 +31,7 @@ import { fmtDuration } from '@/utils/format';
 import PageLoader from '@/components/page-loader';
 import type { Schedule, Run, ScheduleAction } from '@/types';
 import { apiFetch } from '../../lib/api-client';
+import { api } from "@/utils/resource";
 import { fmtTime, explainCron } from './utils';
 
 const { Text, Title } = Typography;
@@ -149,7 +150,7 @@ export default function ScheduleDetailPage() {
   useEffect(() => {
     if (!scheduleId) return;
     setLoading(true);
-    apiFetch<Schedule>(`/v2/schedules/${scheduleId}`)
+    apiFetch<Schedule>(api.schedule(scheduleId))
       .then(s => {
         if (s) setSchedule(s);
         else setNotFound(true);
@@ -187,7 +188,7 @@ export default function ScheduleDetailPage() {
   const handleToggle = async (checked: boolean) => {
     if (!schedule) return;
     try {
-      await apiFetch(`/v2/schedules/${schedule.id}`, {
+      await apiFetch(api.schedule(schedule.id), {
         method: 'PUT',
         body: JSON.stringify({ isEnabled: checked }),
       });
@@ -203,13 +204,13 @@ export default function ScheduleDetailPage() {
     for (const action of schedule.actions) {
       try {
         if (action.type === 'RUN_ACTOR' && action.actorId) {
-          await apiFetch(`/v2/acts/${action.actorId}/runs`, {
+          await apiFetch(api.actRuns(action.actorId), {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
           count++;
         } else if (action.type === 'RUN_CRAWLER' && action.crawlerId) {
-          await apiFetch(`/v2/crawlers/${action.crawlerId}/runs`, {
+          await apiFetch(api.crawlerRuns(action.crawlerId), {
             method: 'POST',
             body: JSON.stringify({ input: action.input || {} }),
           });
@@ -226,7 +227,7 @@ export default function ScheduleDetailPage() {
     confirmDelete({
       subject: '定时任务',
       name: schedule.name,
-      apiUrl: `/v2/schedules/${schedule.id}`,
+      apiUrl: api.schedule(schedule.id),
       onDone: () => navigate('/apify/schedules'),
     });
   };
@@ -234,7 +235,7 @@ export default function ScheduleDetailPage() {
   const handleDuplicate = async () => {
     if (!schedule) return;
     try {
-      await apiFetch('/v2/schedules', {
+      await apiFetch(api.schedules, {
         method: 'POST',
         body: JSON.stringify({
           name: `${schedule.name} (副本)`, description: schedule.description,

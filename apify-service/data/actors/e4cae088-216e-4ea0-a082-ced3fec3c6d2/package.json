@@ -1,0 +1,12 @@
+{
+  "name": "e4cae088-216e-4ea0-a082-ced3fec3c6d2",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "apify": "^3.7.2",
+    "cheerio": "^1.0.0",
+    "crawlee": "^3.17.0",
+    "iconv-lite": "^0.6.3",
+    "playwright-core": "^1.62.1"
+  }
+}

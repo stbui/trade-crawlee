@@ -4,6 +4,7 @@
  * Apify Actor Dev — 代码编辑器 + 模板库 + AI 代码生成 + 一键部署运行
  */
 
+import { api } from "@/utils/resource";
 import { Button, Input } from 'antd';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
@@ -38,7 +39,7 @@ export default function ActorDevPage(){
   }, [selected]);
 
   useEffect(()=>{
-    apiFetch<Template[]>('/v2/actor-templates').then(j=>{
+    apiFetch<Template[]>(api.actorTemplates).then(j=>{
       setTemplates(j);setSelected(j[0]);setCode(j[0].sourceCode);setName(j[0].name);
     }).catch(()=>{});
   }, []);
@@ -50,7 +51,7 @@ export default function ActorDevPage(){
   const handleDeploy=async()=>{
     addLog('🚀 Deploying actor...', 'yellow');
     try{
-      const j=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
+      const j=await apiFetch<{ id: string }>(api.acts, { method: 'POST',
         body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: selected?.sourceType||'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, httpTemplate: selected?.httpTemplate||{}, runConfig: { timeoutSec: 3600, maxConcurrency: 1, memoryLimitMb: 512 } }) });
       addLog(`✅ Actor created: ${j.id}`, 'green');navigate(`/apify/actors/${j.id}/input`);
     }catch(err:any){addLog(`❌ Failed: ${err?.message||'请求失败'}`, 'red');}
@@ -59,7 +60,7 @@ export default function ActorDevPage(){
   const handleRun=async()=>{
     setRunning(true);addLog('▶️ Starting run...', 'yellow');
     try{
-      const j1=await apiFetch<{ id: string }>('/v2/acts', { method: 'POST',
+      const j1=await apiFetch<{ id: string }>(api.acts, { method: 'POST',
         body: JSON.stringify({ name, description: selected?.description||'', category: selected?.category||'Custom', sourceType: selected?.sourceType||'crawlee', sourceCode: code, inputSchema: selected?.inputSchema||{}, httpTemplate: selected?.httpTemplate||{} }) });
       const aid=j1.id;addLog(`Actor: ${aid}`, 'green');
       // 运行输入：取模板 inputSchema 的默认值（site 模板缺省 incremental，报表模板缺省配置即用）
@@ -71,12 +72,12 @@ export default function ActorDevPage(){
         }
         return input;
       };
-      const j2=await apiFetch<{ runId?: string; id?: string }>(`/v2/acts/${aid}/runs`, { method: 'POST', body: JSON.stringify({ input: buildRunInput() }) });
+      const j2=await apiFetch<{ runId?: string; id?: string }>(api.actRuns(aid), { method: 'POST', body: JSON.stringify({ input: buildRunInput() }) });
       const rid=j2?.runId||j2?.id;
       if(rid){
         addLog(`Run started: ${rid}`, 'green');
         const tk=getToken();
-        const evt=new EventSource(`/v2/actor-runs/${rid}/log/stream${tk?`?token=${encodeURIComponent(tk)}`:''}`);
+        const evt=new EventSource(`${api.runLogStream(rid)}${tk?`?token=${encodeURIComponent(tk)}`:''}`);
         evt.onmessage=(e)=>{const d=JSON.parse(e.data);
           if(d.type==='log')addLog(`[${d.timestamp}] ${d.message}`);
           if(d.type==='status')addLog(`📊 Status: ${d.status}`, d.status==='succeeded'?'green':d.status==='failed'?'red':'yellow');

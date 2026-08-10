@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { EmptyState , ListSkeleton } from '@/components';
 import { cn } from '@/components/lib/cn';
 import { Page } from '@/components';
+import { get } from '../../utils/fetch';
 
 const BASE = '/api';
 
@@ -39,11 +40,10 @@ export default function MessagingPage() {
     setLoading(true);
     setError('');
     try {
-      const r = await fetch(`${BASE}/messages`);
-      if (!r.ok) throw new Error(`请求失败 (${r.status})`);
-      const j = await r.json();
+      // apiFetch 已解包 { data: ... } 并处理认证/错误
+      const j = await get<Msg[] | { items?: Msg[] }>(`${BASE}/messages`);
       // v2 响应 { data: { items } }
-      const list = Array.isArray(j) ? j : (j?.data?.items ?? j?.data ?? []);
+      const list = Array.isArray(j) ? j : (j?.items ?? []);
       setMessages(list);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '加载消息失败';

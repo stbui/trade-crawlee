@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getStatusConf } from '@/components';
 import { apiFetchSilent } from '@/lib/api-client';
+import { api } from "@/utils/resource";
 import { fmtDateTime, fmtDuration } from '@/utils/format';
 
 const { Text } = Typography;
@@ -37,7 +38,7 @@ export default function CrawlerRunsPage() {
     if (!crawlerId) return;
     setLoading(true);
     try {
-      const data = await apiFetchSilent<{ items: RunItem[]; total: number }>(`/v2/crawlers/${crawlerId}/runs?offset=${page * 20}&limit=20`);
+      const data = await apiFetchSilent<{ items: RunItem[]; total: number }>(`${api.crawlerRuns(crawlerId)}?offset=${page * 20}&limit=20`);
       if (data) {
         setRuns(data.items || []);
         setTotal(data.total || 0);

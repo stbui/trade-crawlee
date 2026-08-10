@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router';
 
 import { Page } from '@/components';
 import { apiFetch } from '../../lib/api-client';
+import { api } from "@/utils/resource";
 
 import 'react-js-cron/dist/styles.css';
 import type { ScheduleAction } from '@/types';
@@ -52,7 +53,7 @@ export default function ScheduleNewPage() {
         return;
       }
 
-      const j = await apiFetch<{ id: string }>('/v2/schedules', {
+      const j = await apiFetch<{ id: string }>(api.schedules, {
         method: 'POST',
         body: JSON.stringify({
           name: values.name, description: values.description || '',

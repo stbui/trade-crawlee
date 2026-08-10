@@ -109,3 +109,33 @@ export async function apiFetchSilent<T>(
     return null;
   }
 }
+
+/**
+ * 分页列表请求：v2 裸数组端点（dataset items）返回数组、总数在 x-apify-pagination-total
+ * 响应头；对象端点（{ items, total }）以 body total 为准。统一返回 { items, total }。
+ */
+export async function apiFetchList<T>(
+  url: string,
+  options?: RequestInit,
+): Promise<{ items: T[]; total: number }> {
+  try {
+    const res = await fetch(url, { ...options, headers: mergeHeaders(options) });
+    const data = await handleResponse<T[] | { items?: T[]; total?: number }>(res);
+    const headerTotal = Number(res.headers.get('x-apify-pagination-total'));
+    if (Array.isArray(data)) {
+      return { items: data, total: Number.isFinite(headerTotal) ? headerTotal : data.length };
+    }
+    return {
+      items: data?.items ?? [],
+      total: data?.total ?? (Number.isFinite(headerTotal) ? headerTotal : 0),
+    };
+  } catch (err) {
+    // 404（资源不存在）不弹全局错误——页面自行展示空态（与 apiFetch 一致）
+    const isNotFound = err instanceof ApiError && err.statusCode === 404;
+    if (!isNotFound) {
+      const msg = err instanceof Error ? err.message : '请求失败';
+      getAppMessage()?.error(msg);
+    }
+    throw err;
+  }
+}
